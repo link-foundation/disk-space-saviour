@@ -115,7 +115,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        # ARM64 hosted capacity can abandon jobs before any step runs. Package
+        # both macOS architectures on Intel; release.yml keeps native ARM tests.
+        os: [ubuntu-24.04, macos-15-intel, windows-2025]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -139,7 +141,11 @@ jobs:
       - name: Package Electron app
         shell: bash
         run: |
-          bun run example:desktop:package
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            bun run example:desktop:package --x64 --arm64
+          else
+            bun run example:desktop:package
+          fi
           for attempt in {1..30}; do
             echo "Waiting for the packaged app (attempt ${attempt}/30)"
             if [[ -d examples/universal-app/out ]] &&

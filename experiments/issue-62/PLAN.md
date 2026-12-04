@@ -128,3 +128,33 @@ existing partial-cancellation/budget tests, without increasing any timeout.
 Updated workflow/deadline/clone checks pass under Bun, Node and Deno; lint is clean.
 Final CI and review outcomes are recorded in PR #63 so tracking-only edits do not
 restart the CI matrix.
+
+## CI restart: abandoned macOS packaging
+
+- [x] Re-read #62, native sub-issues #59–#61 and every issue/PR comment and review;
+      the requirements above remain the complete scope, with no new findings.
+- [x] Fetch main and the PR branch; current main is already included (12 commits
+      ahead, zero behind before this fix).
+- [x] List latest five runs and verify their timestamps and head `13995b6`.
+      Four workflows pass; Example app run `47370823651` fails.
+- [x] Preserve the run archive, available job logs and annotations in `ci-logs/`.
+      `gh run view --log` cannot return the never-started macOS job's log, so
+      download the complete run archive through the Actions API instead.
+      Full log lines 187–190 show `desktop-package.result = abandoned`;
+      lines 208–211 show the gate correctly exiting 1 for that job.
+      Annotation: "The job was not acquired by Runner of type hosted even after
+      multiple attempts"; accompanying notices identify macOS ARM64 capacity.
+- [x] Choose the explicit `macos-15-intel` pool and build both `--x64 --arm64`
+      packages. Preserve native ARM64 runtime/APFS tests, artifact enforcement,
+      timeouts and the failure gate. No secret or human action is needed.
+      Retrying the same scarce pool already failed repeatedly; treating abandoned
+      jobs as successful would conceal missing validation. Existing electron-builder
+      supports both architectures without adding dependencies or retry actions.
+      Sources: [GitHub runner images](https://github.com/actions/runner-images),
+      [electron-builder CLI](https://www.electron.build/cli.html).
+- [x] New workflow regression fails before the fix (`desktop-runner-before.log`).
+- [x] Focused checks: Bun 84 pass across five suites; Node 30 pass. Workflow
+      pins, all five status-gate coverage checks, formatting and ESLint pass.
+- [ ] Commit, push, read final PR diff and confirm exact-head CI success.
+- [ ] Update final PR evidence, mark ready, wait up to 15 minutes for review apps
+      and handle every finding; confirm clean tree and no default-branch drift.

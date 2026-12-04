@@ -454,6 +454,26 @@ describe('workflow reliability policy', () => {
   });
 });
 
+describe('desktop packaging runner policy', () => {
+  it('packages both macOS architectures without depending on the ARM64 runner pool', () => {
+    const desktopPackageJob = getJobBlock(
+      readWorkflow('.github/workflows/example-app.yml'),
+      'desktop-package'
+    );
+
+    expect(desktopPackageJob).toContain(
+      'os: [ubuntu-24.04, macos-15-intel, windows-2025]'
+    );
+    expect(desktopPackageJob).toContain(
+      'if [[ "$RUNNER_OS" == "macOS" ]]; then'
+    );
+    expect(desktopPackageJob).toContain(
+      'bun run example:desktop:package --x64 --arm64'
+    );
+    expect(desktopPackageJob).not.toContain('continue-on-error: true');
+  });
+});
+
 describe('release workflow change gates', () => {
   it('skips the slow test matrix for pull requests with no code changes', () => {
     const workflow = readWorkflow('.github/workflows/release.yml');
