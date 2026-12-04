@@ -93,6 +93,13 @@ describe('universal React example app', () => {
     expect(workflow).toContain('EXAMPLE_APP_ENABLE_IOS_BUILD');
   });
 
+  it('rebuilds for primary Bun lock, runtime pin and runtime configuration changes', () => {
+    const triggers = readText(workflowPath).split('permissions:')[0];
+    for (const file of ['bun.lock', 'bunfig.toml', '.bun-version']) {
+      expect(triggers.split(`- '${file}'`).length).toBe(3);
+    }
+  });
+
   it('documents local validation without store credentials', () => {
     const docs = readText(docsPath);
 
