@@ -1,1 +1,5 @@
-npx lint-staged
+if command -v bun >/dev/null 2>&1; then
+  bunx --bun lint-staged
+else
+  npx --no-install lint-staged
+fi

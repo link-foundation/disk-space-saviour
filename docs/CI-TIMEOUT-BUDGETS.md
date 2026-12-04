@@ -56,7 +56,7 @@ job's backstop fires.
   ```yaml
   - name: Run tests (Node.js)
     shell: bash
-    run: bash scripts/run-with-budget-warning.sh 300 "Node.js test suite" npm test
+    run: bash scripts/run-with-budget-warning.sh 300 "Bun test suite" bun run test
   ```
 
 - **`uses:` steps** cannot be wrapped, so they declare a step-level

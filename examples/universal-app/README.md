@@ -8,20 +8,20 @@ Capacitor mobile projects.
 
 > The preview image above is regenerated automatically on every push to `main`
 > by the `preview-regen` job in `.github/workflows/example-app.yml`. Run it
-> locally with `npm run example:web:preview-images`.
+> locally with `bun run example:web:preview-images`.
 
 ## Local Setup
 
 ```bash
-npm install --prefix examples/universal-app
+bun install --cwd examples/universal-app --frozen-lockfile
 ```
 
 ## Web
 
 ```bash
-npm run example:web:dev
-npm run example:web:build
-npm run example:web:preview
+bun run example:web:dev
+bun run example:web:build
+bun run example:web:preview
 ```
 
 The Vite config uses `./` as the default asset base so the bundle also works
@@ -31,8 +31,8 @@ when loaded by Electron or copied into Capacitor. In GitHub Pages CI,
 ## Desktop
 
 ```bash
-npm run example:desktop:package
-npm run example:desktop:make
+bun run example:desktop:package
+bun run example:desktop:make
 ```
 
 `desktop:package` creates a local Electron package under
@@ -49,17 +49,17 @@ are ready to customize app identifiers, icons, signing, and store metadata.
 Android:
 
 ```bash
-npm --prefix examples/universal-app run mobile:android:add
-npm run example:mobile:sync
-npm --prefix examples/universal-app run mobile:android:run
+bun --cwd examples/universal-app run mobile:android:add
+bun run example:mobile:sync
+bun --cwd examples/universal-app run mobile:android:run
 ```
 
 iOS:
 
 ```bash
-npm --prefix examples/universal-app run mobile:ios:add
-npm run example:mobile:sync
-npm --prefix examples/universal-app run mobile:ios:run
+bun --cwd examples/universal-app run mobile:ios:add
+bun run example:mobile:sync
+bun --cwd examples/universal-app run mobile:ios:run
 ```
 
 You can test locally without an Apple Developer Program account by running the
@@ -71,3 +71,10 @@ submission requires the normal Google Play signing and service account setup.
 The workflow includes gated Android and iOS build jobs. Set
 `EXAMPLE_APP_ENABLE_ANDROID_BUILD=true` or `EXAMPLE_APP_ENABLE_IOS_BUILD=true`
 as repository variables before enabling those native CI paths.
+
+Bun is the default. Use the root `.bun-version` pin and commit `bun.lock` after
+dependency changes. The npm lock is intentionally kept for fallback installs
+and advisory checks. For Node.js only, run `npm ci --prefix examples/universal-app`
+and use root `example:*:node` tasks (or app tasks ending in `:node` for builds
+that chain other scripts). Electron and Capacitor native tooling require Node.js
+even when installed and orchestrated with Bun.

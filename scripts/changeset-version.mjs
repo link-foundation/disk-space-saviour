@@ -7,7 +7,7 @@
  * This script:
  * 1. Detects the JavaScript package root (supports both single-language and multi-language repos)
  * 2. Runs `changeset version` to update package versions
- * 3. Runs `npm install` to synchronize package-lock.json with the new versions
+ * 3. Refreshes Bun's primary lock and npm's compatibility lock with the new versions
  *
  * Configuration:
  * - CLI: --js-root <path> to explicitly set JavaScript root
@@ -44,25 +44,27 @@ try {
 
   // IMPORTANT: cd is a virtual command that calls process.chdir(), so we restore after
   if (needsCd({ jsRoot })) {
-    await $`cd ${jsRoot} && npx changeset version`;
+    await $`cd ${jsRoot} && bunx --bun changeset version`;
     process.chdir(originalCwd);
   } else {
-    await $`npx changeset version`;
+    await $`bunx --bun changeset version`;
   }
 
-  console.log('\nSynchronizing package-lock.json...');
+  console.log('\nSynchronizing Bun and npm lockfiles...');
 
   // Use --legacy-peer-deps to handle peer dependency conflicts
   // --legacy-peer-deps keeps a peer-dependency conflict from failing the
   // lockfile refresh with npm ERESOLVE.
   if (needsCd({ jsRoot })) {
-    await $`cd ${jsRoot} && npm install --package-lock-only --legacy-peer-deps`;
+    await $`cd ${jsRoot} && bun install --lockfile-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --legacy-peer-deps`;
     process.chdir(originalCwd);
   } else {
-    await $`npm install --package-lock-only --legacy-peer-deps`;
+    await $`bun install --lockfile-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --legacy-peer-deps`;
   }
 
-  console.log('\n✅ Version bump complete with synchronized package-lock.json');
+  console.log(
+    '\n✅ Version bump complete with synchronized Bun and npm lockfiles'
+  );
 } catch (error) {
   // Restore cwd on error
   process.chdir(originalCwd);

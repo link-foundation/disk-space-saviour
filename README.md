@@ -17,10 +17,15 @@ container holding unpushed work. `dss` only touches regenerable data. It
 checks liveness and Git state again right before each deletion, and it never
 deletes anything unless you ask it to.
 
+Bun is the default runtime and package manager; Node.js is the fallback.
+Use the pinned Bun version from `.bun-version` for development and CI. See
+[the runtime and accounting policy](docs/bun-and-space-accounting.md) for Node
+fallback commands, lockfiles, publishing exceptions, and APFS limitations.
+
 ## Quick Start
 
 ```bash
-npm install -g disk-space-saviour   # or: npx disk-space-saviour scan
+bun install -g disk-space-saviour   # or: bunx --bun disk-space-saviour scan
 
 dss scan                 # report only, never deletes
 dss clean                # plan for the safe tier (dry run)
@@ -98,10 +103,12 @@ Run `dss --help` for every option. The most useful ones:
   filled by many small entries names what fills it by pattern
   (`T/ms-*  (68523 entries, each under 64 MiB)`). It needs `du`, so it runs
   on macOS and Linux; a full walk takes minutes.
-- APFS clones that share every block with an installed app, such as Chrome's
-  code-sign clones, free nothing when deleted, so they are never offered. The
-  scan lists them under `SHARED WITH INSTALLED APPS` and `dss usage` marks
-  them, because `du` and Finder count them at full size.
+- Known Chromium APFS code-sign clones have unverified exclusive allocation.
+  They contribute 0 B to reclaimable totals and are kept, even when executable
+  inodes differ or the installed app is missing. `SHARED WITH INSTALLED APPS`
+  and usage hints show their apparent size and the uncertainty: `du` counts
+  shared extents in full. An executable inode comparison cannot measure a bundle's
+  exclusive blocks.
 - `node_modules` counts as regenerable only while it holds what package
   managers install: packages, `@scope` folders, `.bin`, lockfile copies and
   tool caches such as `.cache` or `.vite`. Any other data kept there
@@ -140,7 +147,7 @@ Windsurf, Qoder), AI agent caches and logs, the Discord cache, macOS app
 updates staged by Sparkle and Squirrel, package manager archives, trash, crash
 reports, core dumps and journald logs. Application downloads are covered too:
 Chrome bundle clones left by exited browsers (kept while any browser runs the
-clone's hard-linked executable, and counted as free when they still share
+clone's hard-linked executable, and excluded from reclaimable totals because they may share
 their blocks with the installed app), Chromium on-device AI models
 (downloaded again when a page uses built-in AI), Google Updater installers, ChatGPT Atlas and Codex app caches,
 Electron and electron-builder archives, the Bun transpiler cache, Docker
@@ -418,7 +425,7 @@ a nonzero CLI exit status when discovery is incomplete.
 `--recursive` follows Docker-in-Docker: a container that runs its own daemon
 is scanned as a new environment, down to `--depth` levels (default 3). The
 CI job `Docker-in-Docker Integration` builds a host → l1 → l2 chain and runs
-`tests/integration/dind.mjs` against it (`npm run test:dind`).
+`tests/integration/dind.mjs` against it (`bun run test:dind`).
 
 ### Scan roots
 
@@ -562,13 +569,13 @@ Configured in `.prettierrc`:
 ## Development
 
 ```bash
-npm install
-npm test                  # Node.js, 30s per test
-bun test --timeout 30000  # Bun
+bun install --frozen-lockfile
+bun run test              # Bun default, 30s per test
+npm run test:node         # Node.js fallback
 deno test -A --parallel   # Deno (fixtures need -A)
-npm run check             # lint + format + duplication
-npm run test:dind         # Docker-in-Docker integration (needs --privileged)
-node bin/dss.js scan --verbose
+bun run check             # lint + format + duplication
+bun run test:dind         # Docker-in-Docker integration (needs --privileged)
+bun bin/dss.js scan --verbose
 ```
 
 ### Project Structure
@@ -597,22 +604,18 @@ node bin/dss.js scan --verbose
 This template is designed to work seamlessly with all major JavaScript runtimes:
 
 - **Bun**: Primary runtime with highest performance, uses native test support (`bun test`)
-- **Node.js**: Alternative runtime, uses built-in test runner (`node --test`)
+- **Node.js**: Fallback compatibility runtime, uses built-in test runner (`node --test`)
 - **Deno**: Secure runtime with built-in TypeScript support (`deno test`)
 
 The [test-anywhere](https://github.com/link-foundation/test-anywhere) framework provides a unified testing API that works identically across all runtimes.
 
-### Package Manager Agnostic
+### Package managers and locks
 
-While `package.json` is the source of truth for dependencies, the template supports:
-
-- **bun**: Primary choice, uses `bun.lockb`
-- **npm**: Uses `package-lock.json`
-- **yarn**: Uses `yarn.lock`
-- **pnpm**: Uses `pnpm-lock.yaml`
-- **deno**: Uses `deno.json` for configuration
-
-Note: `package-lock.json` is not committed by default to allow any package manager.
+Bun is the default and uses the committed `bun.lock`. The committed
+`package-lock.json` supports reproducible Node.js fallback installs with `npm ci`
+and npm advisory auditing. Deno uses `deno.json` and `deno.lock` for its separate
+compatibility test leg. CI enforces this policy for both the root and example;
+see [lockfile maintenance](docs/bun-and-space-accounting.md#lockfiles-and-runtime-exceptions).
 
 ### Universal App Example
 
@@ -620,9 +623,9 @@ The template includes `examples/universal-app`, a Vite React app that imports
 `add` and `multiply` from `src/index.js` and renders a visual calculator UI.
 The same static build is used by:
 
-- GitHub Pages (`npm run example:web:build`)
-- Electron desktop packaging (`npm run example:desktop:package`)
-- Capacitor Android/iOS sync (`npm run example:mobile:sync`)
+- GitHub Pages (`bun run example:web:build`)
+- Electron desktop packaging (`bun run example:desktop:package`)
+- Capacitor Android/iOS sync (`bun run example:mobile:sync`)
 
 The example app has its own `package.json` and lockfile so template users can
 opt into the frontend stack without adding React, Electron, or Capacitor to the
@@ -654,7 +657,7 @@ The release workflow uses [Changesets](https://github.com/changesets/changesets)
 > that already exists (the first publish from CI fails with `E404`). Publish the
 > first version once with
 > [package-registry-manager](https://github.com/link-foundation/package-registry-manager):
-> `npx package-registry-manager setup --registry npm --execute`. It signs in
+> `bunx --bun package-registry-manager setup --registry npm --execute`. It signs in
 > through the browser, publishes, attaches this workflow as the trusted
 > publisher and signs out again. No npm token is ever stored.
 
@@ -703,7 +706,8 @@ explicit budget via `scripts/run-with-budget-warning.sh`, which warns at
 See [CI-TIMEOUT-BUDGETS.md](docs/CI-TIMEOUT-BUDGETS.md).
 
 Individual tests are also capped inside supported runners:
-`npm test` runs `node --test --test-timeout=30000`, and the CI Bun
+`bun run test` runs `bun test --timeout 30000`; the Node fallback
+`npm run test:node` runs `node --test --test-timeout=30000`. The CI Bun
 runner uses `bun test --timeout 30000`. Both bound a _single test_, not
 the suite, which is why the suite budget above exists. Deno does not
 provide a single global per-test timeout flag, so Deno tests are
@@ -752,10 +756,10 @@ stalls from live Chromium downloads.
 The same script is available locally:
 
 ```bash
-npm install --prefix examples/universal-app
-npm run example:web:preview-images
+bun install --cwd examples/universal-app --frozen-lockfile
+bun run example:web:preview-images
 # Verbose probe of <html data-theme>, <html lang>, and PNG signatures:
-PREVIEW_VERBOSE=1 npm run example:web:preview-images
+PREVIEW_VERBOSE=1 bun run example:web:preview-images
 ```
 
 The matrix defaults to `{en, ru} × {light, dark}`. The shipped example app
@@ -783,17 +787,17 @@ Add regex patterns to `.lycheeignore` to exclude URLs from checks (e.g., local d
 | Script                               | Description                                           |
 | ------------------------------------ | ----------------------------------------------------- |
 | `bun test --timeout 30000`           | Run tests with Bun and a 30s per-test cap             |
-| `npm test`                           | Run tests with Node.js and a 30s per-test cap         |
+| `npm run test:node`                  | Run tests with Node.js and a 30s per-test cap         |
 | `bun run lint`                       | Check code with ESLint                                |
 | `bun run lint:fix`                   | Fix ESLint issues automatically                       |
 | `bun run format`                     | Format code with Prettier                             |
 | `bun run format:check`               | Check formatting without changing files               |
 | `bun run check`                      | Run all checks (lint + format)                        |
-| `npm run example:web:dev`            | Start the universal app Vite dev server               |
-| `npm run example:web:build`          | Build the universal app static web bundle             |
-| `npm run example:web:preview-images` | Regenerate preview screenshots via browser-commander  |
-| `npm run example:desktop:package`    | Package the Electron desktop app locally              |
-| `npm run example:mobile:sync`        | Build and sync the app bundle into Capacitor projects |
+| `bun run example:web:dev`            | Start the universal app Vite dev server               |
+| `bun run example:web:build`          | Build the universal app static web bundle             |
+| `bun run example:web:preview-images` | Regenerate preview screenshots via browser-commander  |
+| `bun run example:desktop:package`    | Package the Electron desktop app locally              |
+| `bun run example:mobile:sync`        | Build and sync the app bundle into Capacitor projects |
 | `bun run changeset`                  | Create a new changeset                                |
 
 ### Best Practices
@@ -852,3 +856,10 @@ for dss and 30 competitors across Linux, macOS, FreeBSD, OpenBSD, NetBSD,
 illumos and AIX. Capability, interface and safety-backend tables distinguish
 implemented features, vendor documentation, partial coverage and unknowns.
 The comparison is a sourced inventory, not a performance or superiority claim.
+
+Cleanup attribution is labeled `(estimated)` whenever any credited bytes are
+estimates, including command actions. Real clean also shows before/after
+available space and its signed observed change on each affected filesystem.
+Use that observed change for actual capacity recovery; shared extents, snapshots
+and concurrent writes can make it differ from attributed cleanup. A material
+difference produces a warning. Dry runs report estimated projections only.

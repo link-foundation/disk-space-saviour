@@ -12,8 +12,8 @@
  * the job list it is supposed to cover.
  *
  * Usage:
- *   node scripts/check-status-gate-covers-all-jobs.mjs <workflow.yml>...
- *   node scripts/check-status-gate-covers-all-jobs.mjs --gate <name> <workflow.yml>...
+ *   bun scripts/check-status-gate-covers-all-jobs.mjs <workflow.yml>...
+ *   bun scripts/check-status-gate-covers-all-jobs.mjs --gate <name> <workflow.yml>...
  *
  * Exit codes:
  *   0 = every gate covers every other job in its workflow
@@ -105,7 +105,7 @@ function main() {
 
   if (files.length === 0) {
     console.error(
-      'Usage: node scripts/check-status-gate-covers-all-jobs.mjs [--gate <name>] <workflow.yml>...'
+      'Usage: bun scripts/check-status-gate-covers-all-jobs.mjs [--gate <name>] <workflow.yml>...'
     );
     process.exit(2);
   }

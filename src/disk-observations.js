@@ -14,7 +14,9 @@ export class DiskObservations {
       ? [item.action.volume]
       : item.paths?.length
         ? item.paths
-        : [env.currentHome ?? '/'];
+        : item.action?.measure?.length
+          ? item.action.measure
+          : [env.currentHome ?? '/'];
     for (const target of paths) {
       try {
         const device = (await env.deviceId?.(target)) ?? null;

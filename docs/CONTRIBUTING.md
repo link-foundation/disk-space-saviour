@@ -1,10 +1,16 @@
-# Contributing to js-ai-driven-development-pipeline-template
+# Contributing to disk-space-saviour
+
+Bun is the default runtime and package manager. Node.js is the fallback.
+Install the version pinned in `.bun-version`. With Node.js only, use `npm ci`,
+`npm run test:node` and `npm run check:node`; npm is also used for OIDC publishing
+and fallback advisory checks. Deno remains a separate compatibility runtime.
+See [lockfile policy and runtime exceptions](bun-and-space-accounting.md).
 
 ## Development Workflow
 
 1. **Fork the repository** and clone your fork
 2. **Create a feature branch**: `git checkout -b feature/my-feature`
-3. **Install dependencies**: `bun install` (or `npm install`)
+3. **Install dependencies**: `bun install --frozen-lockfile`
 4. **Make your changes**
 5. **Run local checks**: `bun run check`
 6. **Create a changeset**: `bun run changeset`
@@ -55,7 +61,7 @@ Tests should:
 ```bash
 # Run tests
 bun test --timeout 30000
-npm test
+npm run test:node
 deno test -A --parallel
 ```
 
@@ -69,8 +75,6 @@ When you make changes that affect users, add a changeset:
 
 ```bash
 bun run changeset
-# or
-npm run changeset
 ```
 
 This will prompt you to:
@@ -120,7 +124,7 @@ The changeset guard counts added fragments only. Markdown, `docs/`, `examples/`,
 `experiments/`, `dev/log/`, and changeset metadata are exempt. In multi-language
 repositories, unrelated language roots are exempt; shared workflows still
 require a fragment. For local directory validation without Git comparison, use
-`ALLOW_LOCAL_CHANGESET_SCAN=true node scripts/validate-changeset.mjs`. This
+`ALLOW_LOCAL_CHANGESET_SCAN=true bun scripts/validate-changeset.mjs`. This
 explicit mode is forbidden in CI. Set `DEBUG=1` to print comparison details.
 
 Automated release PRs are exempt only when their author matches the release

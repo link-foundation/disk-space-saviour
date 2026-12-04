@@ -17,7 +17,7 @@ const TONES = {
 const commands = [
   {
     label: 'Report',
-    detail: 'npx disk-space-saviour scan --json > report.json',
+    detail: 'bunx --bun disk-space-saviour scan --json > report.json',
   },
   {
     label: 'Clean caches',

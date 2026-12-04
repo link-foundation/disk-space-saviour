@@ -9,18 +9,26 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "desktop:start": "npm run build && electron .",
-    "desktop:package": "npm run build && electron-builder --dir",
-    "desktop:make": "npm run build && electron-builder",
-    "mobile:sync": "npm run build && cap sync",
+    "desktop:start": "bun run build && electron .",
+    "desktop:package": "bun run build && electron-builder --dir",
+    "desktop:make": "bun run build && electron-builder",
+    "mobile:sync": "bun run build && cap sync",
     "mobile:android:add": "cap add android",
     "mobile:android:open": "cap open android",
-    "mobile:android:run": "npm run build && cap sync android && cap run android",
-    "mobile:android:build": "npm run build && cap sync android && cap build android",
+    "mobile:android:run": "bun run build && cap sync android && cap run android",
+    "mobile:android:build": "bun run build && cap sync android && cap build android",
     "mobile:ios:add": "cap add ios",
     "mobile:ios:open": "cap open ios",
-    "mobile:ios:run": "npm run build && cap sync ios && cap run ios",
-    "mobile:ios:build": "npm run build && cap sync ios && cap build ios"
+    "mobile:ios:run": "bun run build && cap sync ios && cap run ios",
+    "mobile:ios:build": "bun run build && cap sync ios && cap build ios",
+    "desktop:start:node": "npm run build && electron .",
+    "desktop:package:node": "npm run build && electron-builder --dir",
+    "desktop:make:node": "npm run build && electron-builder",
+    "mobile:sync:node": "npm run build && cap sync",
+    "mobile:android:run:node": "npm run build && cap sync android && cap run android",
+    "mobile:android:build:node": "npm run build && cap sync android && cap build android",
+    "mobile:ios:run:node": "npm run build && cap sync ios && cap run ios",
+    "mobile:ios:build:node": "npm run build && cap sync ios && cap build ios"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.4",
@@ -37,7 +45,6 @@
     "vite": "^6.4.4"
   },
   "allowScripts": {
-    "electron-winstaller": true,
     "esbuild": true,
     "fsevents": true
   },
@@ -67,5 +74,19 @@
     "win": {
       "target": "nsis"
     }
+  },
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "trustedDependencies": [
+    "electron",
+    "electron-winstaller",
+    "esbuild",
+    "fsevents"
+  ],
+  "overrides": {
+    "cross-spawn": "^7.1.0",
+    "tar": "^8.0.2"
   }
 }

@@ -2,7 +2,7 @@
 
 /**
  * Version packages and commit to main
- * Usage: node scripts/version-and-commit.mjs --mode <changeset|instant> [--bump-type <type>] [--description <desc>] [--js-root <path>]
+ * Usage: bun scripts/version-and-commit.mjs --mode <changeset|instant> [--bump-type <type>] [--description <desc>] [--js-root <path>]
  *   changeset: Run changeset version
  *   instant: Run instant version bump with bump_type (patch|minor|major) and optional description
  *
@@ -95,20 +95,20 @@ if (args.length > 0 && !args[0].startsWith('--')) {
   console.error('Usage:');
   console.error('  Changeset mode:');
   console.error(
-    '    node scripts/version-and-commit.mjs --mode changeset [--js-root <path>]'
+    '    bun scripts/version-and-commit.mjs --mode changeset [--js-root <path>]'
   );
   console.error('  Instant mode:');
   console.error(
-    '    node scripts/version-and-commit.mjs --mode instant --bump-type <major|minor|patch> [--description <desc>] [--js-root <path>]'
+    '    bun scripts/version-and-commit.mjs --mode instant --bump-type <major|minor|patch> [--description <desc>] [--js-root <path>]'
   );
   console.error('');
   console.error('Examples:');
   console.error(
-    '  node scripts/version-and-commit.mjs --mode instant --bump-type patch --description "Fix bug"'
+    '  bun scripts/version-and-commit.mjs --mode instant --bump-type patch --description "Fix bug"'
   );
-  console.error('  node scripts/version-and-commit.mjs --mode changeset');
+  console.error('  bun scripts/version-and-commit.mjs --mode changeset');
   console.error(
-    '  node scripts/version-and-commit.mjs --mode changeset --js-root js'
+    '  bun scripts/version-and-commit.mjs --mode changeset --js-root js'
   );
   process.exit(1);
 }
@@ -124,7 +124,7 @@ if (mode !== 'changeset' && mode !== 'instant') {
 if (mode === 'instant' && !bumpType) {
   console.error('Error: --bump-type is required for instant mode');
   console.error(
-    'Usage: node scripts/version-and-commit.mjs --mode instant --bump-type <major|minor|patch> [--description <desc>] [--js-root <path>]'
+    'Usage: bun scripts/version-and-commit.mjs --mode instant --bump-type <major|minor|patch> [--description <desc>] [--js-root <path>]'
   );
   process.exit(1);
 }
@@ -233,19 +233,19 @@ async function main() {
       // Pass --js-root to ensure consistent path handling
       // Rely on command-stream's auto-quoting for proper argument handling
       if (description) {
-        await $`node scripts/instant-version-bump.mjs --bump-type ${bumpType} --description ${description} --js-root ${jsRoot}`;
+        await $`bun scripts/instant-version-bump.mjs --bump-type ${bumpType} --description ${description} --js-root ${jsRoot}`;
       } else {
-        await $`node scripts/instant-version-bump.mjs --bump-type ${bumpType} --js-root ${jsRoot}`;
+        await $`bun scripts/instant-version-bump.mjs --bump-type ${bumpType} --js-root ${jsRoot}`;
       }
     } else {
       console.log('Running changeset version...');
       // Run changeset version to bump versions and update CHANGELOG
       // IMPORTANT: cd is a virtual command that calls process.chdir(), so we restore after
       if (needsCd({ jsRoot })) {
-        await $`cd ${jsRoot} && npm run changeset:version`;
+        await $`cd ${jsRoot} && bun run changeset:version`;
         process.chdir(originalCwd);
       } else {
-        await $`npm run changeset:version`;
+        await $`bun run changeset:version`;
       }
     }
 
@@ -281,7 +281,7 @@ async function main() {
       // landed would let the publish job work from a version that exists only
       // in the runner.
       try {
-        await $`node scripts/push-main-with-rebase-retry.mjs origin main --label ${newVersion}`.run(
+        await $`bun scripts/push-main-with-rebase-retry.mjs origin main --label ${newVersion}`.run(
           { capture: true, mirror: true }
         );
       } catch (error) {

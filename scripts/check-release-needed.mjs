@@ -19,7 +19,7 @@
  * - Single-language: package.json in repository root
  * - Multi-language: package.json in js/ subfolder
  *
- * Usage: node scripts/check-release-needed.mjs [--js-root <path>]
+ * Usage: bun scripts/check-release-needed.mjs [--js-root <path>]
  *
  * Environment variables:
  *   - HAS_CHANGESETS: 'true' if changeset files exist (from check-changesets.mjs)

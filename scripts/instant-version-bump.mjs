@@ -5,7 +5,7 @@
  * Updates the version and the changelog directly, without the changeset
  * workflow.
  *
- * Usage: node scripts/instant-version-bump.mjs --bump-type <major|minor|patch> [--description <description>] [--js-root <path>]
+ * Usage: bun scripts/instant-version-bump.mjs --bump-type <major|minor|patch> [--description <description>] [--js-root <path>]
  *
  * Configuration:
  * - CLI: --js-root <path> to explicitly set JavaScript root
@@ -79,7 +79,7 @@ try {
 
   if (!bumpType || !['major', 'minor', 'patch'].includes(bumpType)) {
     console.error(
-      'Usage: node scripts/instant-version-bump.mjs --bump-type <major|minor|patch> [--description <description>] [--js-root <path>]'
+      'Usage: bun scripts/instant-version-bump.mjs --bump-type <major|minor|patch> [--description <description>] [--js-root <path>]'
     );
     process.exit(1);
   }
@@ -147,18 +147,18 @@ try {
   writeFileSync(changelogPath, changelog, 'utf-8');
   console.log('✅ CHANGELOG.md updated');
 
-  // Synchronize package-lock.json
-  console.log('\nSynchronizing package-lock.json...');
+  // Synchronize the primary and compatibility lockfiles.
+  console.log('\nSynchronizing Bun and npm lockfiles...');
 
   // Use --legacy-peer-deps to handle peer dependency conflicts
   // --legacy-peer-deps keeps a peer-dependency conflict from failing the
   // lockfile refresh with npm ERESOLVE.
   // IMPORTANT: cd is a virtual command that calls process.chdir(), so we restore after
   if (needsCd({ jsRoot })) {
-    await $`cd ${jsRoot} && npm install --package-lock-only --legacy-peer-deps`;
+    await $`cd ${jsRoot} && bun install --lockfile-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --legacy-peer-deps`;
     process.chdir(originalCwd);
   } else {
-    await $`npm install --package-lock-only --legacy-peer-deps`;
+    await $`bun install --lockfile-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --legacy-peer-deps`;
   }
 
   console.log('\n✅ Instant version bump complete');

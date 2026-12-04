@@ -2,7 +2,7 @@
 
 /**
  * Publish to npm using OIDC trusted publishing
- * Usage: node scripts/publish-to-npm.mjs [--should-pull] [--js-root <path>]
+ * Usage: bun scripts/publish-to-npm.mjs [--should-pull] [--js-root <path>]
  *   should_pull: Optional flag to pull latest changes before publishing (for release job)
  *
  * Configuration:
@@ -138,7 +138,7 @@ async function runChangesetPublish(shell, jsRoot, originalCwd) {
     // IMPORTANT: Use .run({ capture: true }) to capture output for failure detection
     // IMPORTANT: cd is a virtual command that calls process.chdir(), so we restore after
     if (needsCd({ jsRoot })) {
-      const result = await shell`cd ${jsRoot} && npm run changeset:publish`.run(
+      const result = await shell`cd ${jsRoot} && bun run changeset:publish`.run(
         {
           capture: true,
         }
@@ -146,7 +146,7 @@ async function runChangesetPublish(shell, jsRoot, originalCwd) {
       process.chdir(originalCwd);
       return { result, error: null };
     }
-    const result = await shell`npm run changeset:publish`.run({
+    const result = await shell`bun run changeset:publish`.run({
       capture: true,
     });
     return { result, error: null };

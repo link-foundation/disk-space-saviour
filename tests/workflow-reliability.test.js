@@ -388,11 +388,11 @@ describe('workflow reliability policy', () => {
     expectMainWriterConcurrency(dockerPublishJob);
     expectMainWriterConcurrency(changesetPrJob);
     expect(previewRegenJob).toContain(
-      'node scripts/push-main-with-rebase-retry.mjs'
+      'bun scripts/push-main-with-rebase-retry.mjs'
     );
     expect(previewRegenJob).not.toContain('git push origin HEAD:main');
     expect(versionAndCommit).toContain(
-      'node scripts/push-main-with-rebase-retry.mjs'
+      'bun scripts/push-main-with-rebase-retry.mjs'
     );
     expect(versionAndCommit).not.toContain('git push origin main');
     expect(pushHelper).toContain("['push', remote, `HEAD:${branch}`]");
@@ -445,7 +445,7 @@ describe('workflow reliability policy', () => {
     expect(desktopPackageJob).toContain("node-version: '24.x'");
     expect(desktopPackageJob).not.toContain("node-version: '20.x'");
     expect(desktopPackageJob).toContain('shell: bash');
-    expect(desktopPackageJob).toContain('npm run example:desktop:package');
+    expect(desktopPackageJob).toContain('bun run example:desktop:package');
     expect(desktopPackageJob).toContain('find examples/universal-app/out');
     expect(desktopPackageJob).toContain(
       'Desktop package output was not created at examples/universal-app/out'
@@ -618,7 +618,7 @@ describe('npm trusted publishing only', () => {
       const workflow = readWorkflow('.github/workflows/release.yml');
       const job = getJobBlock(workflow, jobName);
 
-      expect(job).toContain('node scripts/publish-to-npm.mjs');
+      expect(job).toContain('bun scripts/publish-to-npm.mjs');
       expect(job).toContain('id-token: write');
     });
   }
@@ -635,7 +635,7 @@ describe('npm user config cleanup', () => {
         '- name: Remove deprecated npm auth config',
         '- name: Install dependencies',
       ]);
-      expect(job).toContain('run: node scripts/sanitize-npm-userconfig.mjs');
+      expect(job).toContain('run: bun scripts/sanitize-npm-userconfig.mjs');
     });
   }
 });
@@ -655,7 +655,7 @@ describe('install-from-package smoke test', () => {
       // never through an inline template expression in the run block.
       expectOrdered(job, [
         'PACKAGE_VERSION: ${{ steps.publish.outputs.published_version }}',
-        'node scripts/smoke-test-package.mjs --package-version "$PACKAGE_VERSION"',
+        'bun scripts/smoke-test-package.mjs --package-version "$PACKAGE_VERSION"',
       ]);
     });
   }

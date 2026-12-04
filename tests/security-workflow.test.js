@@ -184,7 +184,7 @@ describe('security workflow', () => {
     expect(audit).toContain('node-version: 24');
     expect(audit).toContain('working-directory: ${{ matrix.directory }}');
     expect(audit).toContain(
-      'run: node "$GITHUB_WORKSPACE/scripts/audit-fixable.mjs"'
+      'run: bun "$GITHUB_WORKSPACE/scripts/audit-fixable.mjs"'
     );
   });
 });

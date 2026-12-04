@@ -2,7 +2,7 @@
  * Basic library usage: scan, print the report, then plan a safe-tier
  * clean as a dry run. Nothing is deleted.
  *
- * Run with: node examples/basic-usage.js [path...]
+ * Run with: bun examples/basic-usage.js [path...]
  */
 
 import { clean, formatAudit, formatReport, scan } from '../src/index.js';

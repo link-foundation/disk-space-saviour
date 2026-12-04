@@ -48,7 +48,7 @@ describe('staged release formatting', () => {
           cwd,
           logger: { log() {} },
           runner: (command, args, options) =>
-            command === 'npx'
+            ['npx', 'bunx'].includes(command)
               ? runCommand(
                   process.execPath,
                   [prettier, ...args.slice(2)],

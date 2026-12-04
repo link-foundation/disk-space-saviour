@@ -9,180 +9,131 @@ import { itUnless, sandboxed } from './helpers/skip.js';
 const scriptPath = fileURLToPath(
   new URL('../scripts/check-package-manager.mjs', import.meta.url)
 );
-const releaseWorkflow = readFileSync('.github/workflows/release.yml', 'utf8');
-const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
-// The guard fixtures spawn node and write outside the sandbox, so a Deno run
-// without -A reports them as skipped.
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const version = readFileSync('.bun-version', 'utf8').trim();
+const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
 
-function createFixture(pkg, extraFiles = []) {
+function guard(pkg, files = { 'bun.lock': '{}' }) {
   const root = path.join(
     tmpdir(),
     `pkg-mgr-${Math.random().toString(36).slice(2)}`
   );
   mkdirSync(root, { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    `${JSON.stringify(pkg, null, 2)}\n`
+  try {
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify(pkg));
+    for (const [file, content] of Object.entries(files)) {
+      writeFileSync(path.join(root, file), content);
+    }
+    return spawnSync(process.execPath, [scriptPath], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+describe('Bun-first package manager policy (#59)', () => {
+  it('pins Bun once and retains explicit Node compatibility scripts', () => {
+    expect(pkg.packageManager).toBe(`bun@${version}`);
+    expect(pkg.devEngines.packageManager.name).toBe('bun');
+    expect(pkg.scripts.test).toBe('bun test --timeout 30000');
+    expect(pkg.scripts['test:node']).toContain('node --test');
+    expect(pkg.scripts.check).toContain('bun run lint');
+    expect(pkg.scripts['check:node']).not.toContain('bun');
+    expect(pkg.engines.bun).toBe(`>=${version}`);
+    expect(pkg.engines.node).toBe('>=20.0.0');
+  });
+
+  itUnless(sandboxed)(
+    'accepts this repository including intentional npm/Deno locks',
+    () => {
+      const result = spawnSync(process.execPath, [scriptPath], {
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('Package manager check passed');
+      expect(result.stderr).toBe('');
+    }
   );
 
-  for (const file of extraFiles) {
-    writeFileSync(path.join(root, file), '{}\n');
+  for (const [name, manifest, files, expected] of [
+    ['undeclared manager', {}, {}, 'declares neither'],
+    [
+      'npm default',
+      { packageManager: 'npm@11.0.0' },
+      { 'bun.lock': '{}' },
+      'requires "bun"',
+    ],
+    [
+      'missing primary lock',
+      { packageManager: `bun@${version}` },
+      {},
+      'bun.lock is required',
+    ],
+    [
+      'conflicting declarations',
+      {
+        packageManager: `bun@${version}`,
+        devEngines: { packageManager: { name: 'npm' } },
+      },
+      { 'bun.lock': '{}' },
+      'must agree',
+    ],
+    [
+      'conflicting version pin',
+      { packageManager: 'bun@0.0.1' },
+      { 'bun.lock': '{}', '.bun-version': version },
+      'must match',
+    ],
+    [
+      'foreign lock',
+      { packageManager: `bun@${version}` },
+      { 'bun.lock': '{}', 'yarn.lock': '{}' },
+      'unexpected package-manager lockfiles',
+    ],
+    [
+      'stale fallback lock',
+      { name: 'fixture', version: '1.0.0', packageManager: `bun@${version}` },
+      {
+        'bun.lock': '{}',
+        'package-lock.json':
+          '{"packages":{"":{"name":"fixture","version":"0.0.0"}}}',
+      },
+      'metadata is stale',
+    ],
+  ]) {
+    itUnless(sandboxed)(`rejects ${name}`, () => {
+      const result = guard(manifest, files);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(expected);
+    });
   }
 
-  return root;
-}
-
-function runGuard(cwd) {
-  return spawnSync('node', [scriptPath], { cwd, encoding: 'utf8' });
-}
-
-describe('package.json declares the package manager', () => {
-  it('declares npm through devEngines, which detect() honours over lockfiles', () => {
-    expect(packageJson.devEngines?.packageManager?.name).toBe('npm');
-  });
-});
-
-describe('check-package-manager.mjs', () => {
-  itUnless(sandboxed)('passes on this repository', () => {
-    const result = runGuard(process.cwd());
-
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('Package manager check passed');
-    // deno.lock exists for the Deno test leg next to deno.json, so it is
-    // listed but not a warning: a release annotation nobody can act on
-    // would fire on every release. CI's Bun leg runs `bun install` first and
-    // leaves a bun.lock behind, which is rightly warned about there.
-    expect(result.stdout).toContain('deno.lock');
-    expect(result.stderr).not.toMatch(/::warning::[^\n]*deno\.lock/);
-  });
-
   itUnless(sandboxed)(
-    'fails when neither packageManager nor devEngines is declared',
+    'accepts versioned or devEngines Bun declarations',
     () => {
-      const root = createFixture({ name: 'fixture' });
-
-      try {
-        const result = runGuard(root);
-
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain(
-          'declares neither "packageManager" nor "devEngines.packageManager"'
-        );
-      } finally {
-        rmSync(root, { recursive: true, force: true });
+      for (const manifest of [
+        { packageManager: `bun@${version}` },
+        { devEngines: { packageManager: { name: 'bun' } } },
+      ]) {
+        expect(guard(manifest).status).toBe(0);
       }
     }
   );
 
-  itUnless(sandboxed)(
-    'fails on a declaration naming a manager the flow cannot use',
-    () => {
-      const root = createFixture({
-        name: 'fixture',
-        devEngines: { packageManager: { name: 'bun' } },
-      });
-
-      try {
-        const result = runGuard(root);
-
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain('requires "npm"');
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    }
-  );
-
-  itUnless(sandboxed)('parses a versioned packageManager field', () => {
-    const root = createFixture({
-      name: 'fixture',
-      packageManager: 'npm@10.9.1',
-    });
-
-    try {
-      const result = runGuard(root);
-
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain('declared "npm@10.9.1"');
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  itUnless(sandboxed)(
-    'warns but passes when a foreign lockfile sits under a declaration',
-    () => {
-      const root = createFixture(
-        { name: 'fixture', devEngines: { packageManager: { name: 'npm' } } },
-        ['bun.lock', 'deno.lock']
-      );
-
-      try {
-        const result = runGuard(root);
-
-        expect(result.status).toBe(0);
-        expect(result.stderr).toContain('::warning::');
-        expect(result.stderr).toContain('bun.lock');
-        expect(result.stderr).toContain('deno.lock');
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    }
-  );
-
-  itUnless(sandboxed)(
-    'does not warn about deno.lock next to deno.json, which Deno itself keeps',
-    () => {
-      const root = createFixture(
-        { name: 'fixture', devEngines: { packageManager: { name: 'npm' } } },
-        ['deno.json', 'deno.lock']
-      );
-
-      try {
-        const result = runGuard(root);
-
-        expect(result.status).toBe(0);
-        expect(result.stderr).not.toContain('::warning::');
-        expect(result.stdout).toContain(
-          'deno.lock (kept by Deno for deno.json)'
-        );
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    }
-  );
-
-  itUnless(sandboxed)(
-    'fails and names the lockfile when a foreign lockfile has no declaration',
-    () => {
-      const root = createFixture({ name: 'fixture' }, ['deno.lock']);
-
-      try {
-        const result = runGuard(root);
-
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain('deno.lock');
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    }
-  );
-
-  it('runs ahead of the install step in the release workflow', () => {
-    // Several jobs in release.yml install dependencies; the guard has to
-    // precede the install step that follows it in the Release job.
-    const checkStep = releaseWorkflow.indexOf(
+  it('guards the release before installation and retains the Node/Deno matrix', () => {
+    const guard = workflow.indexOf(
       'Check package manager declaration and lockfiles'
     );
-    const installStep = releaseWorkflow.indexOf(
-      'name: Install dependencies',
-      checkStep
-    );
-
-    expect(checkStep).toBeGreaterThan(-1);
-    expect(installStep).toBeGreaterThan(checkStep);
-    expect(releaseWorkflow).toContain(
-      'run: node scripts/check-package-manager.mjs'
-    );
+    expect(guard).toBeGreaterThan(-1);
+    expect(
+      workflow.indexOf('name: Install dependencies', guard)
+    ).toBeGreaterThan(guard);
+    expect(workflow).toContain('run: bun scripts/check-package-manager.mjs');
+    expect(workflow).toContain('bun-version-file: .bun-version');
+    expect(workflow).toContain('runtime: [bun, node, deno]');
+    expect(workflow).toContain('"Node.js test suite" npm run test:node');
+    expect(workflow).toContain('deno test -A --parallel');
   });
 });

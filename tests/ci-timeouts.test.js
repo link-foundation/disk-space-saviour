@@ -324,7 +324,7 @@ describe('CI timeout policy', () => {
   });
 
   it('caps individual Node.js and Bun tests at 30 seconds', () => {
-    expect(packageJson.scripts.test).toBe(
+    expect(packageJson.scripts['test:node']).toBe(
       'node --test --test-timeout=30000 tests/*.test.js'
     );
     expect(releaseWorkflow).toContain('bun test --timeout 30000');
@@ -429,7 +429,7 @@ describe('step budget grouping', () => {
       '    timeout-minutes: 15',
       '    strategy:',
       '      matrix:',
-      '        runtime: [node, bun, deno]',
+      '        runtime: [bun, node, deno]',
       '    steps:',
       '      - name: Run tests (Node.js)',
       "        if: matrix.runtime == 'node'",

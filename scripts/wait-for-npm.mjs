@@ -20,7 +20,7 @@ const NPM_REGISTRY_USER_AGENT =
   'js-ai-driven-development-pipeline-template wait-for-npm';
 const DEFAULT_SLEEP_SECONDS = 10;
 const USAGE =
-  'Usage: node scripts/wait-for-npm.mjs --release-version <version> [--package-name <name>] [--max-attempts <count>] [--sleep-seconds <count>] [--js-root <path>]';
+  'Usage: bun scripts/wait-for-npm.mjs --release-version <version> [--package-name <name>] [--max-attempts <count>] [--sleep-seconds <count>] [--js-root <path>]';
 
 function parsePositiveInteger(value, optionName) {
   const parsed = Number(value);

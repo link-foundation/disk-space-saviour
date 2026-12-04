@@ -14,7 +14,9 @@ if (!existsSync('../.git') && !existsSync('.git')) {
   process.exit(0);
 }
 
-const message = execFileSync('npx', ['husky'], { encoding: 'utf8' }).trim();
+const message = execFileSync(globalThis.Bun ? 'bunx' : 'npx', ['husky'], {
+  encoding: 'utf8',
+}).trim();
 
 // `git config --get` exits 1 when the key is unset, which is exactly the
 // case this script exists to catch, so the catch is the expected path.

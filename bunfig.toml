@@ -1,3 +1,7 @@
 # Bun configuration
 # Note: Bun doesn't support excluding test files directly in config
 # Use CLI flags or file naming patterns instead
+
+# Run developer CLIs (including Node shebangs) on Bun by default.
+[run]
+bun = true

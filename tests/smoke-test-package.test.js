@@ -133,14 +133,8 @@ describe('smoke-test-package entry point checks', () => {
       packageSpec: '@scope/pkg@1.2.3',
       runCommandFn(command, args, options) {
         attempts++;
-        expect(command).toBe('npm');
-        expect(args).toEqual([
-          'install',
-          '@scope/pkg@1.2.3',
-          '--no-audit',
-          '--no-fund',
-          '--package-lock=false',
-        ]);
+        expect(command).toBe('bun');
+        expect(args).toEqual(['add', '@scope/pkg@1.2.3']);
         expect(options.cwd).toBe('/tmp/work');
 
         if (attempts === 1) {
@@ -177,8 +171,12 @@ describe('smoke-test-package entry point checks', () => {
     });
 
     expect(calls.length).toBe(1);
-    expect(calls[0].command).toBe(resolveBinShim('/tmp/work', 'pkg'));
-    expect(calls[0].args).toEqual(['--list']);
+    expect(calls[0].command).toBe(
+      globalThis.Bun ? 'bun' : resolveBinShim('/tmp/work', 'pkg')
+    );
+    expect(calls[0].args).toEqual(
+      globalThis.Bun ? ['run', '--bun', 'pkg', '--list'] : ['--list']
+    );
     expect(calls[0].options.stdio).toEqual(['ignore', 'pipe', 'pipe']);
     expect(calls[0].options.encoding).toBe('utf8');
     expect(logs).toContain(['one', 'two', 'three', 'four', 'five'].join('\n'));

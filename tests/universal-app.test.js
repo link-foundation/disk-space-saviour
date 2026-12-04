@@ -72,20 +72,20 @@ describe('universal React example app', () => {
     const workflow = readText(workflowPath);
 
     expect(rootPackageJson.scripts['example:web:build']).toBe(
-      'npm --prefix examples/universal-app run build'
+      'bun run --cwd examples/universal-app build'
     );
     expect(rootPackageJson.scripts['example:desktop:package']).toBe(
-      'npm --prefix examples/universal-app run desktop:package'
+      'bun run --cwd examples/universal-app desktop:package'
     );
     expect(rootPackageJson.scripts['example:mobile:sync']).toBe(
-      'npm --prefix examples/universal-app run mobile:sync'
+      'bun run --cwd examples/universal-app mobile:sync'
     );
 
     expect(workflow).toContain(
-      'npm ci --prefix examples/universal-app --no-audit --no-fund'
+      'bun install --cwd examples/universal-app --frozen-lockfile'
     );
-    expect(workflow).toContain('npm run example:web:build');
-    expect(workflow).toContain('npm run example:desktop:package');
+    expect(workflow).toContain('bun run example:web:build');
+    expect(workflow).toContain('bun run example:desktop:package');
     expect(workflow).toContain('actions/configure-pages@v6');
     expect(workflow).toContain('actions/upload-pages-artifact');
     expect(workflow).toContain('actions/deploy-pages');
@@ -96,10 +96,12 @@ describe('universal React example app', () => {
   it('documents local validation without store credentials', () => {
     const docs = readText(docsPath);
 
-    expect(docs).toContain('npm install --prefix examples/universal-app');
-    expect(docs).toContain('npm run example:web:build');
-    expect(docs).toContain('npm run example:desktop:package');
-    expect(docs).toContain('npm run example:mobile:sync');
+    expect(docs).toContain(
+      'bun install --cwd examples/universal-app --frozen-lockfile'
+    );
+    expect(docs).toContain('bun run example:web:build');
+    expect(docs).toContain('bun run example:desktop:package');
+    expect(docs).toContain('bun run example:mobile:sync');
     expect(docs).toContain('Apple Developer Program');
     expect(docs).toContain('Google Play Console');
   });
@@ -111,7 +113,7 @@ describe('universal React example app', () => {
     const rootReadme = readText('README.md');
 
     expect(rootPackageJson.scripts['example:web:preview-images']).toBe(
-      'node scripts/update-preview-images.mjs'
+      'bun scripts/update-preview-images.mjs'
     );
     expect(existsSync('scripts/update-preview-images.mjs')).toBe(true);
 
@@ -122,7 +124,7 @@ describe('universal React example app', () => {
     );
     expect(workflow).toContain('browser-commander');
     expect(workflow).not.toContain('npx playwright install');
-    expect(workflow).toContain('node scripts/update-preview-images.mjs');
+    expect(workflow).toContain('bun scripts/update-preview-images.mjs');
     expect(workflow).toContain(
       'git commit -m "chore(preview): regenerate example-app preview images"'
     );
@@ -135,6 +137,6 @@ describe('universal React example app', () => {
     expect(script).toContain('docs/screenshots/example-app');
 
     expect(rootReadme).toContain('Auto-regenerated preview screenshots');
-    expect(rootReadme).toContain('npm run example:web:preview-images');
+    expect(rootReadme).toContain('bun run example:web:preview-images');
   });
 });
