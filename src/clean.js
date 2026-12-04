@@ -1031,9 +1031,7 @@ export async function clean(report, input = {}) {
     await recordAudit(audit, { ...options, inProgress: true });
   }
   try {
-    if (!audit.dryRun && report.host?.env) {
-      await diskObservations.before(cleaner.context(report.host.env).env);
-    }
+    await observeHostBefore(diskObservations, cleaner, audit, report);
     const done = new Set(audit.entries.map((entry) => entry.id));
     for (const item of planItems(report, options).filter(
       (item) => !done.has(item.id)
@@ -1060,6 +1058,12 @@ export async function clean(report, input = {}) {
     await finishDiskObservations(diskObservations, cleaner, audit, report);
   }
   return finishAudit(audit, report, options);
+}
+
+async function observeHostBefore(observations, cleaner, audit, report) {
+  if (!audit.dryRun && report.host?.env) {
+    await observations.before(cleaner.context(report.host.env).env);
+  }
 }
 
 async function finishDiskObservations(observations, cleaner, audit, report) {
