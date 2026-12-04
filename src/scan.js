@@ -207,6 +207,13 @@ function selectedScanners(options) {
   );
 }
 
+function abortExpiredBudget(controller, error) {
+  if (error.name === 'ScanBudgetError') {
+    trace('scan deadline reached', error.message);
+    controller.abort(error);
+  }
+}
+
 export async function scanEnvironment(env, options, extra = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort(options.signal.reason);
@@ -259,6 +266,7 @@ export async function scanEnvironment(env, options, extra = {}) {
       deadline
     );
   } catch (error) {
+    abortExpiredBudget(controller, error);
     env.scanStatus = options.signal?.aborted
       ? 'aborted'
       : controller.signal.aborted
@@ -356,6 +364,9 @@ async function scanEnvironmentScoped(
       }
       await ready(entries.filter((item) => !completed.has(item.id)));
     } catch (error) {
+      if (error.name === 'ScanBudgetError') {
+        throw error;
+      }
       checkSignal(env.signal);
       incomplete = true;
       for (const [id, item] of found) {

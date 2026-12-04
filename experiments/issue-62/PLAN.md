@@ -110,3 +110,21 @@ The first baseline is retained across streamed passes; only final after-values
 and current per-filesystem attribution are reported. Host baselines are captured
 even for no-op real cleans. Container `stat -Lc %d` identifies filesystems using
 existing coreutils/BusyBox, without extra dependencies.
+
+Current-SHA CI investigation (`2d2621`, run 47350148672) found three workflow
+assertions still expecting Node commands or `bun-version: '1.x'` (Bun Linux log
+lines 710, 928 and 1817). They now verify Bun commands and the shared exact pin.
+The macOS missing-app fixture found the runner's installed Chrome instead of
+its fixture (Deno macOS log line 2319); fixture lookups now exclude that app.
+The real macOS `cp -cR` regression already passed (same log line 788).
+
+Bun also exposed an existing deadline race (Bun Linux log line 1167): a command's
+deadline timeout could finish before the scan abort timer and report complete.
+`scan-deadline.test.js` deterministically fails before the fix (three failures in
+`deadline-before.log`). Scoped execution now enforces deadlines, propagates
+deadline-limited timeouts and retains partial findings; shorter command-specific
+timeouts keep their previous behavior. The four new tests pass, as do both
+existing partial-cancellation/budget tests, without increasing any timeout.
+Updated workflow/deadline/clone checks pass under Bun, Node and Deno; lint is clean.
+Final CI and review outcomes are recorded in PR #63 so tracking-only edits do not
+restart the CI matrix.

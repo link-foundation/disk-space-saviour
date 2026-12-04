@@ -7,6 +7,23 @@ export function checkSignal(signal) {
   }
 }
 
+function budgetError() {
+  return Object.assign(new Error('scan time budget exceeded'), {
+    name: 'ScanBudgetError',
+  });
+}
+
+function checkDeadline(deadline) {
+  if (Date.now() >= deadline) {
+    throw budgetError();
+  }
+}
+
+function checkScope(signal, deadline) {
+  checkSignal(signal);
+  checkDeadline(deadline);
+}
+
 export function signalExecutor(executor, signal, deadline = Infinity) {
   const base = executor.unscoped ?? executor;
   return {
@@ -14,7 +31,7 @@ export function signalExecutor(executor, signal, deadline = Infinity) {
     unscoped: executor.unscoped ?? executor,
     signal,
     spawn: (argv, options = {}) => {
-      checkSignal(options.signal ?? signal);
+      checkScope(options.signal ?? signal, deadline);
       return base.spawn(argv, {
         ...options,
         signal: options.signal ?? signal,
@@ -26,16 +43,20 @@ export function signalExecutor(executor, signal, deadline = Infinity) {
     },
     run: async (argv, options = {}) => {
       const active = options.signal ?? signal;
-      checkSignal(active);
+      checkScope(active, deadline);
+      const remaining = deadline - Date.now();
+      const requested = options.timeoutMs ?? 600000;
       const result = await base.run(argv, {
         ...options,
         signal: active,
-        timeoutMs: Math.max(
-          1,
-          Math.min(options.timeoutMs ?? 600000, deadline - Date.now())
-        ),
+        timeoutMs: Math.max(1, Math.min(requested, remaining)),
       });
-      checkSignal(active);
+      checkScope(active, deadline);
+      // The command timer can win the scan timer race by a clock tick. A
+      // deadline-limited timeout still makes the scan incomplete.
+      if (result.code === 124 && result.error && remaining <= requested) {
+        throw budgetError();
+      }
       return result;
     },
   };
@@ -69,10 +90,13 @@ export async function environmentScope(
     );
   }
   try {
-    checkSignal(signal);
-    return await (env.processInspector
+    checkScope(signal, deadline);
+    const result = await (env.processInspector
       ? environmentScope(env.processInspector, signal, operation, deadline)
       : operation());
+    // Operations may intentionally return partial findings on cancellation.
+    checkDeadline(deadline);
+    return result;
   } finally {
     Object.assign(env, original);
     env.probeExecutor = env.probeExecutor?.unscoped ?? probe;
