@@ -623,6 +623,12 @@ export class ShellEnv {
     return result.code === 0 && result.stdout.trim() !== '';
   }
 
+  async deviceId(target) {
+    const result = await this.executor.run(['stat', '-Lc', '%d', '--', target]);
+    const device = result.stdout.trim();
+    return result.code === 0 && /^\d+$/.test(device) ? device : null;
+  }
+
   async diskUsage(target) {
     const result = await this.executor.run(['df', '-Pk', target]);
     return result.code === 0 ? parseDf(result.stdout) : null;

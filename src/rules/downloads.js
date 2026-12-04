@@ -18,7 +18,7 @@ export const DOWNLOAD_RULES = [
     ecosystem: 'browsers',
     scope: 'tmp',
     description:
-      'Chromium app bundle clones left by exited browsers (an update makes them full copies)',
+      'Chromium app bundle clones (exclusive APFS allocation unverified; excluded from reclaimable totals)',
     // Chrome clones its bundle into the per-user `X` directory next to
     // `$TMPDIR` at launch and removes the clone when it exits. A clone
     // stays while any process runs its hard-linked main executable (see

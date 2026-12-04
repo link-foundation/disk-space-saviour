@@ -10,9 +10,9 @@
  *   - docs/screenshots/example-app/example-app.png  (en/light fallback copy)
  *
  * Usage:
- *   node scripts/update-preview-images.mjs
- *   PREVIEW_VERBOSE=1 node scripts/update-preview-images.mjs
- *   node scripts/update-preview-images.mjs --skip-build   # reuse existing dist
+ *   bun scripts/update-preview-images.mjs
+ *   PREVIEW_VERBOSE=1 bun scripts/update-preview-images.mjs
+ *   bun scripts/update-preview-images.mjs --skip-build   # reuse existing dist
  *
  * The matrix is sized to demonstrate locale × theme variation even when the
  * shipped example app does not yet have i18n or a theme toggle: downstream
@@ -90,11 +90,11 @@ function parseArgs(argv) {
   return args;
 }
 
-function runNpm(args, cwd) {
+function runBun(args, cwd) {
   return new Promise((resolve, reject) => {
-    log(`running npm ${args.join(' ')} (cwd=${cwd})`);
-    const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const child = spawn(npmCommand, args, {
+    log(`running bun ${args.join(' ')} (cwd=${cwd})`);
+    const bunCommand = 'bun';
+    const child = spawn(bunCommand, args, {
       cwd,
       stdio: 'inherit',
       env: process.env,
@@ -104,7 +104,7 @@ function runNpm(args, cwd) {
       if (code === 0) {
         resolve();
       } else {
-        reject(new Error(`npm ${args.join(' ')} exited with code ${code}`));
+        reject(new Error(`bun ${args.join(' ')} exited with code ${code}`));
       }
     });
   });
@@ -112,18 +112,15 @@ function runNpm(args, cwd) {
 
 async function ensureExampleAppBuild() {
   // The example app keeps its own lockfile under examples/universal-app so a
-  // top-level `npm ci` does not install vite/react. Make sure it is present
+  // top-level `bun install` does not install vite/react. Make sure it is present
   // before invoking `vite build`.
   const distHasIndex = await stat(
     path.resolve(exampleAppDistDir, 'index.html')
   ).catch(() => null);
   if (!distHasIndex) {
-    await runNpm(['ci'], exampleAppRoot).catch(async () => {
-      // `npm ci` requires package-lock.json to match. Fall back to install.
-      await runNpm(['install', '--no-audit', '--no-fund'], exampleAppRoot);
-    });
+    await runBun(['install', '--frozen-lockfile'], exampleAppRoot);
   }
-  await runNpm(['run', 'build'], exampleAppRoot);
+  await runBun(['run', 'build'], exampleAppRoot);
 }
 
 async function createStaticServer(rootDir) {
@@ -292,7 +289,7 @@ async function captureTile({ browser, locale, theme, contextLocale, url }) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: node scripts/update-preview-images.mjs [--skip-build]');
+    console.log('Usage: bun scripts/update-preview-images.mjs [--skip-build]');
     return;
   }
 

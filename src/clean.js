@@ -20,6 +20,7 @@ import { finished } from 'node:stream/promises';
 
 import { backupDirectory, recordAudit, startAudit } from './audit.js';
 import { PhaseTimer } from './timings.js';
+import { DiskObservations } from './disk-observations.js';
 import { configureContainerHost } from './docker/writable.js';
 import { DockerCli, assertAllowed, parseDockerSize } from './docker/cli.js';
 import {
@@ -264,6 +265,7 @@ export class Cleaner {
     await this.timings.measure('health', () =>
       this.health.baseline(ctx.env, item)
     );
+    await this.options.diskObservations?.before(ctx.env, fresh.item);
     await this.timings.measure(`execute:${fresh.item.action?.type}`, () =>
       this.#execute(ctx, fresh.item, entry)
     );
@@ -357,6 +359,11 @@ export class Cleaner {
       return { reason: staticBlocker };
     }
     const safety = await this.#safetyBlocker(ctx, fresh, type);
+    if (!safety && item.rule === 'chromium-code-sign-clones') {
+      // Re-measuring a saved/streamed item with du must not restore its
+      // apparent bytes, including in emergency dry-run projections.
+      return { reason: 'APFS clone exclusive allocation is unverified' };
+    }
     return safety
       ? { reason: safety }
       : this.#withoutOpenPaths(ctx, fresh, usages);
@@ -679,6 +686,7 @@ export class Cleaner {
       if (typeof before === 'number' || typeof after === 'number') {
         // A bare path-size delta is not proof of physical recovery (issue 51).
         entry.freedAccounting ??= 'path-delta';
+        entry.freedEstimated = true;
         return Math.max(0, measuredBytes(before) - measuredBytes(after));
       }
       // Link-aware before/after: blocks retained by links outside the
@@ -748,9 +756,12 @@ export class Cleaner {
     } else if (before) {
       const after = await ctx.env.usageMany(measure);
       entry.freedBytes = Math.max(0, sumBytes(before) - sumBytes(after));
+      entry.freedEstimated = true;
+      entry.freedAccounting = 'path-delta';
     } else {
       entry.freedBytes = item.bytes;
       entry.freedEstimated = true;
+      entry.freedAccounting = 'hardlink-aware-estimate';
     }
   }
 
@@ -808,6 +819,8 @@ export class Cleaner {
     }
     entry.status = 'removed';
     entry.freedBytes = item.bytes;
+    entry.freedEstimated = true;
+    entry.freedAccounting = 'hardlink-aware-estimate';
   }
 
   async #backupContainer(docker, ctx, item, inspected) {
@@ -856,6 +869,7 @@ export function environmentTotals(report, entries) {
     totals[env] ??= {
       label: labels.get(env) ?? label ?? env,
       freedBytes: 0,
+      plannedBytes: 0,
       leftBytes: 0,
       removed: 0,
       planned: 0,
@@ -867,6 +881,12 @@ export function environmentTotals(report, entries) {
   for (const entry of entries) {
     const env = bucket(entry.env, entry.envLabel);
     env.freedBytes += entry.freedBytes;
+    if (entry.status === 'planned') {
+      env.plannedBytes += entry.plannedBytes;
+    }
+    if (entry.freedEstimated) {
+      env.freedEstimated = true;
+    }
     env[entry.status]++;
   }
   const left = dropNested(report.items.filter((item) => !removed.has(item.id)));
@@ -981,11 +1001,13 @@ export async function clean(report, input = {}) {
     revalidateReport(report, input)
   );
   const options = { ...cleanOptions(report, input), timings };
+  const diskObservations = new DiskObservations(input.priorFilesystems);
   const audit = startAudit(input.command ?? 'clean', {
     dryRun: Boolean(options.dryRun),
     tier: options.tier,
     report,
     entries: [...(input.priorEntries ?? [])],
+    filesystems: diskObservations.records,
   });
   const persistProgress = async (entry) => {
     if (!audit.entries.includes(entry)) {
@@ -1001,6 +1023,7 @@ export async function clean(report, input = {}) {
     ...options,
     env: options.env ?? scannedEnvironment(report),
     onProgress: persistProgress,
+    diskObservations,
   });
   audit.health = cleaner.health.records;
   audit.timings = timings;
@@ -1008,6 +1031,7 @@ export async function clean(report, input = {}) {
     await recordAudit(audit, { ...options, inProgress: true });
   }
   try {
+    await observeHostBefore(diskObservations, cleaner, audit, report);
     const done = new Set(audit.entries.map((entry) => entry.id));
     for (const item of planItems(report, options).filter(
       (item) => !done.has(item.id)
@@ -1030,7 +1054,28 @@ export async function clean(report, input = {}) {
     audit.aborted = true;
     audit.error = error.message;
   }
+  if (!audit.dryRun) {
+    await finishDiskObservations(diskObservations, cleaner, audit, report);
+  }
   return finishAudit(audit, report, options);
+}
+
+async function observeHostBefore(observations, cleaner, audit, report) {
+  if (!audit.dryRun && report.host?.env) {
+    await observations.before(cleaner.context(report.host.env).env);
+  }
+}
+
+async function finishDiskObservations(observations, cleaner, audit, report) {
+  await observations.finish(audit.entries, (id) => cleaner.context(id).env);
+  const host = audit.filesystems.filter(
+    (record) => record.env === report.host?.env
+  );
+  if (host.length === 1) {
+    audit.diskBefore = host[0].diskBefore;
+    audit.diskAfter = host[0].diskAfter;
+    audit.freeBytesDelta = host[0].freeBytesDelta;
+  }
 }
 
 /**
@@ -1043,6 +1088,7 @@ export async function finishAudit(audit, report, options) {
   }
   audit.finishedAt = new Date().toISOString();
   audit.freedBytes = audit.entries.reduce((sum, e) => sum + e.freedBytes, 0);
+  audit.freedEstimated = audit.entries.some((entry) => entry.freedEstimated);
   audit.plannedBytes = audit.entries
     .filter((e) => e.status === 'planned')
     .reduce((sum, e) => sum + e.plannedBytes, 0);

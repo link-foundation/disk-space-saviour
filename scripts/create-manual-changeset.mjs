@@ -2,7 +2,7 @@
 
 /**
  * Create a changeset file for manual releases
- * Usage: node scripts/create-manual-changeset.mjs --bump-type <major|minor|patch> [--description <description>] [--js-root <path>]
+ * Usage: bun scripts/create-manual-changeset.mjs --bump-type <major|minor|patch> [--description <description>] [--js-root <path>]
  *
  * Uses link-foundation libraries:
  * - use-m: Dynamic package loading without package.json dependencies
@@ -60,7 +60,7 @@ try {
 
   if (!bumpType || !['major', 'minor', 'patch'].includes(bumpType)) {
     console.error(
-      'Usage: node scripts/create-manual-changeset.mjs --bump-type <major|minor|patch> [--description <description>]'
+      'Usage: bun scripts/create-manual-changeset.mjs --bump-type <major|minor|patch> [--description <description>]'
     );
     process.exit(1);
   }
@@ -91,7 +91,7 @@ ${description}
 
   // Format with Prettier
   console.log('\nFormatting with Prettier...');
-  await $`npx prettier --write "${changesetFile}"`;
+  await $`bunx --bun prettier --write "${changesetFile}"`;
 
   console.log('\n✅ Changeset created and formatted successfully');
 } catch (error) {

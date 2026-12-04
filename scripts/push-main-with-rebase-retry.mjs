@@ -15,7 +15,7 @@
  * happened.
  *
  * Usage:
- *   node scripts/push-main-with-rebase-retry.mjs [remote] [branch] [options]
+ *   bun scripts/push-main-with-rebase-retry.mjs [remote] [branch] [options]
  *
  * Options:
  *   --label <text>          Label for the fallback pull request (default: package version)

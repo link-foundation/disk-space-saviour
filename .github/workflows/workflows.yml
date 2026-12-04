@@ -49,6 +49,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       # The Docker image bundles shellcheck and pyflakes, so this also lints
       # every `run:` block. A native actionlint binary without shellcheck on
       # PATH silently skips the shell checks and exits 0 - worth knowing when
@@ -80,14 +85,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - name: Check pinned workflow tooling and hosted runners
-        run: node scripts/check-ci-workflows.mjs
+        run: bun scripts/check-ci-workflows.mjs
 
       - name: Check the status gate covers every job
         # Every workflow here runs a hand-maintained pipeline-status gate;
         # this derives each requirement from the workflow itself.
         run: >-
-          node scripts/check-status-gate-covers-all-jobs.mjs
+          bun scripts/check-status-gate-covers-all-jobs.mjs
           .github/workflows/release.yml
           .github/workflows/links.yml
           .github/workflows/security.yml
@@ -105,6 +115,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       # Annotations instead of SARIF: forks of this template do not necessarily
       # have code scanning enabled, and the job should fail loudly either way.
@@ -179,10 +194,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: '24.x'
+          bun-version-file: .bun-version
 
       - name: Fail the run when a required job was cancelled or failed
         env:

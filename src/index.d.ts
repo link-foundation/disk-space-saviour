@@ -259,17 +259,18 @@ export interface Report {
   options: Record<string, unknown>;
   environments: EnvironmentDescriptor[];
   items: Item[];
-  /**
-   * Host items that share every block with an installed app (APFS clones):
-   * never offered, listed so the space `du` counts for them is explained.
-   */
   /** What the scan kept or could not inspect, in plain sentences. */
   notes?: string[];
+  /**
+   * Known APFS app clones, excluded because exclusive allocation is unverified.
+   * Executable inode identity does not establish full-bundle block sharing.
+   */
   shared?: Array<{
     rule: string;
     path: string;
     apparentBytes: number;
-    sharedWith: string;
+    sharedWith: string | null;
+    sharingUncertain?: boolean;
   }>;
   /** Tier totals exclude items that need explicit consent (`consent`). */
   totals: Record<Tier | 'blocked' | 'consent', TierTotal>;
@@ -320,6 +321,8 @@ export interface AuditEntry {
 export interface EnvironmentTotal {
   label: string;
   freedBytes: number;
+  plannedBytes: number;
+  freedEstimated?: boolean;
   leftBytes: number;
   removed: number;
   planned: number;
@@ -339,6 +342,12 @@ export interface AuditLog {
   error?: string;
   entries: AuditEntry[];
   freedBytes: number;
+  /** True when any credited entry is estimated (also when mixed with measurements). */
+  freedEstimated?: boolean;
+  /** Observations per environment/device; never sum across containers. */
+  filesystems?: FilesystemObservation[];
+  /** Single host filesystem only; signed available-space change, not attribution. */
+  freeBytesDelta?: number;
   plannedBytes: number;
   environments: Record<string, EnvironmentTotal>;
   file?: string;
@@ -350,6 +359,21 @@ export interface AuditLog {
   diskBefore?: Disk;
   diskAfter?: Disk;
   [key: string]: unknown;
+}
+
+export interface FilesystemObservation {
+  env: string;
+  label: string;
+  path: string;
+  device: number | string | null;
+  diskBefore: Disk;
+  diskAfter?: Disk;
+  freeBytesDelta?: number;
+  entryIds: string[];
+  /** Omitted when an item spans multiple observed filesystems. */
+  attributedBytes?: number;
+  freedEstimated?: boolean;
+  materialDifference?: boolean;
 }
 
 export declare const TIERS: Tier[];

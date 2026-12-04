@@ -23,27 +23,37 @@
     }
   },
   "scripts": {
-    "test": "node --test --test-timeout=30000 tests/*.test.js",
-    "test:dind": "node tests/integration/dind.mjs",
-    "lint": "node scripts/lint.mjs",
+    "test": "bun test --timeout 30000",
+    "test:dind": "bun tests/integration/dind.mjs",
+    "lint": "bun scripts/lint.mjs",
     "lint:all": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:duplication": "jscpd .",
-    "check": "npm run lint && npm run format:check && npm run check:duplication",
-    "example:web:dev": "npm --prefix examples/universal-app run dev",
-    "example:web:build": "npm --prefix examples/universal-app run build",
-    "example:web:preview": "npm --prefix examples/universal-app run preview",
-    "example:web:preview-images": "node scripts/update-preview-images.mjs",
-    "example:desktop:package": "npm --prefix examples/universal-app run desktop:package",
-    "example:desktop:make": "npm --prefix examples/universal-app run desktop:make",
-    "example:mobile:sync": "npm --prefix examples/universal-app run mobile:sync",
+    "check": "bun run lint && bun run format:check && bun run check:duplication",
+    "example:web:dev": "bun run --cwd examples/universal-app dev",
+    "example:web:build": "bun run --cwd examples/universal-app build",
+    "example:web:preview": "bun run --cwd examples/universal-app preview",
+    "example:web:preview-images": "bun scripts/update-preview-images.mjs",
+    "example:desktop:package": "bun run --cwd examples/universal-app desktop:package",
+    "example:desktop:make": "bun run --cwd examples/universal-app desktop:make",
+    "example:mobile:sync": "bun run --cwd examples/universal-app mobile:sync",
     "prepare": "node scripts/install-git-hooks.mjs",
     "changeset": "changeset",
-    "changeset:version": "node scripts/changeset-version.mjs",
+    "changeset:version": "bun scripts/changeset-version.mjs",
     "changeset:publish": "changeset publish",
-    "changeset:status": "changeset status --since=origin/main"
+    "changeset:status": "changeset status --since=origin/main",
+    "test:node": "node --test --test-timeout=30000 tests/*.test.js",
+    "check:node": "npm run lint:node && npm run format:check && npm run check:duplication",
+    "lint:node": "node scripts/lint.mjs",
+    "check:secrets": "secretlint \"**/*\"",
+    "example:web:dev:node": "npm --prefix examples/universal-app run dev",
+    "example:web:build:node": "npm --prefix examples/universal-app run build",
+    "example:web:preview:node": "npm --prefix examples/universal-app run preview",
+    "example:desktop:package:node": "npm --prefix examples/universal-app run desktop:package:node",
+    "example:desktop:make:node": "npm --prefix examples/universal-app run desktop:make:node",
+    "example:mobile:sync:node": "npm --prefix examples/universal-app run mobile:sync:node"
   },
   "keywords": [
     "disk-space",
@@ -59,8 +69,15 @@
   "author": "",
   "license": "Unlicense",
   "devEngines": {
+    "runtime": {
+      "name": "bun",
+      "version": ">=1.4.5",
+      "onFail": "ignore"
+    },
     "packageManager": {
-      "name": "npm"
+      "name": "bun",
+      "version": ">=1.4.5",
+      "onFail": "ignore"
     }
   },
   "publishConfig": {
@@ -71,10 +88,12 @@
     "url": "git+https://github.com/link-foundation/disk-space-saviour.git"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.0.0",
+    "bun": ">=1.4.5"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
+    "@secretlint/secretlint-rule-preset-recommend": "13.0.7",
     "eslint": "^9.38.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
@@ -82,6 +101,7 @@
     "jscpd": "^5.4.0",
     "lint-staged": "^16.4.0",
     "prettier": "^3.6.2",
+    "secretlint": "13.0.7",
     "test-anywhere": "^0.8.48"
   },
   "lint-staged": {
@@ -94,5 +114,9 @@
       "prettier --write",
       "prettier --check"
     ]
+  },
+  "packageManager": "bun@1.4.5",
+  "overrides": {
+    "cross-spawn": "^7.1.0"
   }
 }

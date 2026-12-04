@@ -41,6 +41,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
@@ -68,6 +73,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       # The review needs the repository's dependency graph setting; without
       # it the action fails every pull request whatever it changes. The
@@ -104,6 +114,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -112,7 +127,7 @@ jobs:
       # ones without a fixed release yet are reported as warnings.
       - name: Audit current lock
         working-directory: ${{ matrix.directory }}
-        run: node "$GITHUB_WORKSPACE/scripts/audit-fixable.mjs"
+        run: bun "$GITHUB_WORKSPACE/scripts/audit-fixable.mjs"
 
   # Terminal status gate: runs even when the jobs above fail or are
   # cancelled, and turns a `timeout-minutes` kill (reported as cancelled)
@@ -139,10 +154,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: '24.x'
+          bun-version-file: .bun-version
 
       - name: Fail the run when a required job was cancelled or failed
         env:

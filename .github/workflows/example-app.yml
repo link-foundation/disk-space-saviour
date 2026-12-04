@@ -8,6 +8,9 @@ on:
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - '.bun-version'
       - 'scripts/update-preview-images.mjs'
       - '.github/workflows/example-app.yml'
   push:
@@ -18,6 +21,9 @@ on:
       - 'src/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - '.bun-version'
       - 'scripts/update-preview-images.mjs'
       - '.github/workflows/example-app.yml'
   workflow_dispatch:
@@ -45,22 +51,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: '24.x'
-          cache: npm
-          cache-dependency-path: examples/universal-app/package-lock.json
+          bun-version-file: .bun-version
 
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v6
 
       - name: Install app dependencies
-        run: npm ci --prefix examples/universal-app --no-audit --no-fund
+        run: bun install --cwd examples/universal-app --frozen-lockfile
 
       - name: Build app
-        run: npm run example:web:build
+        run: bun run example:web:build
         env:
           GITHUB_PAGES: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           VITE_REPOSITORY_URL: https://github.com/${{ github.repository }}
@@ -111,11 +115,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        # ARM64 hosted capacity can abandon jobs before any step runs. Package
+        # both macOS architectures on the explicit Intel image.
+        os: [ubuntu-24.04, macos-15-intel, windows-2025]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -125,12 +136,16 @@ jobs:
           cache-dependency-path: examples/universal-app/package-lock.json
 
       - name: Install app dependencies
-        run: npm ci --prefix examples/universal-app --no-audit --no-fund
+        run: bun install --cwd examples/universal-app --frozen-lockfile
 
       - name: Package Electron app
         shell: bash
         run: |
-          npm run example:desktop:package
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            bun run example:desktop:package --x64 --arm64
+          else
+            bun run example:desktop:package
+          fi
           for attempt in {1..30}; do
             echo "Waiting for the packaged app (attempt ${attempt}/30)"
             if [[ -d examples/universal-app/out ]] &&
@@ -165,6 +180,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -182,13 +202,13 @@ jobs:
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
 
       - name: Install app dependencies
-        run: npm ci --prefix examples/universal-app --no-audit --no-fund
+        run: bun install --cwd examples/universal-app --frozen-lockfile
 
       - name: Add Android project
-        run: npm --prefix examples/universal-app run mobile:android:add
+        run: bun run --cwd examples/universal-app mobile:android:add
 
       - name: Build Android project
-        run: npm --prefix examples/universal-app run mobile:android:build
+        run: bun run --cwd examples/universal-app mobile:android:build
 
       - name: Upload Android output
         uses: actions/upload-artifact@v7
@@ -202,7 +222,7 @@ jobs:
   ios-build:
     name: Build iOS app
     if: github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_IOS_BUILD == 'true'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-ios-build
@@ -212,6 +232,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
@@ -220,13 +245,13 @@ jobs:
           cache-dependency-path: examples/universal-app/package-lock.json
 
       - name: Install app dependencies
-        run: npm ci --prefix examples/universal-app --no-audit --no-fund
+        run: bun install --cwd examples/universal-app --frozen-lockfile
 
       - name: Add iOS project
-        run: npm --prefix examples/universal-app run mobile:ios:add
+        run: bun run --cwd examples/universal-app mobile:ios:add
 
       - name: Build iOS project
-        run: npm --prefix examples/universal-app run mobile:ios:build
+        run: bun run --cwd examples/universal-app mobile:ios:build
 
   # Regenerate example-app preview screenshots (docs/screenshots/example-app/*)
   # using browser-commander + Playwright so README/site images always reflect
@@ -261,18 +286,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
       - name: Install example app dependencies
-        run: npm ci --prefix examples/universal-app --no-audit --no-fund
+        run: bun install --cwd examples/universal-app --frozen-lockfile
 
       # Deliberately installed outside the lockfile: these tools are only used
       # by this preview-image job and both versions are pinned exactly.
       - name: Install browser automation dependencies
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: npm install --no-save --package-lock=false --no-audit --no-fund browser-commander@0.8.1 playwright@1.59.1 # zizmor: ignore[adhoc-packages]
+        run: bun add --no-save browser-commander@0.8.1 playwright@1.59.1 # zizmor: ignore[adhoc-packages]
 
       - name: Regenerate preview images
-        run: node scripts/update-preview-images.mjs
+        run: bun scripts/update-preview-images.mjs
 
       - name: Detect drift
         id: drift
@@ -313,7 +343,7 @@ jobs:
           # Screenshot-only pushes do not match this workflow's path filter.
           # Do not add [skip ci]: a fallback PR needs its required checks.
           git commit -m "chore(preview): regenerate example-app preview images"
-          node scripts/push-main-with-rebase-retry.mjs origin main --label preview-images
+          bun scripts/push-main-with-rebase-retry.mjs origin main --label preview-images
 
       - name: Upload screenshot failure artifacts
         if: failure()
@@ -366,10 +396,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      - name: Setup Bun (default runtime)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version: '24.x'
+          bun-version-file: .bun-version
 
       - name: Fail the run when a required job was cancelled or failed
         env:

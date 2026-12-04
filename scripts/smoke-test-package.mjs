@@ -23,7 +23,7 @@ const DEFAULT_SERVER_TIMEOUT_SECONDS = 15;
 const DEFAULT_SLEEP_SECONDS = 10;
 const BOOLEAN_OPTIONS = new Set(['skip-cli', 'skip-library']);
 const USAGE =
-  'Usage: node scripts/smoke-test-package.mjs --package-version <version> [--package-name <name>] [--js-root <path>] [--max-attempts <count>] [--sleep-seconds <count>] [--cli-args <args>] [--skip-cli] [--skip-library] [--server-bin <bin>] [--server-args <args>] [--server-health-url <url>]';
+  'Usage: bun scripts/smoke-test-package.mjs --package-version <version> [--package-name <name>] [--js-root <path>] [--max-attempts <count>] [--sleep-seconds <count>] [--cli-args <args>] [--skip-cli] [--skip-library] [--server-bin <bin>] [--server-args <args>] [--server-health-url <url>]';
 
 function parsePositiveInteger(value, optionName) {
   const parsed = Number(value);
@@ -232,6 +232,7 @@ function sleep(seconds) {
 export async function installFromNpm({
   cwd,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
+  packageManager = 'bun',
   packageSpec,
   runCommandFn = runCommand,
   sleepFn = sleep,
@@ -244,14 +245,16 @@ export async function installFromNpm({
         `Installing ${packageSpec} from npm (attempt ${attempt}/${maxAttempts})`
       );
       runCommandFn(
-        'npm',
-        [
-          'install',
-          packageSpec,
-          '--no-audit',
-          '--no-fund',
-          '--package-lock=false',
-        ],
+        packageManager,
+        packageManager === 'bun'
+          ? ['add', packageSpec]
+          : [
+              'install',
+              packageSpec,
+              '--no-audit',
+              '--no-fund',
+              '--package-lock=false',
+            ],
         { cwd, stdio: 'inherit' }
       );
       return;
@@ -290,15 +293,20 @@ export function checkCliEntryPoints({
   runCommandFn = runCommand,
   stdout = console.log,
   workspace,
+  runtime = globalThis.Bun ? 'bun' : null,
 }) {
   for (const binEntry of binEntries) {
     const binPath = resolveBinShim(workspace, binEntry.name);
     stdout(`Checking CLI entry point: ${binEntry.name} ${cliArgs.join(' ')}`);
-    const output = runCommandFn(binPath, cliArgs, {
-      cwd: workspace,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const output = runCommandFn(
+      runtime ?? binPath,
+      runtime ? ['run', '--bun', binEntry.name, ...cliArgs] : cliArgs,
+      {
+        cwd: workspace,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }
+    );
 
     if (!String(output).trim()) {
       throw new Error(`CLI ${binEntry.name} produced no stdout`);
@@ -452,6 +460,7 @@ export async function smokeTestPackage({
 
     await installFromNpm({
       cwd: workspace,
+      packageManager: globalThis.Bun ? 'bun' : 'npm',
       maxAttempts,
       packageSpec,
       runCommandFn,

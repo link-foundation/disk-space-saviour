@@ -2,6 +2,8 @@
 # Turn unexplained job failures and cancellations into a terminal red gate.
 set -euo pipefail
 
+DSS_RUNTIME=$(command -v bun || command -v node)
+
 : "${NEEDS_JSON:?NEEDS_JSON is required (pass toJSON(needs))}"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +33,7 @@ run_is_superseded() {
 }
 
 select_by_result() {
-  NEEDS_JSON="${NEEDS_JSON}" WANT_RESULT="$1" node --input-type=module -e '
+  NEEDS_JSON="${NEEDS_JSON}" WANT_RESULT="$1" "$DSS_RUNTIME" --input-type=module -e '
     const needs = JSON.parse(process.env.NEEDS_JSON);
     const want = process.env.WANT_RESULT;
     const matches = (result) => want === "cancelled"

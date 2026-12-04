@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+// The Node shebang keeps npm-generated Windows/Unix shims compatible with
+// Node-only installations. The default Bun path uses `bunx --bun` or `bun bin/dss.js`.
 // Scans are bound by file system calls, which run on libuv's thread pool
 // (4 threads by default). It is sized on first use, so set it before any
 // module that may touch the file system is loaded.

@@ -1,145 +1,94 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
-/**
- * Fails the release before any install when the package manager could be
- * detected as anything other than npm.
- *
- * `package-manager-detector` (used by changesets 3.x formatting, nypm and
- * friends) probes the known lockfiles in table order, and the non-npm
- * lockfiles come before `package-lock.json`. This repository keeps
- * `deno.lock` at the root because the Deno leg of the test matrix runs
- * `deno test` there. Without a declaration, package-manager-mediated
- * commands such as Prettier would be launched through Deno.
- * A `devEngines.packageManager` (or `packageManager`) declaration is
- * honoured ahead of the lockfile table, keeping those commands on npm.
- *
- * Formatter selection is separate: Changesets detects any deno.json before
- * Prettier and invokes Deno directly, bypassing the package manager. The
- * explicit `format: "prettier"` in .changeset/config.json prevents that.
- *
- * The check is dependency-free on purpose: it runs ahead of
- * `npm install` in the versioning job, when node_modules may not exist.
- *
- * Exit codes: 0 = declared npm (warnings allowed), 1 = the release would
- * detect a wrong package manager or none.
+/** Enforce Bun-first declarations and intentional Node/Deno lockfile policy.
+ * Dependency-free: release runs this guard before installing dependencies.
  */
-
 import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-/** Every lockfile (and marker file) the detector probes before package-lock.json. */
-const FOREIGN_LOCKFILES = [
-  'aube-lock.yaml',
-  'aube-workspace.yaml',
-  'bun.lock',
-  'bun.lockb',
-  'deno.lock',
-  'nub.lock',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  'yarn.lock',
-];
+const errors = [];
 
-/**
- * Lockfiles a runtime keeps for its own config, whatever the package manager:
- * `deno test` reads and writes deno.lock next to deno.json. They are listed,
- * not warned about, since removing them is not an option and a warning on
- * every release that nobody can act on teaches readers to skip warnings
- * (https://github.com/link-foundation/js-ai-driven-development-pipeline-template/issues/226).
- */
-const RUNTIME_LOCKFILES = {
-  'deno.lock': ['deno.json', 'deno.jsonc'],
-};
-
-/** The only agent the release flow (npm install, npm x prettier) works with. */
-const EXPECTED = 'npm';
-
-/**
- * `packageManager` carries a version ("npm@10.9.1", or "@scope/pkg@1.0.0");
- * `devEngines.packageManager.name` is the bare name.
- * @param {string} value
- * @returns {string}
- */
-function parsePackageManagerName(value) {
-  if (value.startsWith('@')) {
-    const lastAt = value.lastIndexOf('@');
-
-    return lastAt > 0 ? value.slice(0, lastAt) : value;
+// The npm lock is retained for reproducible fallback installs and audits.
+function checkFallback(pkg, lock) {
+  const metadata = lock.packages?.[''];
+  if (
+    !metadata ||
+    metadata.name !== pkg.name ||
+    metadata.version !== pkg.version ||
+    ['dependencies', 'devDependencies', 'optionalDependencies'].some(
+      (key) =>
+        JSON.stringify(metadata[key] ?? {}) !== JSON.stringify(pkg[key] ?? {})
+    )
+  ) {
+    errors.push(
+      'package-lock.json metadata is stale; refresh the documented npm fallback lock'
+    );
   }
-
-  return value.split('@')[0];
 }
 
-function main() {
-  let pkg;
-
-  try {
-    pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-  } catch (error) {
-    console.error(`::error::cannot read package.json: ${error.message}`);
-    process.exit(1);
-  }
-
-  const rawDeclared =
-    pkg.packageManager ?? pkg.devEngines?.packageManager?.name ?? '';
-  const declared = rawDeclared ? parsePackageManagerName(rawDeclared) : '';
-  const errors = [];
-
+function checkDeclaration(pkg) {
+  const declared =
+    pkg.packageManager?.split('@')[0] ?? pkg.devEngines?.packageManager?.name;
   if (!declared) {
     errors.push(
-      'package.json declares neither "packageManager" nor ' +
-        '"devEngines.packageManager"; package-manager-detector falls back to ' +
-        'the lockfile table, where non-npm lockfiles are probed first.'
+      'package.json declares neither "packageManager" nor "devEngines.packageManager"'
     );
-  } else if (declared !== EXPECTED) {
+  } else if (declared !== 'bun') {
     errors.push(
-      `package.json declares package manager "${declared}", but this ` +
-        `template's release flow requires "${EXPECTED}".`
+      'the default development and release flow requires "bun"; npm is a compatibility fallback'
     );
   }
-
-  const foreign = FOREIGN_LOCKFILES.filter((lock) => existsSync(lock));
-  const runtimeKept = foreign.filter((lock) =>
-    (RUNTIME_LOCKFILES[lock] ?? []).some((config) => existsSync(config))
-  );
-  const unexpected = foreign.filter((lock) => !runtimeKept.includes(lock));
-
-  if (declared === EXPECTED && unexpected.length > 0) {
-    // Safe while the declaration stands (the declaration outranks the
-    // lockfile table), but each one is pure downside and worth surfacing.
-    console.warn(
-      `::warning::lockfile(s) for another package manager at the repository ` +
-        `root: ${unexpected.join(', ')}. The npm declaration outranks them, but ` +
-        'any tool embedding the same lockfile table without reading the ' +
-        'declaration will pick the wrong agent.'
+  if (
+    pkg.devEngines?.packageManager?.name &&
+    pkg.devEngines.packageManager.name !== 'bun'
+  ) {
+    errors.push(
+      'devEngines.packageManager must agree with the Bun declaration'
     );
   }
-
-  if (errors.length > 0) {
-    console.error('Package manager declaration check failed:');
-    console.error(errors.map((error) => `  - ${error}`).join('\n'));
-
-    if (foreign.length > 0) {
-      console.error(
-        `  - Lockfile(s) for another package manager at the repository ` +
-          `root: ${foreign.join(', ')}.`
-      );
-    }
-
-    process.exit(1);
-  }
-
-  const describeLock = (lock) =>
-    runtimeKept.includes(lock)
-      ? `${lock} (kept by Deno for ${RUNTIME_LOCKFILES[lock].find((config) => existsSync(config))})`
-      : lock;
-  const foreignNote =
-    foreign.length > 0
-      ? `${foreign.length} foreign lockfile(s) present (outranked by the declaration): ${foreign.map(describeLock).join(', ')}.`
-      : 'no foreign lockfiles.';
-
-  console.log(
-    `Package manager check passed: declared "${rawDeclared}", ${foreignNote}`
-  );
 }
 
-main();
+function check(directory) {
+  const exists = (file) => existsSync(join(directory, file));
+  const read = (file) => readFileSync(join(directory, file), 'utf8');
+  try {
+    const pkg = JSON.parse(read('package.json'));
+    checkDeclaration(pkg);
+    if (!exists('bun.lock')) {
+      errors.push('bun.lock is required as the primary lockfile');
+    }
+    if (
+      exists('.bun-version') &&
+      pkg.packageManager !== `bun@${read('.bun-version').trim()}`
+    ) {
+      errors.push('packageManager must match the pinned .bun-version');
+    }
+    if (exists('package-lock.json')) {
+      checkFallback(pkg, JSON.parse(read('package-lock.json')));
+    }
+    const foreign = ['yarn.lock', 'pnpm-lock.yaml', 'bun.lockb'].filter(exists);
+    if (foreign.length) {
+      errors.push(
+        `unexpected package-manager lockfiles: ${foreign.join(', ')}`
+      );
+    }
+  } catch (error) {
+    errors.push(
+      `cannot validate ${directory} package metadata: ${error.message}`
+    );
+  }
+}
+check('.');
+if (existsSync('examples/universal-app/package.json')) {
+  check('examples/universal-app');
+}
+if (errors.length) {
+  console.error(
+    `Package manager declaration check failed:\n${errors.map((error) => `  - ${error}`).join('\n')}`
+  );
+  process.exitCode = 1;
+} else {
+  console.log(
+    'Package manager check passed: Bun default, bun.lock primary; package-lock.json kept for npm fallback/audits; deno.lock kept by Deno for deno.json'
+  );
+}

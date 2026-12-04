@@ -21,7 +21,7 @@ export async function checkStagedFormatting({
       `Checking formatting of ${formattable.length} staged file(s) with prettier...`
     );
     await runStrict(
-      'npx',
+      globalThis.Bun ? 'bunx' : 'npx',
       ['--no-install', 'prettier', '--check', ...formattable],
       options
     );

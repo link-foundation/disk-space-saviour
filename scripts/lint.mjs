@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Lint entry point used by `npm run lint`.
+ * Lint entry point used by `bun run lint`.
  *
  * All files are linted for errors. Warnings are annotated only on lines that
  * the current branch changes relative to its base, keeping each run focused on
@@ -95,7 +95,7 @@ async function main() {
 
   if (hiddenWarnings > 0) {
     console.log(
-      `${hiddenWarnings} warning(s) on unchanged lines were not reported. Run LINT_ALL_WARNINGS=1 npm run lint to see them.`
+      `${hiddenWarnings} warning(s) on unchanged lines were not reported. Run LINT_ALL_WARNINGS=1 bun run lint to see them.`
     );
   }
 

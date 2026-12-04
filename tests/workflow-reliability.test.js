@@ -388,11 +388,11 @@ describe('workflow reliability policy', () => {
     expectMainWriterConcurrency(dockerPublishJob);
     expectMainWriterConcurrency(changesetPrJob);
     expect(previewRegenJob).toContain(
-      'node scripts/push-main-with-rebase-retry.mjs'
+      'bun scripts/push-main-with-rebase-retry.mjs'
     );
     expect(previewRegenJob).not.toContain('git push origin HEAD:main');
     expect(versionAndCommit).toContain(
-      'node scripts/push-main-with-rebase-retry.mjs'
+      'bun scripts/push-main-with-rebase-retry.mjs'
     );
     expect(versionAndCommit).not.toContain('git push origin main');
     expect(pushHelper).toContain("['push', remote, `HEAD:${branch}`]");
@@ -445,12 +445,55 @@ describe('workflow reliability policy', () => {
     expect(desktopPackageJob).toContain("node-version: '24.x'");
     expect(desktopPackageJob).not.toContain("node-version: '20.x'");
     expect(desktopPackageJob).toContain('shell: bash');
-    expect(desktopPackageJob).toContain('npm run example:desktop:package');
+    expect(desktopPackageJob).toContain('bun run example:desktop:package');
     expect(desktopPackageJob).toContain('find examples/universal-app/out');
     expect(desktopPackageJob).toContain(
       'Desktop package output was not created at examples/universal-app/out'
     );
     expect(desktopPackageJob).toContain('if-no-files-found: error');
+  });
+});
+
+describe('macOS runner policy', () => {
+  it('runs every compatibility runtime on the explicit Intel macOS image', () => {
+    const testJob = getJobBlock(
+      readWorkflow('.github/workflows/release.yml'),
+      'test'
+    );
+
+    expect(testJob).toContain(
+      'os: [ubuntu-24.04, macos-15-intel, windows-2025]'
+    );
+    expect(testJob).toContain('runtime: [bun, node, deno]');
+    expect(testJob).not.toContain('continue-on-error: true');
+  });
+
+  it('uses the explicit Intel image for the opt-in iOS build', () => {
+    const iosBuildJob = getJobBlock(
+      readWorkflow('.github/workflows/example-app.yml'),
+      'ios-build'
+    );
+
+    expect(iosBuildJob).toContain('runs-on: macos-15-intel');
+    expect(iosBuildJob).toContain('mobile:ios:build');
+  });
+
+  it('packages both macOS architectures without depending on the ARM64 runner pool', () => {
+    const desktopPackageJob = getJobBlock(
+      readWorkflow('.github/workflows/example-app.yml'),
+      'desktop-package'
+    );
+
+    expect(desktopPackageJob).toContain(
+      'os: [ubuntu-24.04, macos-15-intel, windows-2025]'
+    );
+    expect(desktopPackageJob).toContain(
+      'if [[ "$RUNNER_OS" == "macOS" ]]; then'
+    );
+    expect(desktopPackageJob).toContain(
+      'bun run example:desktop:package --x64 --arm64'
+    );
+    expect(desktopPackageJob).not.toContain('continue-on-error: true');
   });
 });
 
@@ -618,7 +661,7 @@ describe('npm trusted publishing only', () => {
       const workflow = readWorkflow('.github/workflows/release.yml');
       const job = getJobBlock(workflow, jobName);
 
-      expect(job).toContain('node scripts/publish-to-npm.mjs');
+      expect(job).toContain('bun scripts/publish-to-npm.mjs');
       expect(job).toContain('id-token: write');
     });
   }
@@ -635,7 +678,7 @@ describe('npm user config cleanup', () => {
         '- name: Remove deprecated npm auth config',
         '- name: Install dependencies',
       ]);
-      expect(job).toContain('run: node scripts/sanitize-npm-userconfig.mjs');
+      expect(job).toContain('run: bun scripts/sanitize-npm-userconfig.mjs');
     });
   }
 });
@@ -655,7 +698,7 @@ describe('install-from-package smoke test', () => {
       // never through an inline template expression in the run block.
       expectOrdered(job, [
         'PACKAGE_VERSION: ${{ steps.publish.outputs.published_version }}',
-        'node scripts/smoke-test-package.mjs --package-version "$PACKAGE_VERSION"',
+        'bun scripts/smoke-test-package.mjs --package-version "$PACKAGE_VERSION"',
       ]);
     });
   }

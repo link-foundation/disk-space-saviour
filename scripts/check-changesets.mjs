@@ -9,7 +9,7 @@
  * bump type in changeset frontmatter; stray Markdown docs are ignored.
  *
  * Usage:
- *   node scripts/check-changesets.mjs
+ *   bun scripts/check-changesets.mjs
  *
  * Outputs (written to GITHUB_OUTPUT):
  *   - has_changesets: 'true' if there are pending changesets

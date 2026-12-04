@@ -221,8 +221,12 @@ export function scanCoverage(target, items) {
       coverage.item = item;
     }
     if (isWithin(item.path, target, path.posix)) {
-      if (item.sharedWith) {
-        coverage.shared ??= { bytes: 0, with: item.sharedWith };
+      if (item.sharedWith || item.sharingUncertain) {
+        coverage.shared ??= {
+          bytes: 0,
+          with: item.sharedWith,
+          uncertain: true,
+        };
         coverage.shared.bytes += item.apparentBytes;
       } else if (item.blockers.length > 0) {
         coverage.blocked += item.bytes;
@@ -263,6 +267,7 @@ export function scanItems(
         blockers: [],
         apparentBytes: item.apparentBytes ?? 0,
         sharedWith: item.sharedWith,
+        sharingUncertain: item.sharingUncertain,
       }))
     );
   return items.filter(
@@ -571,7 +576,7 @@ async function darwinVolumes(executor, signal) {
 
 function dssNote(dss) {
   if (dss.shared && !dss.freeable && !dss.blockedBytes) {
-    return `  [dss: ${formatBytes(dss.shared.bytes)} are APFS clones sharing their blocks with ${dss.shared.with}; deleting them frees almost nothing]`;
+    return `  [dss: ${formatBytes(dss.shared.bytes)} are APFS clones; exclusive allocation unverified${dss.shared.with ? ` (${dss.shared.with})` : ''}; 0 B counted as reclaimable]`;
   }
   if (dss.rule) {
     return `  [dss: ${dss.rule}, ${dss.blocked ? 'blocked' : dss.tier}]`;
@@ -666,7 +671,7 @@ export function formatUsage(report) {
       );
       if (root.known.shared > 0) {
         lines.push(
-          `${formatBytes(root.known.shared)} of the walk are APFS clones of installed apps: du counts them in full, but deleting them frees almost nothing.`
+          `${formatBytes(root.known.shared)} of the walk are APFS clones: du counts shared extents in full; exclusive allocation is unverified, so 0 B is counted as reclaimable.`
         );
       }
     } else {

@@ -104,7 +104,7 @@ describe('workflow linting job', () => {
     const scripts = new Set(
       Array.from(
         workflowsWorkflow.matchAll(
-          /^\s+(?:run: )?(?:node|bash) (scripts\/\S+)/gm
+          /^\s+(?:run: )?(?:bun|node|bash) (scripts\/\S+)/gm
         ),
         (match) => match[1]
       )
@@ -263,10 +263,12 @@ describe('reproducible workflow tooling and runner policy', () => {
     expect(['1.30.0', '1.30.1']).toContain(version);
   });
   it('pins both secretlint packages to the same exact version', () => {
-    const cli = releaseWorkflow.match(/-p secretlint@(\d+\.\d+\.\d+)/)?.[1];
-    const preset = releaseWorkflow.match(
-      /-p @secretlint\/secretlint-rule-preset-recommend@(\d+\.\d+\.\d+)/
-    )?.[1];
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+    const cli = pkg.devDependencies.secretlint;
+    const preset =
+      pkg.devDependencies['@secretlint/secretlint-rule-preset-recommend'];
+    expect(releaseWorkflow).toContain('bun run check:secrets');
+    expect(cli).toMatch(/^\d+\.\d+\.\d+$/);
     expect(cli).toBe('13.0.7');
     expect(preset).toBe(cli);
   });
@@ -278,6 +280,6 @@ describe('reproducible workflow tooling and runner policy', () => {
     }
   });
   it('runs a workflow policy guard in CI', () => {
-    expect(workflowsWorkflow).toContain('node scripts/check-ci-workflows.mjs');
+    expect(workflowsWorkflow).toContain('bun scripts/check-ci-workflows.mjs');
   });
 });

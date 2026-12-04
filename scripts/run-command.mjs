@@ -2,7 +2,7 @@
  * Minimal command runner used by the push/release helpers.
  *
  * Deliberately built on Node built-ins only: these helpers run in the release
- * job before (and after) `npm install`, and the push fallback must not depend
+ * job before (and after) `bun install`, and the push fallback must not depend
  * on node_modules state. Unlike command-stream's `$`, `runStrict` throws on a
  * non-zero exit code, restoring `set -e` semantics.
  */

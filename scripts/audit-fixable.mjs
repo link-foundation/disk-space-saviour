@@ -12,7 +12,7 @@
  * - not fixable yet: printed as a warning, the gate passes.
  *
  * Usage (in the directory holding package-lock.json):
- *   node scripts/audit-fixable.mjs
+ *   bun scripts/audit-fixable.mjs
  */
 
 import { execFileSync } from 'node:child_process';
