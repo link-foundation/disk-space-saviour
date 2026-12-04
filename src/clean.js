@@ -1057,20 +1057,21 @@ export async function clean(report, input = {}) {
     audit.error = error.message;
   }
   if (!audit.dryRun) {
-    await diskObservations.finish(
-      audit.entries,
-      (id) => cleaner.context(id).env
-    );
-    const host = audit.filesystems.filter(
-      (record) => record.env === report.host?.env
-    );
-    if (host.length === 1) {
-      audit.diskBefore = host[0].diskBefore;
-      audit.diskAfter = host[0].diskAfter;
-      audit.freeBytesDelta = host[0].freeBytesDelta;
-    }
+    await finishDiskObservations(diskObservations, cleaner, audit, report);
   }
   return finishAudit(audit, report, options);
+}
+
+async function finishDiskObservations(observations, cleaner, audit, report) {
+  await observations.finish(audit.entries, (id) => cleaner.context(id).env);
+  const host = audit.filesystems.filter(
+    (record) => record.env === report.host?.env
+  );
+  if (host.length === 1) {
+    audit.diskBefore = host[0].diskBefore;
+    audit.diskAfter = host[0].diskAfter;
+    audit.freeBytesDelta = host[0].freeBytesDelta;
+  }
 }
 
 /**

@@ -148,7 +148,9 @@ describe('filesystem capacity observations', () => {
       'change: unavailable'
     );
   });
+});
 
+describe('capacity observation lifecycle', () => {
   it('discards stale observations and attribution across streamed passes', async () => {
     const observations = new DiskObservations();
     let available = true;
