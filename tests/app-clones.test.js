@@ -5,8 +5,10 @@
  */
 
 import { describe, it, expect } from 'test-anywhere';
-import { existsSync, linkSync, mkdirSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { emergency } from '../src/emergency.js';
 import { scan } from '../src/scan.js';
 import { clean } from '../src/clean.js';
 import { formatReport } from '../src/report.js';
@@ -64,7 +66,7 @@ describe('Chromium code-sign clones', () => {
         const item = await itemOf();
         expect(item.blockers.join('\n')).toMatch(/in use: .*Google Chrome is/);
         expect(item.bytes).toBe(0);
-        expect(item.reason).toMatch(/shares its disk blocks/);
+        expect(item.reason).toMatch(/may share its disk blocks/);
       },
       { installedBuild: true }
     ));
@@ -81,7 +83,7 @@ describe('Chromium code-sign clones', () => {
         expect(shared.sharedWith).toMatch(/Google Chrome\.app$/);
         expect(shared.apparentBytes > 0).toBe(true);
         expect(formatReport(report)).toMatch(
-          /SHARED WITH INSTALLED APPS {2}1 item, .* about 0 B to free/
+          /SHARED WITH INSTALLED APPS {2}1 item, .* 0 B counted as reclaimable/
         );
         if (process.platform === 'win32') {
           // `dss usage` walks with du and compares POSIX paths.
@@ -106,15 +108,71 @@ describe('Chromium code-sign clones', () => {
       { installedBuild: false }
     ));
 
-  it('offers the full size of an orphaned clone of an old build', () =>
+  it('excludes a different-inode clone of an old build from all reclaimable totals', () =>
     cloneFixture(
-      async ({ itemOf }) => {
+      async ({ env, clone, installed, cloned, itemOf, options }) => {
+        expect(statSync(installed).ino === statSync(cloned).ino).toBe(false);
         const item = await itemOf();
-        expect(item.blockers).toEqual([]);
-        expect(item.bytes > 0).toBe(true);
+        expect(item.bytes).toBe(0);
+        expect(item.sharingUncertain).toBe(true);
+        const report = await scan(options);
+        expect(report.totals.safe.bytes).toBe(0);
+        expect(report.shared[0].apparentBytes > 0).toBe(true);
+        const result = await clean(report, {
+          env,
+          docker: false,
+          audit: false,
+        });
+        expect(result.freedBytes).toBe(0);
+        expect(existsSync(clone)).toBe(true);
+        env.diskUsage = async () => ({ total: 1e9, free: 0, used: 1e9 });
+        const dry = await emergency({
+          ...options,
+          report,
+          path: clone,
+          free: '1K',
+          dryRun: true,
+          audit: false,
+        });
+        expect(dry.goalMet).toBe(false);
+        expect(dry.plannedBytes).toBe(0);
       },
       { installedBuild: false }
     ));
+
+  it('keeps clones conservative when the installed app is missing', () =>
+    cloneFixture(
+      async ({ installed, options }) => {
+        rmSync(installed);
+        const report = await scan(options);
+        expect(report.totals.safe.bytes).toBe(0);
+        expect(report.shared[0].sharedWith).toBe(null);
+        expect(formatReport(report)).toContain(
+          'exclusive allocation unverified'
+        );
+      },
+      { installedBuild: false }
+    ));
+
+  itUnless(
+    sandboxed,
+    process.platform !== 'darwin' && 'cp -c requires macOS APFS'
+  )('excludes a real cp -c bundle clone with a distinct executable inode', () =>
+    cloneFixture(
+      async ({ clone, installed, cloned, options }) => {
+        const source = dirname(dirname(dirname(installed)));
+        const destination = dirname(dirname(dirname(cloned)));
+        rmSync(destination, { recursive: true });
+        execFileSync('cp', ['-cR', source, destination]);
+        age(clone, 40 * DAY_MS);
+        expect(statSync(installed).ino === statSync(cloned).ino).toBe(false);
+        const report = await scan(options);
+        expect(report.totals.safe.bytes).toBe(0);
+        expect(report.shared[0].sharingUncertain).toBe(true);
+      },
+      { installedBuild: false }
+    )
+  );
 
   itUnless(sandboxed)(
     'skips a clone whose executable runs after the scan',

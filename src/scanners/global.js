@@ -237,15 +237,14 @@ async function describeAppClone(context, rule, item, homes) {
     ...new Set(appDirs),
   ]);
   item.checks.executables = executables;
-  if (sharedWith) {
-    // Every block is shared with the installed app: nothing to reclaim.
-    // The report lists it under `shared` so the space `du` counts for it
-    // is explained.
-    item.sharedWith = sharedWith;
-    item.apparentBytes = item.bytes;
-    item.bytes = 0;
-    item.reason = `shares its disk blocks with ${sharedWith}`;
-  }
+  // st_blocks/du include shared APFS extents. Even a different executable
+  // inode or a missing installed app cannot establish unique allocation.
+  item.sharedWith = sharedWith;
+  item.sharingUncertain = true;
+  item.apparentBytes = item.allocatedBytes ?? item.bytes;
+  item.bytes = 0;
+  item.reason =
+    'APFS clone may share its disk blocks; exclusive allocation is unverified';
 }
 
 async function addBlockers(context, rule, item) {

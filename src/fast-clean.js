@@ -5,6 +5,7 @@ import { scan } from './scan.js';
 export async function cleanDuringScan(options) {
   const entries = [];
   const health = [];
+  const filesystems = [];
   let failure;
   const report = await scan({
     ...options,
@@ -15,6 +16,7 @@ export async function cleanDuringScan(options) {
           tier: 'safe',
           priorEntries: entries,
           priorHealth: health,
+          priorFilesystems: filesystems,
         });
         entries.splice(0, entries.length, ...audit.entries);
         health.splice(0, health.length, ...audit.health);
@@ -34,6 +36,7 @@ export async function cleanDuringScan(options) {
     ...options,
     priorEntries: entries,
     priorHealth: health,
+    priorFilesystems: filesystems,
   });
   return { report, audit };
 }

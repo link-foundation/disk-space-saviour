@@ -115,8 +115,8 @@ function blockedSection(report, options) {
 }
 
 /**
- * Clones that share every block with an installed app: `du` and Finder
- * count them at full size, deleting them frees nothing.
+ * Known clones: du counts shared extents in full; exclusive allocation is
+ * unverified, so none of their apparent size is offered as reclaimable.
  */
 export function sharedSection(shared) {
   if (!shared?.length) {
@@ -125,10 +125,10 @@ export function sharedSection(shared) {
   const apparent = shared.reduce((sum, item) => sum + item.apparentBytes, 0);
   return [
     '',
-    `SHARED WITH INSTALLED APPS  ${plural(shared.length, 'item')}, ${formatBytes(apparent)} as du counts it, about 0 B to free (APFS clones; the app recreates them at launch)`,
+    `SHARED WITH INSTALLED APPS  ${plural(shared.length, 'item')}, ${formatBytes(apparent)} as du counts it, 0 B counted as reclaimable (APFS clones; exclusive allocation unverified)`,
     ...shared.map(
       (item) =>
-        `  ${pad(formatBytes(item.apparentBytes), 10)}  ${item.rule}  ${item.path}  (shares its blocks with ${item.sharedWith})`
+        `  ${pad(formatBytes(item.apparentBytes), 10)}  ${item.rule}  ${item.path}  (may share blocks${item.sharedWith ? ` with ${item.sharedWith}` : ' with other clones or snapshots'}; exclusive allocation unverified)`
     ),
   ];
 }
@@ -524,7 +524,11 @@ export function formatReport(report, options = {}) {
 function entryLine(entry) {
   const bytes =
     entry.status === 'removed' ? entry.freedBytes : entry.plannedBytes;
-  const size = entry.status === 'skipped' ? '' : formatBytes(bytes ?? 0);
+  const estimated = entry.status === 'planned' || entry.freedEstimated;
+  const size =
+    entry.status === 'skipped'
+      ? ''
+      : `${formatBytes(bytes ?? 0)}${estimated ? ' (estimated)' : ''}`;
   const reason = entry.reason ? `  (${entry.reason})` : '';
   const location = entry.path ?? entry.description;
   return `  ${entry.status.padEnd(7)} ${pad(size, 10)}  ${entry.rule}  ${location}${reason}`;
@@ -537,10 +541,10 @@ function statusCounts(env) {
     .join(', ');
 }
 
-function environmentLines(environments) {
+function environmentLines(environments, dryRun) {
   return Object.values(environments ?? {}).map(
     (env) =>
-      `  ${env.label}: freed ${formatBytes(env.freedBytes)}, left ${formatBytes(env.leftBytes)} (${statusCounts(env)})`
+      `  ${env.label}: ${dryRun ? `would free ${formatBytes(env.plannedBytes ?? 0)} (estimated)` : `freed ${formatBytes(env.freedBytes)}${env.freedEstimated ? ' (estimated)' : ''}`}, left ${formatBytes(env.leftBytes)} (${statusCounts(env)})`
   );
 }
 
@@ -581,8 +585,36 @@ function emergencyLines(audit) {
       audit.diskAfter,
       audit.dryRun ? 'after (estimated): ' : 'after: '
     ),
+    ...(audit.dryRun || !audit.diskAfter
+      ? []
+      : [
+          `change: ${audit.diskAfter.free < audit.diskBefore.free ? '-' : '+'}${formatBytes(Math.abs(audit.diskAfter.free - audit.diskBefore.free))} (observed; includes concurrent filesystem activity)`,
+        ]),
     `goal ${audit.goalMet ? 'met' : 'NOT met'}, highest tier used: ${audit.reachedTier ?? 'none'}`,
   ];
+}
+
+function filesystemLines(filesystems = []) {
+  return filesystems.flatMap((record) => {
+    const lines = [
+      `Available space on ${record.label} (${record.path}):`,
+      formatDisk(record.diskBefore, '  before: '),
+    ];
+    if (!record.diskAfter) {
+      return [...lines, '  after: unavailable; change: unavailable'];
+    }
+    const delta = record.freeBytesDelta;
+    lines.push(
+      formatDisk(record.diskAfter, '  after: '),
+      `  change: ${delta < 0 ? '-' : '+'}${formatBytes(Math.abs(delta))} (observed; includes concurrent filesystem activity)`
+    );
+    if (record.materialDifference) {
+      lines.push(
+        `WARNING: observed available-space change differs materially from attributed cleanup (${formatBytes(record.attributedBytes)}${record.freedEstimated ? ', estimated' : ''}); use the observed change for actual capacity recovery. Shared extents, snapshots, delayed reclamation or concurrent writes may affect it.`
+      );
+    }
+    return lines;
+  });
 }
 
 /**
@@ -617,15 +649,20 @@ export function formatAudit(audit, options = {}) {
   if (hidden > 0) {
     lines.push(`  ${hidden} skipped (use --verbose to list them)`);
   }
-  lines.push('', 'Per environment:', ...environmentLines(audit.environments));
+  lines.push(
+    '',
+    'Per environment:',
+    ...environmentLines(audit.environments, audit.dryRun)
+  );
   lines.push(...healthLines(audit.health));
   lines.push(...auditTimingLines(audit, options));
   lines.push(
     '',
     audit.dryRun
-      ? `Would free ${formatBytes(audit.plannedBytes)} (run with --yes to delete)`
-      : `Freed ${formatBytes(audit.freedBytes)}`
+      ? `Would free ${formatBytes(audit.plannedBytes)} (estimated; run with --yes to delete)`
+      : `Freed ${formatBytes(audit.freedBytes)}${audit.freedEstimated || audit.entries.some((entry) => entry.freedEstimated) ? ' (estimated)' : ''}`
   );
+  lines.push(...filesystemLines(audit.filesystems));
   lines.push(...incompleteScanLines(audit.incomplete));
   const conditions = conditionsWarning(audit.blocked);
   if (conditions) {

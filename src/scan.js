@@ -401,7 +401,9 @@ async function attributeStorage(env, items) {
       const measured = item.paths
         .map((target) => usages.get(target))
         .filter(Boolean);
-      item.bytes = measured.reduce((sum, usage) => sum + usage.bytes, 0);
+      item.bytes = item.sharingUncertain
+        ? 0
+        : measured.reduce((sum, usage) => sum + usage.bytes, 0);
       item.totalBytes = measured.reduce(
         (sum, usage) => sum + (usage.totalBytes ?? usage.bytes),
         0
@@ -525,12 +527,12 @@ export function filterItems(items, options, daemons = [], pathApi) {
 }
 
 /**
- * Items that share every block with an installed app (APFS clones): they
- * free nothing, so they are not offered, but `du` counts them at full size.
+ * Known app clones with unverified exclusive allocation. They contribute
+ * zero reclaimable bytes; du still counts their shared extents in full.
  */
 function sharedItems(items, options, pathApi) {
   return filterItems(
-    items.filter((item) => item.sharedWith),
+    items.filter((item) => item.sharedWith || item.sharingUncertain),
     { ...options, minSizeBytes: 0 },
     [],
     pathApi
@@ -539,6 +541,7 @@ function sharedItems(items, options, pathApi) {
     path: item.path,
     apparentBytes: item.apparentBytes,
     sharedWith: item.sharedWith,
+    sharingUncertain: item.sharingUncertain,
   }));
 }
 
