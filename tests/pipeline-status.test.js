@@ -101,7 +101,8 @@ describe('pipeline status gate', () => {
     const gate = getJobBlock(workflow, 'pipeline-status');
 
     expect(gate).toContain('      !cancelled()');
-    expect(gate).toContain('uses: actions/setup-node@v6');
+    expect(gate).toContain('uses: oven-sh/setup-bun@');
+    expect(gate).toContain('bun-version-file: .bun-version');
     expect(gate).toContain('NEEDS_JSON: ${{ toJSON(needs) }}');
     expect(gate).toContain(
       'RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}'

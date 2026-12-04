@@ -1,7 +1,7 @@
 /**
- * Chromium code-sign clones hard-link the installed main executable: a clone
- * stays while any process runs that file under either path, and a clone of
- * the installed build frees nothing.
+ * Chromium code-sign clones can hard-link the main executable. Keep liveness
+ * checks under both paths; bundle-exclusive allocation remains unverified
+ * regardless of executable inode identity and contributes zero estimated bytes.
  */
 
 import { describe, it, expect } from 'test-anywhere';
@@ -44,6 +44,12 @@ async function cloneFixture(callback, { installedBuild }) {
   }
   age(root, 40 * DAY_MS);
   const env = fixtureEnv(root);
+  // Hosted macOS runners have a real Chrome installation outside the fixture.
+  const stat = env.stat.bind(env);
+  env.stat = (target) =>
+    target === env.path.join('/Applications', exe)
+      ? Promise.resolve(null)
+      : stat(target);
   env.options.tmpDirs = [join(root, 'user', 'T')];
   env.openPaths = async () => new Set();
   const options = scanInput(env, [], { scanners: ['global'] });

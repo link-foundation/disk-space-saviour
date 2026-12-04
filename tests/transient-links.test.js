@@ -121,9 +121,14 @@ describe('transient link failures', () => {
     expect(result.stillBroken.length).toBe(1);
   });
 
-  it('pins every Bun setup to the supported major line', () => {
+  it('pins every Bun setup to the shared supported runtime version', () => {
     const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
+    const version = readFileSync('.bun-version', 'utf8').trim();
+    expect(version).toMatch(/^1\.\d+\.\d+$/);
     expect(workflow).not.toContain('bun-version: latest');
-    expect(workflow).toContain("bun-version: '1.x'");
+    const setups = workflow.match(/uses: oven-sh\/setup-bun@/g) ?? [];
+    const pins = workflow.match(/bun-version-file: \.bun-version/g) ?? [];
+    expect(setups.length > 0).toBe(true);
+    expect(pins.length).toBe(setups.length);
   });
 });
