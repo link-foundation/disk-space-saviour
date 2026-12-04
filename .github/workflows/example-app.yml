@@ -116,7 +116,7 @@ jobs:
       fail-fast: false
       matrix:
         # ARM64 hosted capacity can abandon jobs before any step runs. Package
-        # both macOS architectures on Intel; release.yml keeps native ARM tests.
+        # both macOS architectures on the explicit Intel image.
         os: [ubuntu-24.04, macos-15-intel, windows-2025]
     steps:
       - uses: actions/checkout@v6
@@ -222,7 +222,7 @@ jobs:
   ios-build:
     name: Build iOS app
     if: github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_IOS_BUILD == 'true'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-ios-build

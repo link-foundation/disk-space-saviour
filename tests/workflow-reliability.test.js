@@ -454,7 +454,30 @@ describe('workflow reliability policy', () => {
   });
 });
 
-describe('desktop packaging runner policy', () => {
+describe('macOS runner policy', () => {
+  it('runs every compatibility runtime on the explicit Intel macOS image', () => {
+    const testJob = getJobBlock(
+      readWorkflow('.github/workflows/release.yml'),
+      'test'
+    );
+
+    expect(testJob).toContain(
+      'os: [ubuntu-24.04, macos-15-intel, windows-2025]'
+    );
+    expect(testJob).toContain('runtime: [bun, node, deno]');
+    expect(testJob).not.toContain('continue-on-error: true');
+  });
+
+  it('uses the explicit Intel image for the opt-in iOS build', () => {
+    const iosBuildJob = getJobBlock(
+      readWorkflow('.github/workflows/example-app.yml'),
+      'ios-build'
+    );
+
+    expect(iosBuildJob).toContain('runs-on: macos-15-intel');
+    expect(iosBuildJob).toContain('mobile:ios:build');
+  });
+
   it('packages both macOS architectures without depending on the ARM64 runner pool', () => {
     const desktopPackageJob = getJobBlock(
       readWorkflow('.github/workflows/example-app.yml'),

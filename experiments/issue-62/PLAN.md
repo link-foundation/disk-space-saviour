@@ -158,3 +158,17 @@ restart the CI matrix.
 - [ ] Commit, push, read final PR diff and confirm exact-head CI success.
 - [ ] Update final PR evidence, mark ready, wait up to 15 minutes for review apps
       and handle every finding; confirm clean tree and no default-branch drift.
+
+Follow-up verification at `ce818e7`: all four other workflows pass, including
+both macOS desktop architectures and the status gate. All six Linux/Windows
+runtime tests pass, but all three macOS ARM64 runtime jobs remain unallocated
+after more than 17 minutes. Apply the same explicit Intel image to the runtime
+matrix and opt-in iOS job, covering every macOS CI runner selection. All nine
+OS/runtime combinations and the real native macOS APFS fixture remain enabled;
+native macOS execution now uses x64, while Electron packaging covers x64 and
+ARM64. Two new configuration regressions fail before this follow-up change
+(`macos-matrix-before.log`). The prior intention to retain native ARM64 tests
+is superseded by this observed capacity bottleneck, without dropping any OS,
+runtime or test suite. Focused validation passes: 86 Bun tests, 32 Node tests,
+workflow pin policy, ESLint, formatting and diff checks. Final exact-head
+CI/review evidence remains in PR #63.
