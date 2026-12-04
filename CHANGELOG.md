@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0
+
+### Minor Changes
+
+- 5ba2be1: Make Bun the default runtime and package manager with pinned reproducible installs and explicit Node.js fallbacks. Exclude Chromium APFS code-sign clones with unverified exclusive allocation from reclaimable totals. Label estimated cleanup attribution and show observed filesystem available-space changes separately, warning about material differences.
+
 ## 0.25.1
 
 ### Patch Changes
