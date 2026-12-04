@@ -26,30 +26,34 @@ function checkFallback(pkg, lock) {
   }
 }
 
+function checkDeclaration(pkg) {
+  const declared =
+    pkg.packageManager?.split('@')[0] ?? pkg.devEngines?.packageManager?.name;
+  if (!declared) {
+    errors.push(
+      'package.json declares neither "packageManager" nor "devEngines.packageManager"'
+    );
+  } else if (declared !== 'bun') {
+    errors.push(
+      'the default development and release flow requires "bun"; npm is a compatibility fallback'
+    );
+  }
+  if (
+    pkg.devEngines?.packageManager?.name &&
+    pkg.devEngines.packageManager.name !== 'bun'
+  ) {
+    errors.push(
+      'devEngines.packageManager must agree with the Bun declaration'
+    );
+  }
+}
+
 function check(directory) {
   const exists = (file) => existsSync(join(directory, file));
   const read = (file) => readFileSync(join(directory, file), 'utf8');
   try {
     const pkg = JSON.parse(read('package.json'));
-    const declared =
-      pkg.packageManager?.split('@')[0] ?? pkg.devEngines?.packageManager?.name;
-    if (!declared) {
-      errors.push(
-        'package.json declares neither "packageManager" nor "devEngines.packageManager"'
-      );
-    } else if (declared !== 'bun') {
-      errors.push(
-        'the default development and release flow requires "bun"; npm is a compatibility fallback'
-      );
-    }
-    if (
-      pkg.devEngines?.packageManager?.name &&
-      pkg.devEngines.packageManager.name !== 'bun'
-    ) {
-      errors.push(
-        'devEngines.packageManager must agree with the Bun declaration'
-      );
-    }
+    checkDeclaration(pkg);
     if (!exists('bun.lock')) {
       errors.push('bun.lock is required as the primary lockfile');
     }

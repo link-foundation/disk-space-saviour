@@ -10,14 +10,7 @@ export class DiskObservations {
   }
 
   async before(env, item) {
-    const paths = item.action?.volume
-      ? [item.action.volume]
-      : item.paths?.length
-        ? item.paths
-        : item.action?.measure?.length
-          ? item.action.measure
-          : [env.currentHome ?? '/'];
-    for (const target of paths) {
+    for (const target of observationPaths(env, item)) {
       try {
         const device = (await env.deviceId?.(target)) ?? null;
         let record = this.records.find(
@@ -113,4 +106,14 @@ export class DiskObservations {
         difference > Math.max(16 * 1024 * 1024, record.attributedBytes * 0.1);
     }
   }
+}
+
+function observationPaths(env, item) {
+  return item.action?.volume
+    ? [item.action.volume]
+    : item.paths?.length
+      ? item.paths
+      : item.action?.measure?.length
+        ? item.action.measure
+        : [env.currentHome ?? '/'];
 }

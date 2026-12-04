@@ -1,0 +1,5 @@
+# Downloaded reference material; findings and links are in the policy document.
+*.html
+*.h
+*.txt
+issue-*.json

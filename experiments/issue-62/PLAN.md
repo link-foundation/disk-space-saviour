@@ -1,0 +1,103 @@
+# Issue 62 requirements and verification plan
+
+All work lands in PR #63, closing #62, #59, #60 and #61 separately. Read issue bodies,
+all comments, native sub-issues, PR conversations, inline comments and reviews.
+No extra sub-issues were attached and no PR feedback existed at initial inspection.
+
+## Requirement inventory and chosen solutions
+
+### #59: Bun defaults throughout the repository
+
+1. Explicit Bun default / Node fallback policy in README and CONTRIBUTING, including
+   install, tests, build, command tables, examples and when npm is required.
+2. Declare Bun package manager and engine; commit primary Bun lockfiles for root
+   and example. Retain npm locks intentionally for `npm ci` compatibility and npm
+   advisory auditing; validate metadata and frozen installs in CI.
+3. Guard requires Bun declaration and primary lock; preserve Deno's runtime lock.
+4. Default test, check, tooling and nested example scripts use Bun; explicitly
+   named Node fallback test/check/build scripts work without Bun.
+5. Example's internal builds, runnable examples, developer hooks and docs Bun first.
+6. Default workflows install/run with pinned Bun from one `.bun-version` file;
+   keep Node and Deno test legs. Keep Node only for syntax compatibility checks,
+   npm OIDC publishing/advisory auditing and Electron's required Node tooling.
+7. Release versioning refreshes both primary and fallback lockfiles; release
+   smoke tests exercise Bun installation/runtime. Preserve registry publishing.
+8. Tests enforce policy and preserve existing cross-platform/runtime behavior.
+
+Alternatives: remove npm locks (breaks reproducible fallback/audits); replace all
+Node APIs (unnecessary: Bun supports them). Prefer built-in Bun tooling, existing
+Changesets and existing test-anywhere rather than adding dependencies.
+
+### #60: conservative APFS clone accounting
+
+1. Distinct executable inode never proves unique bundle extents, even after updates.
+2. All known Chromium code-sign clones are excluded from reclaimable/safe totals
+   unless unique allocation can be proven; distinguish uncertainty from proven
+   sharing. Retain liveness safeguards and show apparent allocation separately.
+3. Apply this across scan, shared report, usage coverage/hints, clean and emergency
+   dry-run projections. Revalidation must not restore apparent clone bytes.
+4. Host free-space observations compare estimates with actual recovery (#61).
+5. Correct rule, README, comments and TypeScript contracts that infer bundle sharing
+   or unique copies from an executable inode.
+6. Regressions: distinct-inode prepared fixture; installed app missing; executable
+   replacement; Darwin cp -c fixture (bounded small data), safe totals, usage,
+   real cleanup and emergency dry-run assertions.
+
+Alternatives researched: getattrlist clone IDs/refcounts require volume clone
+mapping capability; F_LOG2PHYS_EXT comparisons require native code and do not by
+themselves provide a complete deletion-set exclusive-byte count (snapshots and
+other references remain). Use issue-author's explicitly permitted conservative
+policy instead of asserting an unsupported native measurement. Do not claim
+arbitrary APFS/reflink/snapshot extents can be measured by st_blocks/du.
+
+### #61: estimated versus observed cleanup results
+
+1. Qualify aggregate, each entry and each environment whenever any credited bytes
+   are estimated, including remove and command actions and mixed measurements.
+2. Dry runs consistently say estimated; measured-only results remain unqualified.
+3. Capture available space before/after clean using statfs/df on affected filesystems
+   (host and reachable container environments); report signed changes, including
+   negative deltas, no measurement and zero-change cases.
+4. Prefer observed delta in human summary, retain attribution estimates in JSON;
+   warn on material discrepancy. Never combine unrelated filesystem observations
+   or count the same filesystem twice. Note concurrent activity affects deltas.
+5. Preserve emergency's existing goal measurements, label dry-run projections.
+6. Update public types/docs; tests cover absent measurement, estimates, measured,
+   dry run, mixed command/remove, multi-volume and mismatch/negative cases.
+
+Use built-in fs.statfs and existing environment diskUsage adapters. Libraries such
+as check-disk-space and diskusage wrap the same capacity/df information and cannot
+solve APFS per-path exclusive allocation, so no additional dependency is needed.
+
+## Work and verification tracking
+
+- [x] Read complete issue hierarchy and initial PR feedback; inspect related PRs.
+- [x] Research official Bun, Node, Apple/Chromium sources and relevant components.
+- [x] Draft all code, CI, docs, release trigger and regression tests.
+- [x] Demonstrate new regressions fail before the relevant fixes.
+- [x] Focused Bun/Node checks, formatting/lint, low-cost example build as needed.
+- [ ] Atomic commits and push only issue-62-cbc09e4a3e3c; merge current main.
+- [ ] Current-SHA CI passes; preserve/download any nonpassing run logs.
+- [ ] Update PR title/body with complete requirement/evidence inventory and closings.
+- [ ] Read complete PR diff; clean working tree; mark ready; wait for review apps
+      up to 15 minutes and address every finding with code or evidence.
+
+## Local evidence
+
+- Baseline `8643821`: new clone/accounting regressions fail; `verify-regressions.py`
+  restores source in `finally` and leaves the full ignored `before-fix.log`.
+- Focused default Bun checks: 70 pass / 1 Darwin-only skip (10 files); final
+  policy checks: 120 pass (12 files); accounting/hardlink/targeted checks: 42 pass.
+- Node compatibility: 37 pass / 1 Darwin-only skip (4 files).
+- Lint, formatting, duplication (5.82%, below 10%), secret scan and frozen root
+  and example installs pass. Both npm audit gates have no fixable high/critical
+  advisories after patching cross-spawn and tar via overrides.
+- Web build succeeds. Playwright with installed Chrome checks the displayed
+  command before/after, saves valid PNGs and closes the browser and local server.
+- `origin/main` is an ancestor (no pending default-branch commits).
+- Implementation commits: `7b1758d` and `5ba2be1`; logs remain ignored locally.
+
+CI investigation: initial Security run 47344230504 at head 5890e0b failed on
+cross-spawn 7.0.6 (lines 2097–2100) and example tar 7.5.22 / cross-spawn
+(lines 1874–1895). Saved full log in `ci-logs/security-47344230504.log`.
+Overrides retain audit enforcement; current-commit CI still must pass.

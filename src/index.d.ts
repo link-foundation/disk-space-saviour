@@ -259,12 +259,12 @@ export interface Report {
   options: Record<string, unknown>;
   environments: EnvironmentDescriptor[];
   items: Item[];
+  /** What the scan kept or could not inspect, in plain sentences. */
+  notes?: string[];
   /**
    * Known APFS app clones, excluded because exclusive allocation is unverified.
    * Executable inode identity does not establish full-bundle block sharing.
    */
-  /** What the scan kept or could not inspect, in plain sentences. */
-  notes?: string[];
   shared?: Array<{
     rule: string;
     path: string;
