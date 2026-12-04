@@ -25,15 +25,17 @@ fallback commands, lockfiles, publishing exceptions, and APFS limitations.
 ## Quick Start
 
 ```bash
-bun install -g disk-space-saviour   # or: bunx --bun disk-space-saviour scan
-
-dss scan                 # report only, never deletes
-dss clean                # plan for the safe tier (dry run)
-dss clean --yes          # delete the safe tier
-dss clean --tier moderate --yes
-dss emergency --free 20G --yes      # escalate tiers until 20 GiB is free
-dss docker scan --recursive         # containers and nested daemons
+bunx --bun disk-space-saviour scan          # report only, never deletes
+bunx --bun disk-space-saviour clean         # plan for the safe tier (dry run)
+bunx --bun disk-space-saviour clean --yes   # delete the safe tier
+bunx --bun disk-space-saviour clean --tier moderate --yes
+bunx --bun disk-space-saviour emergency --free 20G --yes
+bunx --bun disk-space-saviour docker scan --recursive
 ```
+
+The remaining examples use `dss` as shorthand. For a persistent install, use
+`bun install -g disk-space-saviour`; its compatibility shim uses Node. Use
+`bunx --bun disk-space-saviour` to select Bun explicitly.
 
 Example (`dss scan ~/work` on two projects):
 
@@ -105,7 +107,7 @@ Run `dss --help` for every option. The most useful ones:
   on macOS and Linux; a full walk takes minutes.
 - Known Chromium APFS code-sign clones have unverified exclusive allocation.
   They contribute 0 B to reclaimable totals and are kept, even when executable
-  inodes differ or the installed app is missing. `SHARED WITH INSTALLED APPS`
+  inodes differ or the installed app is missing. `APFS CLONES (SHARING UNVERIFIED)`
   and usage hints show their apparent size and the uncertainty: `du` counts
   shared extents in full. An executable inode comparison cannot measure a bundle's
   exclusive blocks.

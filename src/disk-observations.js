@@ -9,7 +9,7 @@ export class DiskObservations {
     this.adapters = new Map();
   }
 
-  async before(env, item) {
+  async before(env, item = {}) {
     for (const target of observationPaths(env, item)) {
       try {
         const device = (await env.deviceId?.(target)) ?? null;
@@ -33,7 +33,7 @@ export class DiskObservations {
           };
           this.records.push(record);
         }
-        if (!record.entryIds.includes(item.id)) {
+        if (item.id && !record.entryIds.includes(item.id)) {
           record.entryIds.push(item.id);
         }
         this.adapters.set(record, env);
@@ -45,7 +45,13 @@ export class DiskObservations {
 
   async finish(entries, resolveEnv) {
     for (const record of this.records) {
-      const env = this.adapters.get(record) ?? resolveEnv?.(record.env);
+      resetObservation(record);
+      let env;
+      try {
+        env = this.adapters.get(record) ?? resolveEnv?.(record.env);
+      } catch {
+        continue;
+      }
       if (!env) {
         continue;
       }
@@ -116,4 +122,17 @@ function observationPaths(env, item) {
       : item.action?.measure?.length
         ? item.action.measure
         : [env.currentHome ?? '/'];
+}
+
+function resetObservation(record) {
+  // Streamed cleanup retains its first baseline, but only the latest result.
+  for (const field of [
+    'diskAfter',
+    'freeBytesDelta',
+    'attributedBytes',
+    'freedEstimated',
+    'materialDifference',
+  ]) {
+    delete record[field];
+  }
 }

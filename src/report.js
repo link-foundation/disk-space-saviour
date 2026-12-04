@@ -125,7 +125,7 @@ export function sharedSection(shared) {
   const apparent = shared.reduce((sum, item) => sum + item.apparentBytes, 0);
   return [
     '',
-    `SHARED WITH INSTALLED APPS  ${plural(shared.length, 'item')}, ${formatBytes(apparent)} as du counts it, 0 B counted as reclaimable (APFS clones; exclusive allocation unverified)`,
+    `APFS CLONES (SHARING UNVERIFIED)  ${plural(shared.length, 'item')}, ${formatBytes(apparent)} as du counts it, 0 B counted as reclaimable (APFS clones; exclusive allocation unverified)`,
     ...shared.map(
       (item) =>
         `  ${pad(formatBytes(item.apparentBytes), 10)}  ${item.rule}  ${item.path}  (may share blocks${item.sharedWith ? ` with ${item.sharedWith}` : ' with other clones or snapshots'}; exclusive allocation unverified)`

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'test-anywhere';
 import { join, posix } from 'node:path';
 import { Cleaner, clean, finishAudit } from '../src/clean.js';
 import { DiskObservations } from '../src/disk-observations.js';
+import { ShellEnv } from '../src/env/shell.js';
 import { formatAudit } from '../src/report.js';
 import { makeItem } from '../src/items.js';
 import { resolveOptions } from '../src/options.js';
@@ -148,6 +149,43 @@ describe('filesystem capacity observations', () => {
     );
   });
 
+  it('discards stale observations and attribution across streamed passes', async () => {
+    const observations = new DiskObservations();
+    let available = true;
+    const env = {
+      id: 'host',
+      path: posix,
+      deviceId: async (target) => (target.startsWith('/other') ? 2 : 1),
+      diskUsage: async () => (available ? disk(100 * MiB) : null),
+    };
+    await observations.before(env, { id: 'one', paths: ['/cache'] });
+    await observations.finish([entry()]);
+    expect(observations.records[0].diskAfter).not.toBeUndefined();
+    expect(observations.records[0].attributedBytes).toBe(80 * MiB);
+    await observations.before(env, { id: 'one', paths: ['/other/cache'] });
+    available = false;
+    await observations.finish([entry()]);
+    for (const record of observations.records) {
+      expect(record.diskAfter).toBeUndefined();
+      expect(record.freeBytesDelta).toBeUndefined();
+      expect(record.attributedBytes).toBeUndefined();
+      expect(record.materialDifference).toBeUndefined();
+    }
+  });
+
+  it('gets container filesystem identities without installing extra tools', async () => {
+    const env = new ShellEnv({
+      label: 'container',
+      run: async (argv) => {
+        expect(argv).toEqual(['stat', '-Lc', '%d', '--', '/cache']);
+        return { code: 0, stdout: '12345\n', stderr: '' };
+      },
+    });
+    expect(await env.deviceId('/cache')).toBe('12345');
+    env.executor.run = async () => ({ code: 1, stdout: '', stderr: '' });
+    expect(await env.deviceId('/cache')).toBeNull();
+  });
+
   it('tolerates unavailable telemetry', async () => {
     const observations = new DiskObservations();
     await observations.before(
@@ -184,6 +222,17 @@ describe('filesystem capacity observations', () => {
         expect(result.filesystems[0].freeBytesDelta).toBe(MiB);
         expect(formatAudit(result)).toContain('(estimated)');
         expect(formatAudit(result)).toContain('change: +1.0 MiB (observed');
+        const emptyReport = await scan(options);
+        const emptyResult = await clean(emptyReport, {
+          ...options,
+          audit: false,
+        });
+        expect(
+          emptyResult.entries.some((entry) => entry.status === 'removed')
+        ).toBe(false);
+        expect(emptyResult.filesystems.length).toBe(1);
+        expect(emptyResult.filesystems[0].entryIds).toEqual([]);
+        expect(emptyResult.filesystems[0].freeBytesDelta).toBe(0);
       } finally {
         removeRoot(root);
       }

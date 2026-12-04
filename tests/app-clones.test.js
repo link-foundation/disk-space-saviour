@@ -83,7 +83,7 @@ describe('Chromium code-sign clones', () => {
         expect(shared.sharedWith).toMatch(/Google Chrome\.app$/);
         expect(shared.apparentBytes > 0).toBe(true);
         expect(formatReport(report)).toMatch(
-          /SHARED WITH INSTALLED APPS {2}1 item, .* 0 B counted as reclaimable/
+          /APFS CLONES \(SHARING UNVERIFIED\) {2}1 item, .* 0 B counted as reclaimable/
         );
         if (process.platform === 'win32') {
           // `dss usage` walks with du and compares POSIX paths.

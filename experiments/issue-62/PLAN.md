@@ -76,9 +76,9 @@ solve APFS per-path exclusive allocation, so no additional dependency is needed.
 - [x] Draft all code, CI, docs, release trigger and regression tests.
 - [x] Demonstrate new regressions fail before the relevant fixes.
 - [x] Focused Bun/Node checks, formatting/lint, low-cost example build as needed.
-- [ ] Atomic commits and push only issue-62-cbc09e4a3e3c; merge current main.
+- [x] Atomic commits and push only issue-62-cbc09e4a3e3c; current main is an ancestor.
 - [ ] Current-SHA CI passes; preserve/download any nonpassing run logs.
-- [ ] Update PR title/body with complete requirement/evidence inventory and closings.
+- [x] Update PR title/body with complete requirement/evidence inventory and closings.
 - [ ] Read complete PR diff; clean working tree; mark ready; wait for review apps
       up to 15 minutes and address every finding with code or evidence.
 
@@ -101,3 +101,12 @@ CI investigation: initial Security run 47344230504 at head 5890e0b failed on
 cross-spawn 7.0.6 (lines 2097–2100) and example tar 7.5.22 / cross-spawn
 (lines 1874–1895). Saved full log in `ci-logs/security-47344230504.log`.
 Overrides retain audit enforcement; current-commit CI still must pass.
+
+Self-review regression evidence: `self-review-before.log` reproduces stale final
+observations across streamed cleanup, missing container device identification and
+missing observations for a real clean with no removals. All three are fixed and
+covered in `cleanup-accounting.test.js` (26 focused tests pass, 1 APFS-only skip).
+The first baseline is retained across streamed passes; only final after-values
+and current per-filesystem attribution are reported. Host baselines are captured
+even for no-op real cleans. Container `stat -Lc %d` identifies filesystems using
+existing coreutils/BusyBox, without extra dependencies.
