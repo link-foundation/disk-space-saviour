@@ -16,7 +16,12 @@ import { scan } from '../src/scan.js';
 import { LocalEnv } from '../src/env/local.js';
 import { parseCli, runCli, toOptions } from '../src/cli.js';
 import { usage } from '../src/usage.js';
-import { removeRoot, scanInput, tempRoot } from './helpers/fixtures.js';
+import {
+  fixtureEnv,
+  removeRoot,
+  scanInput,
+  tempRoot,
+} from './helpers/fixtures.js';
 import { itUnless, noPosixShell } from './helpers/skip.js';
 
 /** 4 physical cores with hyper-threading: 8 logical CPUs. */
@@ -197,12 +202,9 @@ describe('--jobs flag', () => {
   it('sizes the scan worker pool from the flag', async () => {
     const root = tempRoot('dss-jobs-scan-');
     try {
-      const env = new LocalEnv({
-        label: 'host (jobs test)',
-        homes: [root],
-        tmpDirs: [],
-        vars: {},
-      });
+      // fixtureEnv stubs host tools (`brew cleanup --dry-run` alone takes
+      // tens of seconds on a macOS runner) and scopes liveness to the root.
+      const env = fixtureEnv(root);
       const report = await scan(scanInput(env, [root], { jobs: 2 }));
       expect(report.environments[0].jobs).toBe(2);
       expect(formatReport(report)).toMatch(/2 workers/);
