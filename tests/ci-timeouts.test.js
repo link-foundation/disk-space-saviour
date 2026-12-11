@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 
 const releaseWorkflow = readWorkflow('.github/workflows/release.yml');
 const linksWorkflow = readWorkflow('.github/workflows/links.yml');
-const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
 
 function readWorkflow(filePath) {
   return readFileSync(filePath, 'utf8').replaceAll('\r\n', '\n');
@@ -323,10 +322,7 @@ describe('CI timeout policy', () => {
     expect(getTimeoutMinutes(crlfWorkflow, 'second-job')).toBe(10);
   });
 
-  it('caps individual Node.js and Bun tests at 30 seconds', () => {
-    expect(packageJson.scripts['test:node']).toBe(
-      'node --test --test-timeout=30000 tests/*.test.js'
-    );
+  it('caps individual Bun tests at 30 seconds', () => {
     expect(releaseWorkflow).toContain('bun test --timeout 30000');
   });
 

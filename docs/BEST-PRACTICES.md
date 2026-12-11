@@ -174,7 +174,7 @@ The simulation logic is extracted to `scripts/simulate-fresh-merge.sh` for reuse
 
 ```
 Fast checks (~7-30s each):     Slow checks (~1-10 min each):
-├── test-compilation           └── test matrix (3 runtimes x 3 OS)
+├── test-compilation           └── test matrix (Bun x 3 OS)
 ├── lint (format + ESLint)
 └── check-file-line-limits
 ```
@@ -224,21 +224,21 @@ a test, network call, package install, or release step hangs:
 
 Current timeout bands:
 
-| Job                       | Cap    |
-| ------------------------- | ------ |
-| `detect-changes`          | 5 min  |
-| `test-compilation`        | 5 min  |
-| `check-file-line-limits`  | 5 min  |
-| `version-check`           | 5 min  |
-| `validate-docs`           | 5 min  |
-| `changeset-check`         | 10 min |
-| `lint`                    | 10 min |
-| `test` per runtime and OS | 15 min |
-| `links.yml` link checker  | 10 min |
-| `changeset-pr`            | 10 min |
-| `release`                 | 30 min |
-| `instant-release`         | 30 min |
-| `docker-publish`          | 30 min |
+| Job                      | Cap    |
+| ------------------------ | ------ |
+| `detect-changes`         | 5 min  |
+| `test-compilation`       | 5 min  |
+| `check-file-line-limits` | 5 min  |
+| `version-check`          | 5 min  |
+| `validate-docs`          | 5 min  |
+| `changeset-check`        | 10 min |
+| `lint`                   | 10 min |
+| `test` per OS (Bun)      | 15 min |
+| `links.yml` link checker | 10 min |
+| `changeset-pr`           | 10 min |
+| `release`                | 30 min |
+| `instant-release`        | 30 min |
+| `docker-publish`         | 30 min |
 
 `timeout-minutes` is a backstop, never the deadline: GitHub reports a
 job it kills as **cancelled**, not **failed**, so the overrun can pass
@@ -248,21 +248,17 @@ budget through `scripts/run-with-budget-warning.sh` (or a step-level
 asserts every budget stays at or under 70% of the job cap it sits
 under. See [CI-TIMEOUT-BUDGETS.md](CI-TIMEOUT-BUDGETS.md).
 
-Per-test timeouts are also enforced inside the runners that support a
-global budget:
+Per-test timeouts are also enforced inside the runner:
 
 ```bash
-node --test --test-timeout=30000 tests/*.test.js
 bun test --timeout 30000
 ```
 
-These bound an _individual_ test, not the suite: 25 tests of 29s each
+This bounds an _individual_ test, not the suite: 25 tests of 29s each
 pass every per-test check. The step budgets above are what bound the
-whole run.
-
-Deno does not currently provide an equivalent single global per-test
-timeout flag, so Deno tests are protected by their step budget and the
-matrix job backstop.
+whole run. The optional Node.js and Deno fallbacks are not run in CI;
+when used locally, Node bounds a single test with
+`node --test --test-timeout=30000` and Deno relies on its step budget.
 
 ### 14. Proper Cancellation Propagation
 
@@ -298,7 +294,7 @@ proves its claim or says why it could not:
   pinned, so a new default image cannot turn a green branch red.
 - **Keep every lockfile in step.** `deno.lock` must record the same ranges as
   `package.json` (`tests/deno-lock.test.js`); a stale lock makes Deno
-  re-resolve on the runner, where its minimum dependency age rejects
+  re-resolve at run time, where its minimum dependency age rejects
   same-day releases.
 - **Name the real reason for a skip.** A skipped test logs what it lacked
   (for example the Deno net permission), not a guess such as "unreachable".
@@ -320,7 +316,7 @@ Developer Machine    ->    CI/CD Pipeline               ->    Release
 └── IDE integration       │   ├── lint + secrets scan        ├── Changelog update
                           │   └── file line limits           └── Publish package
                           ├── Slow checks (~1-10 min)
-                          │   └── test matrix (9 combos)
+                          │   └── test matrix (Bun x 3 OS)
                           ├── Documentation validation
                           ├── Optional Docker Hub publish
                           └── Changeset verify

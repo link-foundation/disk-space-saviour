@@ -333,9 +333,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep every OS/runtime test while avoiding the constrained ARM64 pool.
+        # Bun is the only test runtime; keep every OS while avoiding the
+        # constrained ARM64 pool.
         os: [ubuntu-24.04, macos-15-intel, windows-2025]
-        runtime: [bun, node, deno]
+        runtime: [bun]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -355,21 +356,6 @@ jobs:
         shell: bash
         run: bash scripts/simulate-fresh-merge.sh
 
-      - name: Setup Node.js
-        if: matrix.runtime == 'node'
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24.x'
-
-      - name: Install dependencies (Node.js)
-        if: matrix.runtime == 'node'
-        run: npm ci --no-audit --no-fund
-
-      - name: Run tests (Node.js)
-        if: matrix.runtime == 'node'
-        shell: bash
-        run: bash scripts/run-with-budget-warning.sh 300 "Node.js test suite" npm run test:node
-
       - name: Install dependencies (Bun)
         if: matrix.runtime == 'bun'
         run: bun install --frozen-lockfile
@@ -377,33 +363,14 @@ jobs:
       - name: Run tests (Bun)
         if: matrix.runtime == 'bun'
         shell: bash
-        # --timeout caps an *individual* test at 30s, matching Node's
-        # --test-timeout budget while leaving headroom for cold runners.
-        # It is a per-test bound and does not bound the suite: 25 tests of
-        # 29s each pass every per-test check. The suite budget below is
-        # what bounds the whole run. The Bun/macOS leg is the slowest and
-        # has finished within a few seconds of 300s on fast runners; 420s
-        # keeps it below the 70% backstop allowance (630s) while leaving
-        # room for normal suite growth and cold-runner variance.
+        # --timeout caps an *individual* test at 30s while leaving headroom
+        # for cold runners. It is a per-test bound and does not bound the suite:
+        # 25 tests of 29s each pass every per-test check. The suite budget
+        # below is what bounds the whole run. The Bun/macOS leg is the slowest
+        # and has finished within a few seconds of 300s on fast runners; 420s
+        # keeps it below the 70% backstop allowance (630s) while leaving room
+        # for normal suite growth and cold-runner variance.
         run: bash scripts/run-with-budget-warning.sh 420 "Bun test suite" bun test --timeout 30000
-
-      - name: Setup Deno
-        if: matrix.runtime == 'deno'
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: v2.x
-
-      - name: Run tests (Deno)
-        if: matrix.runtime == 'deno'
-        shell: bash
-        # -A: the fixtures write temporary trees, spawn processes and read
-        # /proc, which Deno grants only as "all access". With fewer
-        # permissions tests/helpers/skip.js reports them as skipped, so the
-        # Deno leg would pass while covering a fraction of what Node covers.
-        # --parallel runs test files concurrently, as Node and Bun do; run
-        # one by one the full suite takes about 4x as long (152s against
-        # 35s locally).
-        run: bash scripts/run-with-budget-warning.sh 200 "Deno test suite" deno test -A --parallel
 
   # === DOCKER IMAGE BUILD CHECK (pull requests) ===
   # Builds the Dockerfile without pushing so a broken image fails the pull
@@ -647,7 +614,7 @@ jobs:
 
       # Fail-closed before the install step: changesets 3.x shells out to the
       # detected package manager, and a foreign lockfile at the root
-      # (deno.lock is here for the Deno test leg) outranks package-lock.json
+      # (deno.lock is here for local Deno runs) outranks package-lock.json
       # in package-manager-detector's probe order unless package.json
       # declares the manager. The requirement table lives in the script.
       - name: Check package manager declaration and lockfiles

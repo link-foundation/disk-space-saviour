@@ -1,9 +1,10 @@
 # Contributing to disk-space-saviour
 
-Bun is the default runtime and package manager. Node.js is the fallback.
-Install the version pinned in `.bun-version`. With Node.js only, use `npm ci`,
-`npm run test:node` and `npm run check:node`; npm is also used for OIDC publishing
-and fallback advisory checks. Deno remains a separate compatibility runtime.
+Bun is the default runtime and package manager, and the only test runtime in
+CI. Install the version pinned in `.bun-version`. Node.js and Deno are optional
+local fallbacks: with Node.js only, use `npm ci`, `npm run test:node` and
+`npm run check:node`; npm is also used for OIDC publishing and fallback advisory
+checks. Deno remains a separate compatibility runtime for local runs.
 See [lockfile policy and runtime exceptions](bun-and-space-accounting.md).
 
 ## Development Workflow
@@ -55,12 +56,13 @@ bun run lint:fix
 Tests should:
 
 - Cover critical paths
-- Work across all runtimes (Node.js, Bun, Deno)
-- Use the [test-anywhere](https://github.com/link-foundation/test-anywhere) framework
+- Use the [test-anywhere](https://github.com/link-foundation/test-anywhere) framework so the same files run under every runtime
+- Work across all runtimes locally (Bun, Node.js, Deno); CI runs the Bun suite only
 
 ```bash
-# Run tests
+# Run tests (Bun is the CI runtime)
 bun test --timeout 30000
+# Optional local fallbacks (not run in CI)
 npm run test:node
 deno test -A --parallel
 ```
