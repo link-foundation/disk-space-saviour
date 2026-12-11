@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.0
+
+### Minor Changes
+
+- 6b13476: Add `dss gaps` (#74): report unrecognised disk usage above `--gap-min-size`
+  (default 100M) in Links Notation or `--json`, classified by path markers,
+  with opt-in `--create-issue` filing of a redacted, deduplicated issue via
+  `gh`.
+
 ## 0.32.0
 
 ### Minor Changes
