@@ -147,7 +147,11 @@ describe('Homebrew', () => {
           only: ['homebrew-prefix', 'homebrew-cache'],
         })
       );
-      const prefix = itemsFor(report, 'homebrew-prefix');
+      // The runner may ship a real Homebrew prefix; only the fixture one is
+      // under test.
+      const prefix = itemsFor(report, 'homebrew-prefix').filter((item) =>
+        item.path.startsWith(home)
+      );
       expect(prefix.length).toBe(1);
       expect(prefix[0].path).toBe(join(home, '.linuxbrew'));
       expect(prefix[0].tier).toBe('moderate');
