@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 
 import { startAudit, writeAudit } from './audit.js';
 import { clean } from './clean.js';
+import { ConfigError, loadConfig, optionSchema } from './config.js';
 import { runApps } from './mac-apps.js';
 import { exitedBlockerPids, pidAlive } from './conditions.js';
 import { emergency } from './emergency.js';
@@ -38,6 +39,7 @@ Commands:
   docker scan|clean          Only Docker: daemons, containers, nested daemons
   apps remove APP.app       Move explicitly selected macOS apps to Trash
   apps leftovers            Report possible app leftovers (read-only)
+  options                    List configurable options, env aliases, defaults
   help, version
 
 Scope:
@@ -86,6 +88,12 @@ Consent:
 Performance:
   --jobs N, --workers N      background worker pool size (default: the
                              physical core count; 1 forces serial work)
+
+Configuration:
+  -c, --configuration FILE   read options from FILE (.lenv or .lino)
+  Precedence, highest first: CLI flags, DSS_* environment, the
+  --configuration file, cwd .lenv, cwd .lino, defaults. Consent flags
+  stay CLI-only; \`dss options\` lists every configurable option.
 
 Output:
   Default: Links Notation (docs/links-notation.md); --json for JSON.
@@ -143,6 +151,7 @@ const OPTIONS = {
   'cache-dir': { type: 'string' },
   'audit-dir': { type: 'string' },
   'backup-dir': { type: 'string' },
+  configuration: { type: 'string', short: 'c' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean' },
 };
@@ -237,6 +246,22 @@ export function toOptions(values, paths = []) {
       ? false
       : (values['cache-dir'] ?? defaultStateDirectory()),
   };
+}
+
+/**
+ * Fills in options the CLI did not set from config files and environment.
+ * Unset CLI options are `undefined`, so CLI arguments always win.
+ * @param {object} values parseArgs values
+ * @param {Record<string, unknown>} configValues resolved config values
+ */
+function applyConfig(values, configValues) {
+  const merged = { ...values };
+  for (const [name, value] of Object.entries(configValues)) {
+    if (merged[name] === undefined) {
+      merged[name] = value;
+    }
+  }
+  return merged;
 }
 
 /**
@@ -342,6 +367,11 @@ class Cli {
     this.io.stdout(
       values.json ? JSON.stringify(json, null, 2) : reportToLino(json)
     );
+  }
+
+  options(values) {
+    this.print(values, optionSchema(OPTIONS));
+    return 0;
   }
 
   async scan(options, values) {
@@ -584,7 +614,7 @@ function dispatch(cli, command, options, values) {
 /**
  * Runs the CLI.
  * @param {string[]} argv arguments after the program name
- * @param {{io?: object, api?: object}} [deps]
+ * @param {{io?: object, api?: object, env?: Record<string, string|undefined>}} [deps]
  * @returns {Promise<number>} exit code: 0 ok, 1 error or failed deletion,
  *   2 usage error, 3 emergency goal not met
  */
@@ -603,10 +633,19 @@ export async function runCli(argv, deps = {}) {
       io.stdout(readVersion());
       return 0;
     }
+    if (command === 'options') {
+      return new Cli(io, deps.api ?? API).options(values);
+    }
     if (values.verbose) {
       setTrace(true);
     }
-    const options = dropUndefined(toOptions(values, paths));
+    const { values: fromConfig } = loadConfig({
+      configuration: values.configuration,
+      env: deps.env ?? process.env,
+    });
+    const options = dropUndefined(
+      toOptions(applyConfig(values, fromConfig), paths)
+    );
     if (deps.signal) {
       options.signal = deps.signal;
     }
@@ -622,7 +661,7 @@ export async function runCli(argv, deps = {}) {
     );
   } catch (error) {
     io.stderr(`dss: ${error.message}`);
-    if (error instanceof UsageError) {
+    if (error instanceof UsageError || error instanceof ConfigError) {
       io.stderr('Run `dss --help` for usage.');
       return 2;
     }

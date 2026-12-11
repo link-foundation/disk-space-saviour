@@ -19,65 +19,8 @@ import {
   tempRoot,
   writeBlob,
 } from './helpers/fixtures.js';
+import { REPORT, fakeApi, fakeIo } from './helpers/doubles.js';
 import { itUnless, sandboxed } from './helpers/skip.js';
-
-/**
- * Terminal double: records output and answers questions from `answers`.
- */
-function fakeIo({ interactive = false, answers = [] } = {}) {
-  const io = {
-    out: [],
-    err: [],
-    questions: [],
-    interactive,
-    stdout: (text) => io.out.push(text),
-    stderr: (text) => io.err.push(text),
-    ask: (question) => {
-      io.questions.push(question);
-      return Promise.resolve(answers.shift() ?? '');
-    },
-  };
-  return io;
-}
-
-const REPORT = {
-  createdAt: '2026-01-01T00:00:00.000Z',
-  durationMs: 1,
-  totals: {},
-  environments: [{ id: 'host' }],
-  errors: [],
-  items: [],
-};
-
-/**
- * Library double that records every call and returns audits built from
- * `status` and `goalMet`.
- */
-function fakeApi({ status = 'planned', goalMet = true } = {}) {
-  const calls = [];
-  const audit = (options) => ({
-    command: 'clean',
-    dryRun: Boolean(options.dryRun),
-    goalMet,
-    entries: [{ id: 'plan-item', status: options.dryRun ? 'planned' : status }],
-    environments: [],
-  });
-  return {
-    calls,
-    scan: (options) => {
-      calls.push(['scan', options]);
-      return Promise.resolve(REPORT);
-    },
-    clean: (report, options) => {
-      calls.push(['clean', options]);
-      return Promise.resolve(audit(options));
-    },
-    emergency: (options) => {
-      calls.push(['emergency', options]);
-      return Promise.resolve(audit(options));
-    },
-  };
-}
 
 async function run(argv, { io = fakeIo(), api = fakeApi() } = {}) {
   // --fresh keeps a recent real scan in the user's state dir out of the test.

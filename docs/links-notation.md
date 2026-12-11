@@ -70,3 +70,36 @@ Links Notation is the default human-readable output for `dss scan`,
 for existing schemas; the JSON schema (`REPORT_SCHEMA`) is untouched.
 Operational notes (audit-log location, next-step hints) go to stderr, so
 stdout always parses as a single Links Notation document.
+
+## Configuration
+
+dss reads options from Links Notation files (#76), so configuration uses the
+same grammar as reports:
+
+```lino
+(
+  tier "moderate"
+  min-size "512M"
+  scanner (
+    "global"
+    "projects"
+  )
+)
+```
+
+- `.lino` in the working directory is read first; `--configuration FILE`
+  overrides it. Keys are normalised to kebab-case (`minSize`, `min_size`
+  and `min-size` all work). Unknown keys are ignored. Booleans must be real
+  booleans; list options accept a string or a list of strings. A malformed
+  or missing file exits with code 2 and a usage hint.
+- `.lenv` in the working directory holds flat `KEY: value` lines
+  (`DSS_TIER: moderate`), with `#` comments; the `DSS_` prefix is optional.
+- Precedence, highest first: CLI flags, `DSS_*` environment, the
+  `--configuration` file, cwd `.lenv`, cwd `.lino`, defaults.
+- Consent flags (`--yes`, `--remove-*`, goals, session flags) are never
+  configurable: config files cannot enable deletion.
+- `dss options` prints every configurable option with its environment
+  variable and default, in Links Notation (or JSON with `--json`).
+
+Note: a `( )` block on one line is an array, not an object — config blocks
+must put each `key value` pair on its own line, as `reportToLino` writes.
