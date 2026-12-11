@@ -10,6 +10,7 @@ import { itemSize } from '../env/hardlinks.js';
 import { CACHE_RULES } from '../rules/ecosystems.js';
 import { OTHER_RULES, TEMP_CLONE_RULES } from '../rules/other.js';
 import { APP_RULES, expandChromiumCaches } from '../rules/apps.js';
+import { INSTALLED_RULES } from '../rules/installed.js';
 import { VERSION_RULES, compareVersions } from '../rules/versions.js';
 import { block, makeItem } from '../items.js';
 import { expandGlobPaths, expandRulePath, isWithin } from '../paths.js';
@@ -29,6 +30,7 @@ export const GLOBAL_RULES = [
   ...CACHE_RULES,
   ...expandChromiumCaches(OTHER_RULES),
   ...APP_RULES,
+  ...INSTALLED_RULES,
   ...TOOLCHAIN_CACHE_RULES,
   ...DOWNLOAD_RULES,
   ...TEMP_CLONE_RULES,
@@ -142,7 +144,8 @@ async function nativeUsable(env, rule, base, paths, root, init) {
 function discoveredPaths(context, rule, base) {
   if (
     rule.discover !== 'obsolete-extensions' &&
-    rule.discover !== 'vscode-leftover'
+    rule.discover !== 'vscode-leftover' &&
+    rule.discover !== 'toolbox-apps'
   ) {
     return Promise.resolve([]);
   }
@@ -158,7 +161,60 @@ function discoveredPaths(context, rule, base) {
   if (rule.discover === 'vscode-leftover') {
     return leftBehindVscodeRoots(env, base.home, roots);
   }
+  if (rule.discover === 'toolbox-apps') {
+    return toolboxAppRoots(env, roots);
+  }
   return obsoleteExtensionPaths(env, roots);
+}
+
+/**
+ * Product directories under a Toolbox `apps` root that hold at least one
+ * build with a `product-info.json` manifest. The manifest is the ownership
+ * marker: a stray or half-deleted directory without one is never reported
+ * as an installed product.
+ * @param {object} env environment adapter
+ * @param {string[]} roots expanded `apps` roots
+ * @returns {Promise<string[]>}
+ */
+async function toolboxAppRoots(env, roots) {
+  const existing = [];
+  for (const root of roots) {
+    for (const product of await env.list(root)) {
+      if (
+        product.type === 'dir' &&
+        (await hasBuildManifest(env, product.path))
+      ) {
+        existing.push(product.path);
+      }
+    }
+  }
+  return existing;
+}
+
+/**
+ * Whether a product directory holds a build manifest within three levels
+ * (`apps/<Product>/<channel>/<build>/product-info.json`).
+ * @param {object} env environment adapter
+ * @param {string} dir product directory
+ * @param {number} depth levels already descended
+ * @returns {Promise<boolean>}
+ */
+async function hasBuildManifest(env, dir, depth = 0) {
+  if (depth > 2) {
+    return false;
+  }
+  if (await env.exists(env.path.join(dir, 'product-info.json'))) {
+    return true;
+  }
+  for (const entry of await env.list(dir)) {
+    if (
+      entry.type === 'dir' &&
+      (await hasBuildManifest(env, entry.path, depth + 1))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

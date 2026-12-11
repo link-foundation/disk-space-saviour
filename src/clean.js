@@ -119,7 +119,10 @@ async function recheckPaths(env, item, paths, options) {
     if (used.some(Boolean)) {
       return {
         paths: [],
-        reason: 'a VS Code installation uses these extensions again',
+        reason:
+          item.rule === 'vscode-user-data-leftover'
+            ? 'a VS Code installation uses this user data again'
+            : 'a VS Code installation uses these extensions again',
       };
     }
   }
@@ -1018,6 +1021,10 @@ export const CONFIRMATION_FLAGS = [
   'removeContainers',
   'removeImages',
   'removeVscodeExtensions',
+  'removeVscodeUserData',
+  'removeJetbrainsToolboxApps',
+  'removeSteamData',
+  'removePythonPackages',
   'includeVolumes',
   'allowDirtyRepos',
   'allowDirtyContainers',

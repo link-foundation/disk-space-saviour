@@ -75,6 +75,19 @@ export interface ScanOptions {
    * an image without it or an interactive yes.
    */
   removeImages?: string[] | string;
+  /**
+   * VS Code extensions no installed editor uses; the check runs again
+   * before deletion. No tier removes them without it or an interactive yes.
+   */
+  removeVscodeExtensions?: boolean;
+  /** VS Code settings and workspace state no installed editor uses. */
+  removeVscodeUserData?: boolean;
+  /** JetBrains IDE builds installed by Toolbox. */
+  removeJetbrainsToolboxApps?: boolean;
+  /** Steam client data and launcher links; games and saves are lost. */
+  removeSteamData?: boolean;
+  /** Python packages installed globally with pip. */
+  removePythonPackages?: boolean;
   allowDirtyRepos?: boolean;
   /** Exact container ids whose verified Git changes may be removed. */
   allowDirtyContainers?: string[] | string;
