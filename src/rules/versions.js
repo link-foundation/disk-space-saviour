@@ -222,6 +222,41 @@ export const VERSION_RULES = [
     busy: ['cargo', 'rustc', 'rustdoc', 'rust-analyzer'],
   },
   {
+    // The rustup snap keeps its own RUSTUP_HOME under ~/snap/rustup, so its
+    // toolchains are invisible to the native rule above. Both the dotted and
+    // undotted layouts occur across snap revisions; `common` holds the
+    // persistent settings.toml in either case.
+    id: 'rustup-snap-toolchain',
+    ecosystem: 'rust',
+    manager: 'rustup',
+    description: 'Rust toolchain installed by the rustup snap',
+    dirs: [
+      '~/snap/rustup/*/.rustup/toolchains/*',
+      '~/snap/rustup/*/rustup/toolchains/*',
+    ],
+    defaults: [
+      {
+        path: '~/snap/rustup/common/.rustup/settings.toml',
+        parse: (text) => [
+          tomlValue(text, 'default_toolchain'),
+          ...tomlOverrides(text),
+        ],
+      },
+      {
+        path: '~/snap/rustup/common/rustup/settings.toml',
+        parse: (text) => [
+          tomlValue(text, 'default_toolchain'),
+          ...tomlOverrides(text),
+        ],
+      },
+    ],
+    projectFiles: {
+      'rust-toolchain': rustToolchainRefs,
+      'rust-toolchain.toml': rustToolchainRefs,
+    },
+    busy: ['cargo', 'rustc', 'rustdoc', 'rust-analyzer'],
+  },
+  {
     id: 'elan-toolchain',
     ecosystem: 'lean',
     manager: 'elan',

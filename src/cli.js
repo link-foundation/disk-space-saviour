@@ -88,6 +88,14 @@ Consent:
   --remove-stopped-containers  allow docker rm of verified stopped containers
   --investigation-max-age AGE  lift investigation holds older than AGE (opt-in)
   --remove-vscode-extensions  allow removing VS Code extensions no editor uses
+  --remove-vscode-user-data   allow removing VS Code settings and workspace
+                             state no editor uses
+  --remove-jetbrains-toolbox-apps
+                             allow removing JetBrains IDE builds installed by
+                             Toolbox
+  --remove-steam-data         allow removing Steam client data and launcher
+                             links (games and saves are lost)
+  --remove-python-packages    allow removing globally installed pip packages
   --remove-container ID|NAME  remove this stopped container, even one kept
                              for investigation (repeat)
   --remove-image REF         remove this unused image (repo:tag or id;
@@ -154,6 +162,10 @@ const OPTIONS = {
   'dry-run': { type: 'boolean' },
   'remove-stopped-containers': { type: 'boolean' },
   'remove-vscode-extensions': { type: 'boolean' },
+  'remove-vscode-user-data': { type: 'boolean' },
+  'remove-jetbrains-toolbox-apps': { type: 'boolean' },
+  'remove-steam-data': { type: 'boolean' },
+  'remove-python-packages': { type: 'boolean' },
   'investigation-max-age': { type: 'string' },
   'remove-container': { type: 'string', multiple: true },
   'remove-image': { type: 'string', multiple: true },
@@ -251,6 +263,10 @@ export function toOptions(values, paths = []) {
     path: values.path,
     removeStoppedContainers: values['remove-stopped-containers'],
     removeVscodeExtensions: values['remove-vscode-extensions'],
+    removeVscodeUserData: values['remove-vscode-user-data'],
+    removeJetbrainsToolboxApps: values['remove-jetbrains-toolbox-apps'],
+    removeSteamData: values['remove-steam-data'],
+    removePythonPackages: values['remove-python-packages'],
     investigationMaxAge: values['investigation-max-age'],
     removeContainers: values['remove-container'],
     removeImages: values['remove-image'],
@@ -562,9 +578,15 @@ class Cli {
       const owner = item.container?.owner?.session
         ? `, session ${item.container.owner.session}`
         : '';
-      const answer = await this.io.ask(
-        `Remove ${item.description} (${formatBytes(item.bytes)}${owner})? [y/N] `
-      );
+      // Disclose the consequence of this one item before asking (#81): what
+      // removal deletes and what the official uninstall path preserves.
+      const lines = [
+        `Remove ${item.description} (${formatBytes(item.bytes)}${owner})?`,
+      ];
+      if (item.reason) {
+        lines.push(`  ${item.reason}`);
+      }
+      const answer = await this.io.ask(`${lines.join('\n')} [y/N] `);
       return /^y(es)?$/i.test(answer);
     };
   }
