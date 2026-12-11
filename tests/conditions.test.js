@@ -174,6 +174,12 @@ describe('who keeps a path busy', () => {
           `cannot inspect ${path.join(root, 'Sandbox')}: EACCES`,
           `skipped 1 directory this user cannot enter, such as ${locked}; nothing inside can be deleted without their owner's rights`,
         ]);
+        expect(await env.accessErrorReport()).toEqual({
+          errors: [`cannot inspect ${path.join(root, 'Sandbox')}: EACCES`],
+          notes: [
+            `skipped 1 directory this user cannot enter, such as ${locked}; nothing inside can be deleted without their owner's rights`,
+          ],
+        });
       } finally {
         chmodSync(locked, 0o700);
         removeRoot(root);

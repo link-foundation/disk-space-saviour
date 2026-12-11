@@ -60,6 +60,8 @@ Scope:
   --older-than AGE           activity window, newer files are kept (1h)
   --inactive AGE             idle time before agent scratch counts as abandoned (30d)
   --journal-keep SIZE        journald size to keep (512M)
+  --ignore-unreadable        skip uncertainty from processes whose open files
+                             cannot be inspected (e.g. root daemons)
 
 Goals (emergency):
   --free SIZE                at least SIZE available, e.g. 20G
@@ -123,6 +125,7 @@ const OPTIONS = {
   'include-volumes': { type: 'boolean' },
   'allow-dirty-repos': { type: 'boolean' },
   'allow-dirty-container': { type: 'string', multiple: true },
+  'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
   report: { type: 'string' },
   from: { type: 'string' },
@@ -202,6 +205,7 @@ export function toOptions(values, paths = []) {
     includeVolumes: values['include-volumes'],
     allowDirtyRepos: values['allow-dirty-repos'],
     allowDirtyContainers: values['allow-dirty-container'],
+    ignoreUnreadable: values['ignore-unreadable'],
     noNative: values['no-native'],
     auditDir: values['audit-dir'],
     backupDir: values['backup-dir'],

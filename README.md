@@ -86,6 +86,10 @@ Run `dss --help` for every option. The most useful ones:
 - `--exclude PATH|GLOB` prunes matching paths and descendants before reading
   them. Patterns containing separators match full paths and their ancestors;
   other patterns also match ancestor basenames.
+- `--ignore-unreadable` skips the uncertainty check for processes whose open
+  files dss cannot inspect (root daemons when dss runs as a normal user).
+  Ownership, command arguments, open files of readable processes, daemon
+  storage and Git state still block deletion.
 - `--scanner NAME` restricts scanning to `projects`, `global`, `versions`,
   `agents` or `system`.
 - `--report FILE` limits cleaning to items in a saved `dss scan --json`
@@ -145,7 +149,10 @@ ghcup, opam, swiftly, VS Code Server, Claude Code, the Codex daemon and Copilot 
 and Cypress browsers, HTTP caches of Chrome, Chromium, Edge, Brave, Opera,
 Opera GX, Vivaldi, Arc, Yandex Browser, Naver Whale, 360, QQ Browser, Firefox,
 LibreWolf, Waterfox, Zen and Floorp, IDE caches (JetBrains, VS Code, Cursor,
-Windsurf, Qoder), AI agent caches and logs, the Discord cache, macOS app
+Windsurf, Qoder; obsolete extension versions marked in `.obsolete`), the
+C/C++ extension database, TabNine models, HuggingFace Hub/Xet caches, Helm
+repository caches, file-manager thumbnails, AI agent caches and logs, the
+Discord cache, macOS app
 updates staged by Sparkle and Squirrel, package manager archives, trash, crash
 reports, core dumps and journald logs. Application downloads are covered too:
 Chrome bundle clones left by exited browsers (kept while any browser runs the

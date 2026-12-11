@@ -442,12 +442,13 @@ function holderLine(holder) {
   return `${holder.pid} ${holder.command}${self}: ${details.join(', ')}`;
 }
 
-function swapLines(swap) {
+function swapLines(swap, platform) {
   if (!swap) {
     return [];
   }
+  const managed = platform === 'darwin' ? 'managed by macOS' : 'kernel-managed';
   return [
-    `Swap: ${formatBytes(swap.used)} used of ${formatBytes(swap.total)} (managed by macOS)`,
+    `Swap: ${formatBytes(swap.used)} used of ${formatBytes(swap.total)} (${managed})`,
     ...(swap.warnings ?? []).map((warning) => `WARNING: ${warning}`),
     swap.attribution,
     ...swap.holders.map((holder) => `  ${holderLine(holder)}`),
@@ -499,7 +500,7 @@ export function formatReport(report, options = {}) {
     `disk-space-saviour scan of ${host.label} in ${(report.durationMs / 1000).toFixed(1)}s (report only, nothing was deleted)`,
     formatDisk(host.disk),
   ];
-  lines.push(...swapLines(host.swap));
+  lines.push(...swapLines(host.swap, report.host?.platform));
   lines.push(...conditionsWarningLines(report.totals?.blocked));
   for (const tier of TIERS) {
     lines.push(...tierSection(report, tier, { limit }));

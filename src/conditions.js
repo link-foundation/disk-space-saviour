@@ -65,6 +65,13 @@ const CONDITIONS = [
     /^bind-mounted by running container (\S+)/,
     (m) => ({ key: `container:${m[1]}`, action: `container ${m[1]} stops` }),
   ],
+  [
+    /^(?:busy: )?unreadable process (.+?) \(pid \d+, uid [^)]+\) may use /,
+    (m) => ({
+      key: 'unreadable',
+      action: `process ${m[1]} becomes inspectable or --ignore-unreadable skips the uncertainty check`,
+    }),
+  ],
 ];
 
 /** What must happen for `blocker` to clear, or null when nothing running explains it. */

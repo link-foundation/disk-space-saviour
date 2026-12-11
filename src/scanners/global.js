@@ -22,6 +22,7 @@ import { appCloneDetails } from './app-clones.js';
 import { gitDirectories } from '../git.js';
 import { networkRemotes } from '../git-remote.js';
 import { playwrightBlocker } from '../playwright-registry.js';
+import { obsoleteExtensionPaths } from '../obsolete-extensions.js';
 
 export const GLOBAL_RULES = [
   ...CACHE_RULES,
@@ -132,6 +133,51 @@ async function nativeUsable(env, rule, base, paths, root, init) {
   );
 }
 
+/**
+ * Paths a rule cannot name with a glob, such as the extension directories
+ * listed in an editor's `.obsolete` marker.
+ * @returns {Promise<string[]>}
+ */
+function discoveredPaths(context, rule, base) {
+  if (rule.discover !== 'obsolete-extensions') {
+    return Promise.resolve([]);
+  }
+  const { env } = context;
+  const roots = rule.roots
+    .map((pattern) =>
+      expandRulePath(configuredPattern(env, base.home, pattern), {
+        home: base.home,
+        pathApi: env.path,
+      })
+    )
+    .filter(Boolean);
+  return obsoleteExtensionPaths(env, roots);
+}
+
+/** Rules with their scope bases, glob patterns and discovered paths. */
+async function planRules(context, rules, homes, tmpDirs) {
+  const { env } = context;
+  const planned = [];
+  for (const rule of rules) {
+    // System caches are root-only. Expanding them as a normal user only
+    // records EACCES errors for paths the scan cannot delete anyway.
+    if (rule.scope === 'system' && !(await env.isRoot())) {
+      continue;
+    }
+    for (const base of scopeBases(rule, homes, tmpDirs)) {
+      planned.push({
+        rule,
+        base,
+        patterns: rule.discover ? [] : rulePatterns(env, rule, base),
+        discovered: rule.discover
+          ? await discoveredPaths(context, rule, base)
+          : [],
+      });
+    }
+  }
+  return planned;
+}
+
 function ageFilter(context, rule) {
   const { options } = context;
   if (rule.minAge === 'stale') {
@@ -207,7 +253,10 @@ async function buildItem(context, rule, base, group, homes) {
     reason: rule.minAge
       ? `untouched for longer than the ${rule.minAge === 'stale' ? 'activity' : 'inactivity'} window`
       : 're-downloaded or re-created on demand',
-    recheck: GIT_RECHECKS[rule.git],
+    recheck:
+      rule.recheck === 'obsolete'
+        ? { type: 'obsolete' }
+        : GIT_RECHECKS[rule.git],
     action: action ?? { type: 'none' },
     checks: {
       busy: [
@@ -307,13 +356,7 @@ export async function scanGlobal(
   const { env, options } = context;
   const homes = options.homes ?? (await env.homeDirs());
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
-  const planned = rules.flatMap((rule) =>
-    scopeBases(rule, homes, tmpDirs).map((base) => ({
-      rule,
-      base,
-      patterns: rulePatterns(env, rule, base),
-    }))
-  );
+  const planned = await planRules(context, rules, homes, tmpDirs);
   const matches = await timed(context.timings, 'global:expand', () =>
     expandGlobPaths(
       env,
@@ -324,17 +367,21 @@ export async function scanGlobal(
     .filter(
       ({ rule }) => rule.directoryOnly || rule.fileOnly || rule.versionPattern
     )
-    .flatMap(({ patterns }) =>
-      patterns.flatMap((pattern) => matches.get(pattern) ?? [])
-    );
+    .flatMap(({ patterns, discovered }) => [
+      ...patterns.flatMap((pattern) => matches.get(pattern) ?? []),
+      ...discovered,
+    ]);
   const stats = await timed(context.timings, 'global:stat', () =>
     env.statMany([...new Set(typedPaths)])
   );
   const found = [];
   const seen = new Set();
-  for (const { rule, base, patterns } of planned) {
+  for (const { rule, base, patterns, discovered } of planned) {
     const candidates = [
-      ...new Set(patterns.flatMap((pattern) => matches.get(pattern) ?? [])),
+      ...new Set([
+        ...patterns.flatMap((pattern) => matches.get(pattern) ?? []),
+        ...discovered,
+      ]),
     ].filter((target) => !seen.has(target));
 
     const accepted = [];
@@ -363,6 +410,12 @@ export async function scanGlobal(
       found.flatMap((entry) => entry.paths)
     )
   );
+  return buildFoundItems(context, found, homes, options);
+}
+
+/** Measures and builds the items of the discovered rules in `found`. */
+async function buildFoundItems(context, found, homes, options) {
+  const { env } = context;
   const items = scanItems(context);
   // Deliver cheap native measurements before rules needing recursive activity
   // timestamps, so an emergency goal can avoid the expensive work entirely.

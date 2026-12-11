@@ -37,6 +37,40 @@ function darwinEnv(usedGib, holders) {
   };
 }
 
+const EMPTY_TOTALS = Object.fromEntries(
+  ['safe', 'moderate', 'aggressive', 'blocked'].map((tier) => [
+    tier,
+    { bytes: 0 },
+  ])
+);
+
+describe('swap platform label', () => {
+  const swap = {
+    used: GIB,
+    total: 2 * GIB,
+    holders: [],
+    warnings: [],
+  };
+  const report = (platform) => ({
+    durationMs: 1,
+    host: { platform },
+    environments: [{ label: 'host', swap }],
+    items: [],
+    errors: [],
+    totals: EMPTY_TOTALS,
+  });
+
+  it('says kernel-managed on Linux', () => {
+    const text = formatReport(report('linux'));
+    expect(text).toContain('Swap: 1.0 GiB used of 2.0 GiB (kernel-managed)');
+    expect(text).not.toContain('managed by macOS');
+  });
+
+  it('keeps the macOS wording on macOS', () => {
+    expect(formatReport(report('darwin'))).toContain('(managed by macOS)');
+  });
+});
+
 describe('swap warnings', () => {
   it('reports growth since the oldest sample and names growing holders', () => {
     const swap = withGrowth(

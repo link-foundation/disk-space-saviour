@@ -74,6 +74,10 @@ describe('issue 38 permission-aware activity', () => {
       /unreadable.*dockerd/
     );
     env.unreadableProcesses[0].name = 'unknown';
+    // An unknown name alone is no evidence that root uses a user-owned path.
+    expect(probe.uncertainUsage(['/home/dev/.cache'])).toBe(null);
+    // An unknown identity is still treated conservatively.
+    env.unreadableProcesses[0].uid = null;
     expect(probe.uncertainUsage(['/home/dev/.cache'])).toMatch(/unreadable/);
   });
   it('returns owners and permissions for remote stat, including single paths', async () => {

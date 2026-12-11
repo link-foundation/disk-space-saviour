@@ -149,6 +149,75 @@ export const OTHER_RULES = [
     busy: ['cursor', 'Cursor', 'windsurf', 'Windsurf', 'Qoder'],
   },
   {
+    id: 'vscode-obsolete-extensions',
+    ecosystem: 'ide',
+    description: 'obsolete VS Code extension versions marked in .obsolete',
+    // The extension roots VS Code, Cursor, Windsurf and Qoder use; the
+    // scanner reads `.obsolete` in each and reports the directories it lists.
+    discover: 'obsolete-extensions',
+    directoryOnly: true,
+    paths: [],
+    roots: [
+      '~/.vscode/extensions',
+      '~/.vscode-server/extensions',
+      '~/.cursor/extensions',
+      '~/.cursor-server/extensions',
+      '~/.windsurf/extensions',
+      '~/.windsurf-server/extensions',
+      '~/.qoder/extensions',
+      '~/.qoder-server/extensions',
+    ],
+    recheck: 'obsolete',
+    // VS Code keeps obsolete versions on disk but does not load them.
+    busy: [],
+  },
+  {
+    id: 'vscode-cpptools-cache',
+    ecosystem: 'ide',
+    description: 'C/C++ extension IntelliSense browse database and ipch',
+    paths: ['~/.cache/vscode-cpptools', '~/Library/Caches/vscode-cpptools'],
+    busy: ['cpptools', 'cpptools-srv', 'cpptools-srv2'],
+  },
+  {
+    id: 'tabnine-models',
+    ecosystem: 'agents',
+    description: 'TabNine downloaded models',
+    paths: [
+      '~/.local/share/TabNine/models',
+      '~/Library/Application Support/TabNine/models',
+      '{APPDATA}/TabNine/models',
+    ],
+    busy: ['TabNine', 'tabnine'],
+  },
+  {
+    id: 'helm-repo-cache',
+    ecosystem: 'devops',
+    description: 'Helm repository and chart cache',
+    paths: ['~/.cache/helm', '~/Library/Caches/helm'],
+    busy: ['helm'],
+  },
+  {
+    id: 'thumbnails-cache',
+    ecosystem: 'desktop',
+    description: 'file-manager thumbnails, regenerated on demand',
+    paths: [
+      '~/.cache/thumbnails',
+      '~/Library/Caches/com.apple.QuickLook.thumbnailcache',
+    ],
+  },
+  {
+    id: 'huggingface-cache',
+    ecosystem: 'machine-learning',
+    description: 'HuggingFace Hub and Xet download caches',
+    tier: 'moderate',
+    paths: [
+      '~/.cache/huggingface/hub',
+      '~/.cache/huggingface/xet',
+      '~/.cache/huggingface/datasets',
+    ],
+    busy: ['huggingface-cli', 'huggingface-hub', 'hf', 'xet'],
+  },
+  {
     id: 'discord-cache',
     ecosystem: 'apps',
     description: 'Discord HTTP cache',
@@ -298,6 +367,8 @@ export const OTHER_RULES = [
     description: 'Firefox HTTP cache',
     paths: [
       '~/.cache/mozilla/firefox/*/cache2',
+      '~/snap/firefox/common/.cache/mozilla/firefox/*/cache2',
+      '~/snap/firefox/common/.cache/mozilla/firefox/*/startupCache',
       '~/Library/Caches/Firefox/Profiles/*/cache2',
       '{LOCALAPPDATA}/Mozilla/Firefox/Profiles/*/cache2',
     ],

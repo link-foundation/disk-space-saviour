@@ -27,6 +27,7 @@ export const DEFAULTS = {
   removeImages: [],
   allowDirtyRepos: false,
   allowDirtyContainers: [],
+  ignoreUnreadable: false,
   noNative: false,
   journalKeep: '512M',
   tier: 'safe',
