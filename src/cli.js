@@ -19,7 +19,7 @@ import { emergency } from './emergency.js';
 import { setTrace } from './exec.js';
 import { resolveGoal, resolveOptions } from './options.js';
 import { formatAudit, formatReport } from './report.js';
-import { scan } from './scan.js';
+import { scan, hasValidIntegrity, sealReport } from './scan.js';
 import { formatUsage, usage } from './usage.js';
 import { cleanDuringScan } from './fast-clean.js';
 import { defaultStateDirectory, loadScan } from './scan-state.js';
@@ -73,6 +73,7 @@ Consent:
   --dry-run                  never delete, show the plan
   --remove-stopped-containers  allow docker rm of verified stopped containers
   --investigation-max-age AGE  lift investigation holds older than AGE (opt-in)
+  --remove-vscode-extensions  allow removing VS Code extensions no editor uses
   --remove-container ID|NAME  remove this stopped container, even one kept
                              for investigation (repeat)
   --remove-image REF         remove this unused image (repo:tag or id;
@@ -118,6 +119,7 @@ const OPTIONS = {
   yes: { type: 'boolean', short: 'y' },
   'dry-run': { type: 'boolean' },
   'remove-stopped-containers': { type: 'boolean' },
+  'remove-vscode-extensions': { type: 'boolean' },
   'investigation-max-age': { type: 'string' },
   'remove-container': { type: 'string', multiple: true },
   'remove-image': { type: 'string', multiple: true },
@@ -199,6 +201,7 @@ export function toOptions(values, paths = []) {
     until: values.until,
     path: values.path,
     removeStoppedContainers: values['remove-stopped-containers'],
+    removeVscodeExtensions: values['remove-vscode-extensions'],
     investigationMaxAge: values['investigation-max-age'],
     removeContainers: values['remove-container'],
     removeImages: values['remove-image'],
@@ -378,7 +381,23 @@ class Cli {
       return this.api.scan(options);
     }
     const saved = JSON.parse(await fsp.readFile(file, 'utf8'));
-    return saved.report?.schema ? saved.report : saved;
+    const report = saved.report?.schema ? saved.report : saved;
+    if (values.fresh) {
+      this.io.stderr(
+        `Revalidating the report from ${file} because --fresh was given.`
+      );
+      return report;
+    }
+    if (hasValidIntegrity(report)) {
+      this.io.stderr(
+        `Using the report from ${file} without a re-scan (integrity verified); pass --fresh to revalidate.`
+      );
+      return sealReport(report);
+    }
+    this.io.stderr(
+      `The report from ${file} has no valid integrity digest; revalidating it before cleaning. Pass --fresh to make this explicit.`
+    );
+    return report;
   }
 
   confirmItem() {

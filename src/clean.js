@@ -42,6 +42,7 @@ import { HealthWatch } from './health.js';
 import { consentFlag, dropNested, selectByTier, tierRank } from './items.js';
 import { LivenessProbe } from './liveness.js';
 import { isMarkedObsolete } from './obsolete-extensions.js';
+import { vscodeUsesExtensions } from './vscode.js';
 import { playwrightBlocker } from './playwright-registry.js';
 import { resolveOptions } from './options.js';
 import { isWithin } from './paths.js';
@@ -109,6 +110,18 @@ async function recheckPaths(env, item, paths, options) {
     return marked.length === 0
       ? { paths: marked, reason: 'the editor no longer marks it obsolete' }
       : { paths: marked };
+  }
+  if (item.recheck?.type === 'vscode-leftover') {
+    const homes = (await env.homeDirs?.()) ?? [env.currentHome];
+    const used = await Promise.all(
+      homes.filter(Boolean).map((home) => vscodeUsesExtensions(env, home))
+    );
+    if (used.some(Boolean)) {
+      return {
+        paths: [],
+        reason: 'a VS Code installation uses these extensions again',
+      };
+    }
   }
   return { paths };
 }
@@ -1004,6 +1017,7 @@ export const CONFIRMATION_FLAGS = [
   'investigationMaxAge',
   'removeContainers',
   'removeImages',
+  'removeVscodeExtensions',
   'includeVolumes',
   'allowDirtyRepos',
   'allowDirtyContainers',

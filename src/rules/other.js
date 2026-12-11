@@ -149,6 +149,24 @@ export const OTHER_RULES = [
     busy: ['cursor', 'Cursor', 'windsurf', 'Windsurf', 'Qoder'],
   },
   {
+    id: 'vscode-extensions-leftover',
+    ecosystem: 'ide',
+    description:
+      'VS Code extensions left behind when VS Code is no longer installed',
+    kind: 'leftover',
+    tier: 'moderate',
+    requiresConfirmation: 'removeVscodeExtensions',
+    reason:
+      'no VS Code installation uses these extensions; keep them only if you plan to reinstall',
+    discover: 'vscode-leftover',
+    directoryOnly: true,
+    mtime: false,
+    paths: [],
+    roots: ['~/.vscode/extensions'],
+    recheck: 'vscode-leftover',
+    busy: ['code'],
+  },
+  {
     id: 'vscode-obsolete-extensions',
     ecosystem: 'ide',
     description: 'obsolete VS Code extension versions marked in .obsolete',

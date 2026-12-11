@@ -94,9 +94,10 @@ Run `dss --help` for every option. The most useful ones:
   `agents` or `system`.
 - `--report FILE` limits cleaning to items in a saved `dss scan --json`
   report. `--from FILE` also accepts an audit JSON containing the full report.
-  Recent reports authenticated by this installation are reused; older, unsigned
-  or edited reports require discovery again. Changing discovery or action options
-  also rebuilds the plan. Every deletion still gets fresh checks.
+  Reports written by `scan` carry an integrity digest: an intact report is
+  used as-is without a re-scan, while an edited or older report is revalidated
+  before cleaning. `--fresh` forces revalidation. Every deletion still gets
+  fresh checks.
 - `dss usage` shows where the space of a whole volume goes, including data
   no rule covers. One read-only `du -axk` pass walks the macOS Data volume
   (`/Users`, `/Applications`, `/private`, `/opt`, ...) or `/` on Linux, or
@@ -172,6 +173,9 @@ cleanup. Sanitized upload staging in `{TMP}/hive-mind-log-upload-*` and the
 older `log-tmp-hive-mind-log-upload-*-sanitized-*` and
 `log-home-box-hive-telegram-bot-*` layouts remains moderate-tier. Both rules
 check the activity window and open files again before deletion.
+VS Code extensions left behind after the editor is uninstalled are a
+moderate-tier leftover that needs `--remove-vscode-extensions`; the check
+runs again before deletion and keeps the tree if VS Code reappears.
 Telegram pure caches, Safari/WebKit,
 Chromium code/GPU/Dawn/service-worker caches and marker-validated Electron
 caches are included. Old Playwright browser revisions are kept while a

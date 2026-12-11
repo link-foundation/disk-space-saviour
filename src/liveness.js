@@ -111,9 +111,10 @@ function uncertaintyRoots(proc) {
 /**
  * Whether a process with an unreadable identity plausibly touches `stat`.
  * Root can read every path, but that says nothing about whether a root daemon
- * uses a user's cache; only ownership and paths named by its arguments do.
+ * uses a user's cache; only paths named by its arguments or the tools the item
+ * names scope a root process. Non-root processes are additionally scoped by
+ * ownership.
  */
-const DAEMON_NAMES = new Set(['dockerd', 'containerd']);
 
 /** Whether an unreadable process plausibly uses one target. */
 function uncertainUse(
@@ -124,7 +125,11 @@ function uncertainUse(
   const intersects = roots.some(
     (root) => isWithin(root, target, pathApi) || isWithin(target, root, pathApi)
   );
-  if (proc.uid === 0 && DAEMON_NAMES.has(proc.name) && !intersects) {
+  if (proc.uid === 0 && !intersects && !tool) {
+    // A root daemon (systemd, cron, acpid, …) does not visit a user's cache
+    // unless it names that path or the item identifies it as a user of the
+    // cache. Treating every root process as a possible user blocks safe
+    // cleanups forever, especially when the path's stat is not loaded yet.
     return false;
   }
   if (
@@ -150,7 +155,9 @@ function couldAccess(proc, stat) {
     stat.uid === undefined ||
     stat.mode === undefined
   ) {
-    return true;
+    // Without ownership metadata a non-root process stays conservative, but
+    // a root process is already scoped to arguments and known tools above.
+    return typeof proc.uid === 'number' ? proc.uid !== 0 : true;
   }
   if (stat.uid === proc.uid) {
     return true;

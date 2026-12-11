@@ -60,6 +60,26 @@ describe('unreadable process uncertainty', () => {
     expect(liveness.uncertainUsage([TARGET])).toBe(null);
   });
 
+  it('does not block when the target stat is missing', async () => {
+    const liveness = await probe({
+      unreadable: [rootDaemon()],
+      entries: new Map(),
+    });
+    expect(liveness.uncertainUsage([TARGET])).toBe(null);
+  });
+
+  it('still blocks a root daemon that names the target without a stat', async () => {
+    const liveness = await probe({
+      unreadable: [
+        rootDaemon({ name: 'dockerd', argv: ['/usr/bin/dockerd', TARGET] }),
+      ],
+      entries: new Map(),
+    });
+    expect(liveness.uncertainUsage([TARGET])).toMatch(
+      /unreadable process dockerd \(pid 1, uid 0\) may use/
+    );
+  });
+
   it('blocks a path a root daemon names in its arguments', async () => {
     const liveness = await probe({
       unreadable: [
