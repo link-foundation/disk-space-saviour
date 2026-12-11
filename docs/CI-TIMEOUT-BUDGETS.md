@@ -39,11 +39,10 @@ dependent release workflow reported `skipped`.
 
 ## Per-test timeouts do not bound a suite
 
-`bun test --timeout 30000` and `node --test --test-timeout=30000` bound a
-**single test** at 30 seconds. They do not bound the suite: 25 tests that each
-take 29 seconds pass every per-test check and still blow a 10-minute job cap.
-Keep them — a hung test is worth catching early — but do not treat them as a
-suite deadline.
+`bun test --timeout 30000` bounds a **single test** at 30 seconds. It does not
+bound the suite: 25 tests that each take 29 seconds pass every per-test check
+and still blow a 10-minute job cap. Keep it — a hung test is worth catching
+early — but do not treat it as a suite deadline.
 
 ## The rule
 
@@ -106,8 +105,8 @@ back to signalling the direct child.
 - each individual budget is at most **70%** (`MAX_BUDGET_SHARE_PERCENT`) of the
   job's `timeout-minutes`, and
 - the budgets in a job sum to at most 70% of that cap, leaving headroom for the
-  unbudgeted setup — checkout, `npm ci`, the Bun install — that runs on the same
-  job clock.
+  unbudgeted setup — checkout and the Bun install — that runs on the same job
+  clock.
 
 This invariant is what finds the _next_ occurrence rather than the one that
 already failed. In the reference incident the same sweep immediately surfaced a
@@ -118,7 +117,7 @@ neither of which was involved in the original failure.
 
 | Job                     | Backstop | Step budgets                                     |
 | ----------------------- | -------- | ------------------------------------------------ |
-| `test`                  | 15 min   | Node.js 300s, Bun 420s, Deno 200s                |
+| `test`                  | 15 min   | Bun 420s                                         |
 | `docker-build`          | 30 min   | image build 20 min                               |
 | `docker-publish-config` | 30 min   | npm availability wait 1100s                      |
 | `docker-publish-build`  | 30 min   | image build and push 20 min                      |

@@ -1,11 +1,11 @@
 /**
- * The Deno leg of the test matrix resolves npm packages through deno.lock.
- * When the lock's workspace no longer matches package.json, Deno re-resolves
- * every range on the runner, and that resolution honours Deno's minimum
+ * Local Deno runs resolve npm packages through deno.lock (CI runs the Bun
+ * suite only). When the lock's workspace no longer matches package.json, Deno
+ * re-resolves every range, and that resolution honours Deno's minimum
  * dependency age: a range whose floor was published less than a day ago then
  * fails with "Could not find npm package … matching", even though npm installs
  * it fine. Keeping the lock in step with package.json makes that resolution
- * happen locally, when the lock is regenerated, not in CI.
+ * happen locally, when the lock is regenerated, not at run time.
  */
 
 import { describe, it, expect } from 'test-anywhere';

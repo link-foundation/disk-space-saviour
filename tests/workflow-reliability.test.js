@@ -455,7 +455,7 @@ describe('workflow reliability policy', () => {
 });
 
 describe('macOS runner policy', () => {
-  it('runs every compatibility runtime on the explicit Intel macOS image', () => {
+  it('runs the Bun test matrix on the explicit Intel macOS image', () => {
     const testJob = getJobBlock(
       readWorkflow('.github/workflows/release.yml'),
       'test'
@@ -464,7 +464,7 @@ describe('macOS runner policy', () => {
     expect(testJob).toContain(
       'os: [ubuntu-24.04, macos-15-intel, windows-2025]'
     );
-    expect(testJob).toContain('runtime: [bun, node, deno]');
+    expect(testJob).toContain('runtime: [bun]');
     expect(testJob).not.toContain('continue-on-error: true');
   });
 

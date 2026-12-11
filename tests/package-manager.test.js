@@ -122,7 +122,7 @@ describe('Bun-first package manager policy (#59)', () => {
     }
   );
 
-  it('guards the release before installation and retains the Node/Deno matrix', () => {
+  it('guards the release before installation and runs Bun-only tests in CI', () => {
     const guard = workflow.indexOf(
       'Check package manager declaration and lockfiles'
     );
@@ -132,8 +132,9 @@ describe('Bun-first package manager policy (#59)', () => {
     ).toBeGreaterThan(guard);
     expect(workflow).toContain('run: bun scripts/check-package-manager.mjs');
     expect(workflow).toContain('bun-version-file: .bun-version');
-    expect(workflow).toContain('runtime: [bun, node, deno]');
-    expect(workflow).toContain('"Node.js test suite" npm run test:node');
-    expect(workflow).toContain('deno test -A --parallel');
+    expect(workflow).toContain('runtime: [bun]');
+    expect(workflow).toContain('"Bun test suite" bun test --timeout 30000');
+    expect(workflow).not.toContain('"Node.js test suite"');
+    expect(workflow).not.toContain('deno test -A --parallel');
   });
 });

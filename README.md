@@ -590,9 +590,9 @@ Configured in `.prettierrc`:
 
 ```bash
 bun install --frozen-lockfile
-bun run test              # Bun default, 30s per test
-npm run test:node         # Node.js fallback
-deno test -A --parallel   # Deno (fixtures need -A)
+bun run test              # Bun test suite (CI runtime), 30s per test
+npm run test:node         # optional Node.js fallback (not run in CI)
+deno test -A --parallel   # optional Deno check (fixtures need -A; not run in CI)
 bun run check             # lint + format + duplication
 bun run test:dind         # Docker-in-Docker integration (needs --privileged)
 bun bin/dss.js scan --verbose
@@ -623,19 +623,20 @@ bun bin/dss.js scan --verbose
 
 This template is designed to work seamlessly with all major JavaScript runtimes:
 
-- **Bun**: Primary runtime with highest performance, uses native test support (`bun test`)
-- **Node.js**: Fallback compatibility runtime, uses built-in test runner (`node --test`)
-- **Deno**: Secure runtime with built-in TypeScript support (`deno test`)
+- **Bun**: Primary runtime and the only test runtime in CI, with the highest performance and native test support (`bun test`)
+- **Node.js**: Optional local fallback compatibility runtime, uses the built-in test runner (`node --test`)
+- **Deno**: Optional local compatibility runtime with built-in TypeScript support (`deno test`)
 
-The [test-anywhere](https://github.com/link-foundation/test-anywhere) framework provides a unified testing API that works identically across all runtimes.
+The [test-anywhere](https://github.com/link-foundation/test-anywhere) framework provides a unified testing API that works identically across all runtimes, so the same test files run under Bun in CI and under Node.js or Deno locally.
 
 ### Package managers and locks
 
 Bun is the default and uses the committed `bun.lock`. The committed
 `package-lock.json` supports reproducible Node.js fallback installs with `npm ci`
-and npm advisory auditing. Deno uses `deno.json` and `deno.lock` for its separate
-compatibility test leg. CI enforces this policy for both the root and example;
-see [lockfile maintenance](docs/bun-and-space-accounting.md#lockfiles-and-runtime-exceptions).
+and npm advisory auditing. Deno uses `deno.json` and `deno.lock` for local
+compatibility runs. CI runs the Bun test suite only; CI enforces the lockfile
+policy for both the root and example; see
+[lockfile maintenance](docs/bun-and-space-accounting.md#lockfiles-and-runtime-exceptions).
 
 ### Universal App Example
 
@@ -725,13 +726,12 @@ explicit budget via `scripts/run-with-budget-warning.sh`, which warns at
 70% of the budget and fails the step with exit code 124 when it expires.
 See [CI-TIMEOUT-BUDGETS.md](docs/CI-TIMEOUT-BUDGETS.md).
 
-Individual tests are also capped inside supported runners:
-`bun run test` runs `bun test --timeout 30000`; the Node fallback
-`npm run test:node` runs `node --test --test-timeout=30000`. The CI Bun
-runner uses `bun test --timeout 30000`. Both bound a _single test_, not
-the suite, which is why the suite budget above exists. Deno does not
-provide a single global per-test timeout flag, so Deno tests are
-protected by their step budget and the matrix job backstop.
+Individual tests are also capped inside the runner: `bun run test` runs
+`bun test --timeout 30000`, and the CI Bun runner uses the same command.
+This bounds a _single test_, not the suite, which is why the suite budget
+above exists. The optional Node.js and Deno fallbacks are not run in CI;
+when used locally, Node bounds a single test with
+`node --test --test-timeout=30000` and Deno relies on its step budget.
 
 See [BEST-PRACTICES.md](docs/BEST-PRACTICES.md) for detailed explanations of each practice.
 
@@ -807,7 +807,7 @@ Add regex patterns to `.lycheeignore` to exclude URLs from checks (e.g., local d
 | Script                               | Description                                           |
 | ------------------------------------ | ----------------------------------------------------- |
 | `bun test --timeout 30000`           | Run tests with Bun and a 30s per-test cap             |
-| `npm run test:node`                  | Run tests with Node.js and a 30s per-test cap         |
+| `npm run test:node`                  | Optional local Node.js test fallback (not run in CI)  |
 | `bun run lint`                       | Check code with ESLint                                |
 | `bun run lint:fix`                   | Fix ESLint issues automatically                       |
 | `bun run format`                     | Format code with Prettier                             |

@@ -2,8 +2,9 @@
 
 Bun is the default runtime and package manager. Node.js is the fallback.
 The pinned version is in `.bun-version`; `packageManager` agrees with that pin.
-Default CI installs use `bun install --frozen-lockfile`. The Node and Deno
-compatibility legs remain in the test matrix on Linux, macOS and Windows.
+Default CI installs use `bun install --frozen-lockfile`, and CI runs the Bun
+test suite only, on Linux, macOS and Windows. Node.js and Deno are optional
+local fallbacks rather than CI test legs.
 
 ## Lockfiles and runtime exceptions
 
@@ -13,15 +14,16 @@ initial locks were migrated from the existing npm locks, preserving resolutions.
 installs and npm advisory auditing. It is not a second default. After changing
 dependencies, run `bun install`, then `npm install --package-lock-only
 --ignore-scripts --legacy-peer-deps` in the same project and commit both locks.
-CI freezes Bun installs, runs the npm fallback with `npm ci`, and checks the
-fallback's direct dependency metadata. Release versioning refreshes both locks.
-`deno.lock` belongs to Deno and remains committed.
+CI freezes Bun installs and checks the package-manager declaration; the npm
+fallback with `npm ci` is a local option. Release versioning refreshes both
+locks. `deno.lock` belongs to Deno and remains committed for local runs.
 
-Use `bun run test` and `bun run check` by default. With Node.js only, use `npm ci`,
-`npm run test:node`, and `npm run check:node`. Example tasks also have `:node`
-alternatives. The npm-installed CLI retains its Node shebang so npm's generated
-Windows and Unix shims work without Bun. Use `bunx --bun disk-space-saviour scan`
-or `bun bin/dss.js scan` for the default Bun runtime.
+Use `bun run test` and `bun run check` by default; these are what CI runs. With
+Node.js only, use `npm ci`, `npm run test:node`, and `npm run check:node` as
+local fallbacks. Example tasks also have `:node` alternatives. The npm-installed
+CLI retains its Node shebang so npm's generated Windows and Unix shims work
+without Bun. Use `bunx --bun disk-space-saviour scan` or `bun bin/dss.js scan`
+for the default Bun runtime.
 
 The `prepare` hook uses Node to bootstrap Git hooks even during an npm-only
 fallback install. The installed hook prefers Bun and falls back to local npm tools.
