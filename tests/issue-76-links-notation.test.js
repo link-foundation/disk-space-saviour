@@ -64,14 +64,16 @@ function sampleReport() {
 }
 
 describe('Links Notation report serialization', () => {
-  it('renders a report as nested indented Links Notation', () => {
+  it('renders a report as Links Notation ( ) blocks', () => {
     const text = reportToLino(sampleReport());
-    expect(text.startsWith('report:\n')).toBe(true);
-    expect(text).toContain('  schema disk-space-saviour/report/1');
-    expect(text).toContain('  host:\n    env local');
-    expect(text).toContain('  items:\n    -:');
+    expect(text.startsWith('(\n')).toBe(true);
+    expect(text).toContain('  schema "disk-space-saviour/report/1"');
+    expect(text).toContain('  host (\n    env "local"');
+    expect(text).toContain('  items (\n    (\n      rule "pip-cache"');
     // The digest contains a colon, so the codec quotes it as one string.
-    expect(text.endsWith("abcdef'")).toBe(true);
+    expect(text.endsWith('abcdef"\n)')).toBe(true);
+    // Real Links Notation uses ( ) blocks, never the `-:` array marker.
+    expect(text).not.toContain('-:');
   });
 
   it('round-trips a realistic report exactly', () => {
@@ -161,13 +163,9 @@ describe('Links Notation report serialization', () => {
     expect(() => reportToLino(circular)).toThrow();
   });
 
-  it('honours a custom root identifier', () => {
-    expect(
-      reportToLino({ free: 1 }, { id: 'usage' }).startsWith('usage:\n')
-    ).toBe(true);
-    expect(reportFromLino(reportToLino({ free: 1 }, { id: 'usage' }))).toEqual({
-      free: 1,
-    });
+  it('accepts any JSON-safe value, including root arrays', () => {
+    expect(reportToLino({ free: 1 })).toBe('(\n  free 1\n)');
+    expect(reportFromLino(reportToLino([1, 2]))).toEqual([1, 2]);
   });
 
   it('keeps the integrity digest string byte-exact', () => {
