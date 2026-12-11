@@ -71,6 +71,27 @@ for existing schemas; the JSON schema (`REPORT_SCHEMA`) is untouched.
 Operational notes (audit-log location, next-step hints) go to stderr, so
 stdout always parses as a single Links Notation document.
 
+## Gaps (#74)
+
+`dss gaps` (or `dss usage --gaps`) reports disk usage that no rule
+recognises: tree nodes with no rule, nothing freeable and nothing blocked
+above `--gap-min-size` (default `100M`). A mostly-covered directory is
+descended into, so gaps inside it are found; a directory inside another gap
+is never reported twice. Each gap is classified by path markers into
+`installed-software`, `user-data`, `system` or `unknown`.
+
+Output is a Links Notation document (JSON with `--json`) with the stable
+machine schema `disk-space-saviour/gaps/1`: totals by kind, roots, and the
+gaps themselves with `path`, `bytes`, `kind` and `marker`.
+
+`--create-issue` is opt-in: nothing is posted without it. The issue body is
+redacted (home becomes `~`, user and host names become `<user>`/`<host>` as
+whole path segments), titled after the largest gap, and deduplicated against
+existing issues carrying the same signature. `--dry-run` previews the filing
+without posting. When `gh` is absent the report is printed with the issue
+text so it can be filed by hand. `create-issue` is CLI-only and cannot be
+enabled from config files.
+
 ## Configuration
 
 dss reads options from Links Notation files (#76), so configuration uses the

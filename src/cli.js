@@ -17,7 +17,16 @@ import { ConfigError, loadConfig, optionSchema } from './config.js';
 import { runApps } from './mac-apps.js';
 import { exitedBlockerPids, pidAlive } from './conditions.js';
 import { emergency } from './emergency.js';
-import { setTrace } from './exec.js';
+import { setTrace, hostExecutor } from './exec.js';
+import {
+  buildGapReport,
+  DEFAULT_GAP_THRESHOLD,
+  gapSignature,
+  hostIdentity,
+  issueBody,
+  issueTitle,
+} from './gaps.js';
+import { createIssue, ghAvailable, searchIssues, GAPS_REPO } from './github.js';
 import { reportToLino } from './lino.js';
 import { resolveGoal, resolveOptions } from './options.js';
 import { formatAudit } from './report.js';
@@ -36,6 +45,8 @@ Commands:
   usage [paths...]           Show where space goes on whole volumes: the
                              largest directories and files, what dss can
                              free inside them, APFS volumes (never deletes)
+  gaps [paths...]            Report disk usage no scan rule recognises,
+                             classified by cause; opt-in issue filing
   docker scan|clean          Only Docker: daemons, containers, nested daemons
   apps remove APP.app       Move explicitly selected macOS apps to Trash
   apps leftovers            Report possible app leftovers (read-only)
@@ -95,6 +106,13 @@ Configuration:
   --configuration file, cwd .lenv, cwd .lino, defaults. Consent flags
   stay CLI-only; \`dss options\` lists every configurable option.
 
+Gaps:
+  --gap-min-size SIZE        report unrecognised usage at least SIZE
+                             (default 100M)
+  --create-issue             file a redacted issue for the gaps in the dss
+                             repository; never without this flag, and
+                             --dry-run previews the filing without posting
+
 Output:
   Default: Links Notation (docs/links-notation.md); --json for JSON.
   --json                     print the report or audit log as JSON
@@ -122,6 +140,7 @@ const OPTIONS = {
   exclude: { type: 'string', multiple: true },
   scanner: { type: 'string', multiple: true },
   'min-size': { type: 'string' },
+  'gap-min-size': { type: 'string' },
   'older-than': { type: 'string' },
   'stale-age': { type: 'string' },
   inactive: { type: 'string' },
@@ -131,6 +150,7 @@ const OPTIONS = {
   until: { type: 'string' },
   path: { type: 'string' },
   yes: { type: 'boolean', short: 'y' },
+  'create-issue': { type: 'boolean' },
   'dry-run': { type: 'boolean' },
   'remove-stopped-containers': { type: 'boolean' },
   'remove-vscode-extensions': { type: 'boolean' },
@@ -397,6 +417,87 @@ class Cli {
     return 0;
   }
 
+  /**
+   * `dss gaps`: report disk usage no scan rule recognises, classified by
+   * cause. `--create-issue` optionally files a redacted issue (opt-in).
+   */
+  async gaps(options, values) {
+    let threshold = DEFAULT_GAP_THRESHOLD;
+    if (values['gap-min-size']) {
+      try {
+        threshold = parseSize(values['gap-min-size']);
+      } catch {
+        throw new UsageError(
+          `--gap-min-size must be a size like 100M, got ${values['gap-min-size']}`
+        );
+      }
+    }
+    const report = await this.api.usage({
+      roots: options.roots,
+      minSize: values['min-size'] ? parseSize(values['min-size']) : undefined,
+      verbose: values.verbose,
+      signal: options.signal,
+      auditDir: options.auditDir,
+      jobs: options.jobs,
+      onUsageProgress: (progress) =>
+        this.io.stderr(
+          `[gaps] ${progress.root}: ${Math.round(progress.elapsedMs / 1000)}s, ${progress.entries.toLocaleString('en-US')} entries, at ${progress.at ?? progress.root}`
+        ),
+    });
+    const gapReport = buildGapReport(report, { threshold });
+    this.print(values, gapReport);
+    if (values['create-issue']) {
+      await this.reportGaps(gapReport, values, options);
+    }
+    return 0;
+  }
+
+  /**
+   * File (or preview) an issue for a gap report. Never posts without the
+   * explicit `--create-issue` flag; deduplicates against existing issues and
+   * redacts home, user and host before posting.
+   */
+  async reportGaps(gapReport, values, options) {
+    const executor = options.runner ?? hostExecutor();
+    const identity = options.identity ?? hostIdentity();
+    const version = readVersion();
+    const title = issueTitle(gapReport);
+    const body = issueBody(gapReport, {
+      version,
+      platform: gapReport.platform,
+      identity,
+    });
+    if (!(await ghAvailable(executor))) {
+      this.io.stderr(
+        'gh is not installed or not runnable; install GitHub CLI, or file this issue manually:'
+      );
+      this.io.stderr(`\n${title}\n\n${body}`);
+      return;
+    }
+    const query = `"Unrecognised disk usage" ${gapSignature(gapReport)}`;
+    const search = await searchIssues(executor, GAPS_REPO, query);
+    if (search.ok && search.issues.length > 0) {
+      this.io.stderr(
+        `A similar issue already exists; not filing a duplicate: ${search.issues[0].url}`
+      );
+      return;
+    }
+    if (values['dry-run']) {
+      this.io.stderr(`Dry run: would file "${title}" in ${GAPS_REPO}:`);
+      this.io.stderr(`\n${body}`);
+      return;
+    }
+    const created = await createIssue(executor, GAPS_REPO, { title, body });
+    if (created.ok) {
+      this.io.stderr(`Filed issue: ${created.url}`);
+    } else {
+      this.io.stderr(
+        `Could not file the issue (${created.error}); here is the report:`
+      );
+      this.io.stderr(`\n${title}\n\n${body}`);
+    }
+  }
+
   async printScan(report, options, values) {
     const audit = scanAudit(report);
     if (options.audit !== false) {
@@ -602,6 +703,8 @@ function dispatch(cli, command, options, values) {
       return cli.emergency(options, values);
     case 'usage':
       return cli.usage(options, values);
+    case 'gaps':
+      return cli.gaps(options, values);
     case 'docker-scan':
       return cli.scan(dockerOnly(options, values), values);
     case 'docker-clean':
@@ -614,7 +717,8 @@ function dispatch(cli, command, options, values) {
 /**
  * Runs the CLI.
  * @param {string[]} argv arguments after the program name
- * @param {{io?: object, api?: object, env?: Record<string, string|undefined>}} [deps]
+ * @param {{io?: object, api?: object, env?: Record<string, string|undefined>,
+ *   runner?: object, identity?: object}} [deps]
  * @returns {Promise<number>} exit code: 0 ok, 1 error or failed deletion,
  *   2 usage error, 3 emergency goal not met
  */
@@ -648,6 +752,12 @@ export async function runCli(argv, deps = {}) {
     );
     if (deps.signal) {
       options.signal = deps.signal;
+    }
+    if (deps.runner) {
+      options.runner = deps.runner;
+    }
+    if (deps.identity) {
+      options.identity = deps.identity;
     }
     options.onScanProgress = (progress) =>
       io.stderr(
