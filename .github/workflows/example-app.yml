@@ -286,6 +286,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # setup-bun downloads a .zip; the Playwright container image does not
+      # include unzip, so install it before the action runs.
+      - name: Install unzip for setup-bun
+        run: apt-get update && apt-get install -y --no-install-recommends unzip
+
       - name: Setup Bun (default runtime)
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
