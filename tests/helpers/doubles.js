@@ -34,9 +34,13 @@ export const REPORT = {
 
 /**
  * Library double that records every call and returns audits built from
- * `status` and `goalMet`.
+ * `status` and `goalMet`. `usageReport` is what `usage` resolves to.
  */
-export function fakeApi({ status = 'planned', goalMet = true } = {}) {
+export function fakeApi({
+  status = 'planned',
+  goalMet = true,
+  usageReport = null,
+} = {}) {
   const calls = [];
   const audit = (options) => ({
     command: 'clean',
@@ -50,6 +54,10 @@ export function fakeApi({ status = 'planned', goalMet = true } = {}) {
     scan: (options) => {
       calls.push(['scan', options]);
       return Promise.resolve(REPORT);
+    },
+    usage: (options) => {
+      calls.push(['usage', options]);
+      return Promise.resolve(usageReport);
     },
     clean: (report, options) => {
       calls.push(['clean', options]);
