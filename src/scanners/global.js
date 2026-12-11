@@ -11,6 +11,7 @@ import { CACHE_RULES } from '../rules/ecosystems.js';
 import { OTHER_RULES, TEMP_CLONE_RULES } from '../rules/other.js';
 import { APP_RULES, expandChromiumCaches } from '../rules/apps.js';
 import { INSTALLED_RULES } from '../rules/installed.js';
+import { MANAGER_RULES } from '../rules/managers.js';
 import { VERSION_RULES, compareVersions } from '../rules/versions.js';
 import { block, makeItem } from '../items.js';
 import { expandGlobPaths, expandRulePath, isWithin } from '../paths.js';
@@ -31,6 +32,7 @@ export const GLOBAL_RULES = [
   ...expandChromiumCaches(OTHER_RULES),
   ...APP_RULES,
   ...INSTALLED_RULES,
+  ...MANAGER_RULES,
   ...TOOLCHAIN_CACHE_RULES,
   ...DOWNLOAD_RULES,
   ...TEMP_CLONE_RULES,
@@ -351,6 +353,9 @@ async function buildItem(context, rule, base, group, homes) {
       ],
       cwd: scope === 'tmp' ? paths[0] : null,
       mtime: rule.mtime ?? (scope === 'tmp' || Boolean(rule.minAge)),
+      // A PATH entry inside the path only counts as use unless the rule
+      // opts out (a manager keeps its own bin directory on PATH).
+      searchPath: rule.searchPathBusy !== false,
     },
   });
   block(item, blocker);
@@ -386,6 +391,20 @@ async function addBlockers(context, rule, item) {
   const { env, git } = context;
   if (rule.scope === 'system' && !(await env.isRoot())) {
     block(item, 'system location, run as root to clean it');
+  }
+  if (rule.checkParentWritable && !(await env.isRoot())) {
+    for (const target of item.paths) {
+      const writable =
+        typeof env.parentWritable === 'function'
+          ? await env.parentWritable(target)
+          : true;
+      if (!writable) {
+        block(
+          item,
+          `${env.path.dirname(target)} is owned by another user; run as root to remove it`
+        );
+      }
+    }
   }
   if (rule.git) {
     for (const target of item.paths) {

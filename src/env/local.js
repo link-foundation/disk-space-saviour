@@ -840,6 +840,20 @@ export class LocalEnv {
     return Promise.resolve(process.getuid?.() === 0);
   }
 
+  /**
+   * Whether this user can write inside the parent of `target`, which is
+   * what unlinking an entry under `target` needs. Root-owned prefixes such
+   * as /home/linuxbrew fail this check for a normal user.
+   * @param {string} target
+   */
+  parentWritable(target) {
+    const parent = path.dirname(target);
+    return (this.options.fileFs ?? fsp)
+      .access(parent, fsConstants.W_OK)
+      .then(() => true)
+      .catch(() => false);
+  }
+
   async remove(targets) {
     for (const target of targets) {
       try {

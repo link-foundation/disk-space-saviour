@@ -23,6 +23,11 @@ export const CACHE_VARIABLES = [
   'PIP_CACHE_DIR',
   'YARN_CACHE_FOLDER',
   'PNPM_STORE_DIR',
+  'RATTLER_CACHE_DIR',
+  'PIXI_HOME',
+  'HOMEBREW_CACHE',
+  'HOMEBREW_LOGS',
+  'HOMEBREW_PREFIX',
 ];
 
 const ROOTS = [
@@ -54,6 +59,12 @@ const ROOTS = [
   ['~/Library/pnpm/store', 'PNPM_STORE_DIR'],
   ['~/.pnpm-store', 'PNPM_STORE_DIR'],
   ['{LOCALAPPDATA}/pnpm/store', 'PNPM_STORE_DIR'],
+  ['~/.pixi', 'PIXI_HOME'],
+  ['~/.cache/rattler', 'RATTLER_CACHE_DIR'],
+  ['~/.cache/Homebrew', 'HOMEBREW_CACHE'],
+  ['~/Library/Caches/Homebrew', 'HOMEBREW_CACHE'],
+  ['~/Library/Logs/Homebrew', 'HOMEBREW_LOGS'],
+  ['~/.linuxbrew', 'HOMEBREW_PREFIX'],
   ['~/.cache', 'XDG_CACHE_HOME'],
 ];
 

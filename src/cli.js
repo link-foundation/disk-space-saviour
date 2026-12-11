@@ -96,6 +96,11 @@ Consent:
   --remove-steam-data         allow removing Steam client data and launcher
                              links (games and saves are lost)
   --remove-python-packages    allow removing globally installed pip packages
+  --remove-pixi               allow removing the Pixi installation (~/.pixi)
+  --remove-homebrew           allow removing the Homebrew prefix; run the
+                              official uninstall script first when possible
+  --clean-shell-config        remove pixi/brew PATH and shellenv lines from
+                              shell config files, writing backups first
   --remove-container ID|NAME  remove this stopped container, even one kept
                              for investigation (repeat)
   --remove-image REF         remove this unused image (repo:tag or id;
@@ -166,6 +171,9 @@ const OPTIONS = {
   'remove-jetbrains-toolbox-apps': { type: 'boolean' },
   'remove-steam-data': { type: 'boolean' },
   'remove-python-packages': { type: 'boolean' },
+  'remove-pixi': { type: 'boolean' },
+  'remove-homebrew': { type: 'boolean' },
+  'clean-shell-config': { type: 'boolean' },
   'investigation-max-age': { type: 'string' },
   'remove-container': { type: 'string', multiple: true },
   'remove-image': { type: 'string', multiple: true },
@@ -267,6 +275,9 @@ export function toOptions(values, paths = []) {
     removeJetbrainsToolboxApps: values['remove-jetbrains-toolbox-apps'],
     removeSteamData: values['remove-steam-data'],
     removePythonPackages: values['remove-python-packages'],
+    removePixi: values['remove-pixi'],
+    removeHomebrew: values['remove-homebrew'],
+    cleanShellConfig: values['clean-shell-config'],
     investigationMaxAge: values['investigation-max-age'],
     removeContainers: values['remove-container'],
     removeImages: values['remove-image'],

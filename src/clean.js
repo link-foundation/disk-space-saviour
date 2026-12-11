@@ -39,6 +39,8 @@ import { environmentScope, signalExecutor } from './env/scope.js';
 import { batches } from './env/batches.js';
 import { GitInspector } from './git.js';
 import { HealthWatch } from './health.js';
+import { MANAGER_RULES } from './rules/managers.js';
+import { cleanShellHooks, shellHookLines } from './shell-hooks.js';
 import { consentFlag, dropNested, selectByTier, tierRank } from './items.js';
 import { LivenessProbe } from './liveness.js';
 import { isMarkedObsolete } from './obsolete-extensions.js';
@@ -309,6 +311,10 @@ export class Cleaner {
     entry.pathCount = fresh.item.paths.length;
     if (this.options.dryRun) {
       entry.status = 'planned';
+      const preview = await this.#shellPreview(ctx, item);
+      if (preview?.length > 0) {
+        entry.shellPreview = preview;
+      }
       return;
     }
     await this.timings.measure('health', () =>
@@ -318,6 +324,12 @@ export class Cleaner {
     await this.timings.measure(`execute:${fresh.item.action?.type}`, () =>
       this.#execute(ctx, fresh.item, entry)
     );
+    if (entry.status === 'removed') {
+      const edits = await this.#cleanShellHooks(ctx, item);
+      if (edits?.length > 0) {
+        entry.shellEdits = edits;
+      }
+    }
     const lost = await this.timings.measure('health', () =>
       this.health.check(ctx.env, item)
     );
@@ -334,6 +346,68 @@ export class Cleaner {
     return this.options.confirm
       ? Boolean(await this.options.confirm(item))
       : false;
+  }
+
+  /**
+   * The manager whose shell hooks this item's removal would clean, or null
+   * when shell cleanup is off, the rule has no hooks, or the environment is
+   * not a host with a home directory (container homes live inside the
+   * container, not on this filesystem).
+   */
+  #shellCleanupManager(ctx, item) {
+    if (!this.options.cleanShellConfig || ctx.env.kind !== 'host') {
+      return null;
+    }
+    const home = ctx.env.currentHome;
+    if (!home) {
+      return null;
+    }
+    const manager = MANAGER_RULES.find(
+      (rule) => rule.id === item.rule
+    )?.shellCleanup;
+    return manager ? { manager, home } : null;
+  }
+
+  /** Shell config lines the removal would delete, for the dry-run preview. */
+  #shellPreview(ctx, item) {
+    const target = this.#shellCleanupManager(ctx, item);
+    if (!target) {
+      return null;
+    }
+    return shellHookLines(target.manager, {
+      home: target.home,
+      pathApi: ctx.env.path,
+      readText: (file) => ctx.env.readText(file),
+    });
+  }
+
+  /**
+   * Deletes the manager's shell config lines after its directories are
+   * gone. Every file is backed up under the run's backup directory before
+   * it is rewritten.
+   */
+  #cleanShellHooks(ctx, item) {
+    const target = this.#shellCleanupManager(ctx, item);
+    if (!target) {
+      return null;
+    }
+    const safe = (value) => value.replace(/[^\w.-]+/g, '_');
+    const dir = path.join(this.backupRoot, safe(ctx.env.id), 'shell-config');
+    return cleanShellHooks(target.manager, {
+      home: target.home,
+      pathApi: ctx.env.path,
+      readText: (file) => ctx.env.readText(file),
+      writeText: (file, text) => fsp.writeFile(file, text),
+      backupFor: async (file) => {
+        await fsp.mkdir(dir, { recursive: true });
+        const backup = path.join(
+          dir,
+          `${safe(path.basename(file))}.dss-backup`
+        );
+        await fsp.copyFile(file, backup);
+        return backup;
+      },
+    });
   }
 
   async #recheck(ctx, item) {
@@ -1025,6 +1099,9 @@ export const CONFIRMATION_FLAGS = [
   'removeJetbrainsToolboxApps',
   'removeSteamData',
   'removePythonPackages',
+  'removePixi',
+  'removeHomebrew',
+  'cleanShellConfig',
   'includeVolumes',
   'allowDirtyRepos',
   'allowDirtyContainers',

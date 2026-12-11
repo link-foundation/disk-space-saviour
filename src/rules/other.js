@@ -461,8 +461,12 @@ export const OTHER_RULES = [
   {
     id: 'homebrew-cache',
     ecosystem: 'system',
-    description: 'Homebrew download cache',
-    paths: ['~/Library/Caches/Homebrew', '~/.cache/Homebrew'],
+    description: 'Homebrew download cache and build logs',
+    paths: [
+      '~/Library/Caches/Homebrew',
+      '~/.cache/Homebrew',
+      '~/Library/Logs/Homebrew',
+    ],
     busy: ['brew'],
   },
   {
