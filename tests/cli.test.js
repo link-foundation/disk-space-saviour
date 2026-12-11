@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 import { USAGE, parseCli, runCli, toOptions } from '../src/cli.js';
 import { clean } from '../src/clean.js';
+import { reportFromLino } from '../src/lino.js';
 import { scan } from '../src/scan.js';
 import {
   DAY_MS,
@@ -222,6 +223,25 @@ describe('exit codes', () => {
   });
 });
 
+describe('default output format', () => {
+  it('prints Links Notation by default and unchanged JSON with --json', async () => {
+    const root = tempRoot('dss-format-');
+    try {
+      const api = fakeApi();
+      const common = ['scan', '--fresh', '--audit-dir', join(root, 'audit')];
+      const linoIo = fakeIo();
+      expect(await runCli(common, { io: linoIo, api })).toBe(0);
+      expect(reportFromLino(linoIo.out[0])).toEqual(REPORT);
+
+      const jsonIo = fakeIo();
+      expect(await runCli([...common, '--json'], { io: jsonIo, api })).toBe(0);
+      expect(JSON.parse(jsonIo.out[0])).toEqual(REPORT);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
 describe('dss on real files', () => {
   itUnless(sandboxed)(
     'rescans a saved report before executing edited paths',
@@ -388,9 +408,15 @@ describe('dss on real files', () => {
 
       const scanned = fakeIo();
       expect(await runCli(['scan', ...common], { io: scanned, api })).toBe(0);
-      expect(scanned.out[0]).toMatch(/nothing was deleted/);
-      expect(scanned.out[0]).toMatch(/SAFE {2}1 item/);
-      expect(scanned.out[0]).toContain(vendor);
+      // The default report is Links Notation that round-trips to the scan.
+      const report = reportFromLino(scanned.out[0]);
+      const item = report.items.find(
+        (entry) => entry.rule === 'composer-vendor'
+      );
+      expect(item?.paths).toContain(vendor);
+      // Operational notes stay on stderr so stdout parses as Links Notation.
+      expect(scanned.err.join('\n')).toMatch(/Audit log:/);
+      expect(scanned.err.join('\n')).toMatch(/Run `dss clean/);
 
       const planned = fakeIo();
       const cleanArgs = ['clean', ...common, '--tier', 'moderate'];

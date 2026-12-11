@@ -17,10 +17,11 @@ import { runApps } from './mac-apps.js';
 import { exitedBlockerPids, pidAlive } from './conditions.js';
 import { emergency } from './emergency.js';
 import { setTrace } from './exec.js';
+import { reportToLino } from './lino.js';
 import { resolveGoal, resolveOptions } from './options.js';
-import { formatAudit, formatReport } from './report.js';
+import { formatAudit } from './report.js';
 import { scan, hasValidIntegrity, sealReport } from './scan.js';
-import { formatUsage, usage } from './usage.js';
+import { usage } from './usage.js';
 import { cleanDuringScan } from './fast-clean.js';
 import { defaultStateDirectory, loadScan } from './scan-state.js';
 import { formatBytes, parseSize } from './units.js';
@@ -87,6 +88,7 @@ Performance:
                              physical core count; 1 forces serial work)
 
 Output:
+  Default: Links Notation (docs/links-notation.md); --json for JSON.
   --json                     print the report or audit log as JSON
   --report FILE              clean: use a report saved by scan --json
   --from FILE                clean/emergency: reuse a scan or audit JSON
@@ -336,8 +338,10 @@ class Cli {
     this.api = api;
   }
 
-  print(values, json, text) {
-    this.io.stdout(values.json ? JSON.stringify(json, null, 2) : text());
+  print(values, json) {
+    this.io.stdout(
+      values.json ? JSON.stringify(json, null, 2) : reportToLino(json)
+    );
   }
 
   async scan(options, values) {
@@ -359,7 +363,7 @@ class Cli {
           `[usage] ${progress.root}: ${Math.round(progress.elapsedMs / 1000)}s, ${progress.entries.toLocaleString('en-US')} entries, at ${progress.at ?? progress.root}`
         ),
     });
-    this.print(values, report, () => formatUsage(report));
+    this.print(values, report);
     return 0;
   }
 
@@ -373,13 +377,15 @@ class Cli {
         this.io.stderr(`Audit log: not written (${error.message})`);
       }
     }
-    this.print(values, report, () =>
-      [
-        formatReport(report, { verbose: values.verbose }),
-        `Audit log: ${audit.file ?? 'not written'}`,
-        'Run `dss clean --tier safe` to see the plan, add --yes to delete.',
-      ].join('\n')
-    );
+    this.print(values, report);
+    if (!values.json) {
+      if (audit.file) {
+        this.io.stderr(`Audit log: ${audit.file}`);
+      }
+      this.io.stderr(
+        'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
+      );
+    }
     return report.aborted ? 130 : report.errors.length > 0 ? 1 : 0;
   }
 
@@ -482,9 +488,7 @@ class Cli {
         if (result.report.aborted) {
           return this.printScan(result.report, options, values);
         }
-        this.print(values, result.audit, () =>
-          formatAudit(result.audit, { verbose: values.verbose })
-        );
+        this.print(values, result.audit);
         return result.audit.aborted ||
           result.audit.entries.some((entry) => entry.status === 'failed')
           ? 1
@@ -498,9 +502,7 @@ class Cli {
     const audit = await this.consent(values, (extra) =>
       this.api.clean(report, { ...options, ...extra })
     );
-    this.print(values, audit, () =>
-      formatAudit(audit, { verbose: values.verbose })
-    );
+    this.print(values, audit);
     return audit.aborted ||
       audit.entries.some((entry) => entry.status === 'failed')
       ? 1
@@ -532,9 +534,7 @@ class Cli {
       if (audit.scanReport?.aborted) {
         return this.printScan(audit.scanReport, options, values);
       }
-      this.print(values, audit, () =>
-        formatAudit(audit, { verbose: values.verbose })
-      );
+      this.print(values, audit);
       return audit.entries.some((entry) => entry.status === 'failed')
         ? 1
         : audit.goalMet
@@ -548,9 +548,7 @@ class Cli {
     const audit = await this.consent(values, (extra) =>
       this.api.emergency({ ...options, report, ...extra })
     );
-    this.print(values, audit, () =>
-      formatAudit(audit, { verbose: values.verbose })
-    );
+    this.print(values, audit);
     if (audit.entries.some((entry) => entry.status === 'failed')) {
       return 1;
     }
