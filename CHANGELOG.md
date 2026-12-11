@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.27.0
+
+### Minor Changes
+
+- Keep main CI green after the regenerable-data release: install `unzip` before
+  `setup-bun` in the Playwright preview-image container, and give the Bun/macOS
+  test leg a 420s budget within the existing 70% backstop allowance.
+
+  Complete regenerable-data detection: scope unreadable-process uncertainty to
+  ownership, arguments and daemon storage and add `--ignore-unreadable` (#65);
+  report obsolete VS Code extension versions from `.obsolete` (#66); cover
+  HuggingFace, thumbnails, vscode-cpptools, TabNine, Helm and the Firefox Snap
+  cache (#67); and label Linux swap as kernel-managed (#68).
+
 ## 0.26.0
 
 ### Minor Changes
