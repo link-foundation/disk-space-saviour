@@ -37,6 +37,8 @@ export const DEFAULTS = {
   scanBudget: '10m',
   cacheDir: false,
   platformIndex: true,
+  // null: size the worker pool to the physical core count.
+  jobs: null,
 };
 
 function toBytes(value) {
@@ -79,6 +81,10 @@ export function resolveOptions(input = {}) {
   if (!Number.isFinite(scanBudgetMs) || scanBudgetMs <= 0) {
     throw new Error('scanBudget must be a positive finite duration');
   }
+  const jobs = merged.jobs ?? null;
+  if (jobs !== null && (!Number.isInteger(jobs) || jobs < 1)) {
+    throw new Error('jobs must be an integer of at least 1');
+  }
   const roots = toList(merged.roots);
   const containerRoots = toList(merged.containerRoots);
   return {
@@ -95,6 +101,7 @@ export function resolveOptions(input = {}) {
         : toMs(merged.investigationMaxAge),
     minSizeBytes: toBytes(merged.minSize),
     scanBudgetMs,
+    jobs,
     journalKeepBytes: toBytes(merged.journalKeep),
     containerFilter: toList(merged.containers),
     allowDirtyContainers: toList(merged.allowDirtyContainers),

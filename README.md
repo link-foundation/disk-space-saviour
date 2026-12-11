@@ -516,10 +516,17 @@ example and `examples/universal-app` for a report viewer.
 | `--min-size`                     | `1M`                                       | Smaller items are not reported              |
 | `--depth`                        | `3`                                        | Docker nesting depth                        |
 | `--journal-keep`                 | `512M`                                     | journald size to keep                       |
+| `--jobs`, `--workers`            | physical core count                        | Background worker pool size; `1` is serial  |
 | `--verbose`, `DSS_DEBUG=1`       | off                                        | List everything, trace commands and timings |
 
 `$XDG_STATE_HOME` falls back to `~/.local/state`. Linux and macOS are
 supported (liveness uses `/proc` on Linux and `lsof` on macOS).
+
+Scan and measure phases run through a bounded worker pool sized to the
+physical core count (hyper-threaded siblings count once: 4 physical cores
+on an 8-thread i7-6700K give 4 workers, not 8). `--jobs N` overrides the
+pool and `--jobs 1` forces serial work; the effective size appears in the
+report's TIMINGS section and `jobs` field.
 
 ### Repository settings
 

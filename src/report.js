@@ -420,7 +420,8 @@ function timingLines(report, { verbose }) {
     .filter((env) => env.timings?.length > 0)
     .map((env) => {
       const phases = verbose ? env.timings : env.timings.slice(0, TIMING_LIMIT);
-      return `  ${env.label} slowest phases: ${phaseList(phases)}`;
+      const workers = env.jobs ? `, ${env.jobs} workers` : '';
+      return `  ${env.label} slowest phases: ${phaseList(phases)}${workers}`;
     });
 }
 

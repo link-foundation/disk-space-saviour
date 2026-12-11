@@ -613,6 +613,7 @@ function envDescriptor(env, depth, chain) {
     scanStatus: env.scanStatus ?? null,
     scope: env.scanScope ?? null,
     layerSource: env.writableLayer?.source ?? null,
+    jobs: env.jobs ?? null,
     timings: env.timings?.toJSON() ?? [],
   };
 }
@@ -749,6 +750,9 @@ export async function scan(input = {}) {
 async function scanScoped(input) {
   const options = resolveOptions(input);
   const env = input.env ?? new LocalEnv();
+  if (options.jobs !== null) {
+    env.jobs = options.jobs;
+  }
   const startedAt = options.now();
   const errors = [];
   env.scanMetrics = {
