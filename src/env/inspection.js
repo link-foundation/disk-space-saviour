@@ -96,5 +96,5 @@ export function inspectionHint(unreadable) {
         `${proc.name || 'unknown'} pid ${proc.pid} uid ${proc.uid ?? '?'} gid ${proc.gid ?? '?'}`
     )
     .join('; ');
-  return `${unreadable.length} processes are unreadable (${identities}). Activity uncertainty is scoped to daemon storage and accessible paths. Inspect as the owning UID/GID (setpriv), or grant CAP_SYS_PTRACE for read-only inspection; root alone may lack that capability.`;
+  return `${unreadable.length} processes are unreadable (${identities}). Activity uncertainty is scoped to each process's arguments, ownership, daemon storage and the tools that use each cache; --ignore-unreadable skips it. Inspect as the owning UID/GID (setpriv), or grant CAP_SYS_PTRACE for read-only inspection; root alone may lack that capability.`;
 }

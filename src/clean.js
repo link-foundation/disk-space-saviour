@@ -41,6 +41,7 @@ import { GitInspector } from './git.js';
 import { HealthWatch } from './health.js';
 import { consentFlag, dropNested, selectByTier, tierRank } from './items.js';
 import { LivenessProbe } from './liveness.js';
+import { isMarkedObsolete } from './obsolete-extensions.js';
 import { playwrightBlocker } from './playwright-registry.js';
 import { resolveOptions } from './options.js';
 import { isWithin } from './paths.js';
@@ -79,6 +80,37 @@ export function cleanOrder(a, b) {
     rank(a) - rank(b) ||
     b.bytes - a.bytes
   );
+}
+
+/** Paths whose editor still lists them in the `.obsolete` marker beside them. */
+async function stillObsolete(env, paths) {
+  const marked = [];
+  for (const target of paths) {
+    if (await isMarkedObsolete(env, target)) {
+      marked.push(target);
+    }
+  }
+  return marked;
+}
+
+/** Re-derives which saved paths still qualify for their rule's recheck. */
+async function recheckPaths(env, item, paths, options) {
+  if (item.recheck?.type === 'rust') {
+    const current = await analyzeRustProfile(env, item.recheck.profile, {
+      staleAgeMs: options.staleAgeMs,
+      now: options.now(),
+    });
+    const part = current[item.recheck.part] ?? current;
+    const still = new Set(part.entries.map((entry) => entry.path));
+    return { paths: paths.filter((target) => still.has(target)) };
+  }
+  if (item.recheck?.type === 'obsolete') {
+    const marked = await stillObsolete(env, paths);
+    return marked.length === 0
+      ? { paths: marked, reason: 'the editor no longer marks it obsolete' }
+      : { paths: marked };
+  }
+  return { paths };
 }
 
 /** Plain per-path sum: used for before/after measurements of one set. */
@@ -198,6 +230,7 @@ export class Cleaner {
           staleAgeMs: this.options.staleAgeMs,
           inactiveMs: this.options.inactiveMs,
           now: this.options.now,
+          ignoreUnreadable: this.options.ignoreUnreadable,
         }),
       });
     }
@@ -316,16 +349,16 @@ export class Cleaner {
   }
 
   async #remeasure(ctx, item, type) {
-    let paths = item.paths;
-    if (item.recheck?.type === 'rust') {
-      const current = await analyzeRustProfile(ctx.env, item.recheck.profile, {
-        staleAgeMs: this.options.staleAgeMs,
-        now: this.options.now(),
-      });
-      const part = current[item.recheck.part] ?? current;
-      const still = new Set(part.entries.map((entry) => entry.path));
-      paths = paths.filter((target) => still.has(target));
+    const rechecked = await recheckPaths(
+      ctx.env,
+      item,
+      item.paths,
+      this.options
+    );
+    if (rechecked.reason) {
+      return { reason: rechecked.reason };
     }
+    let paths = rechecked.paths;
     const usages = await ctx.env.usageMany(paths);
     paths = paths.filter((target) => usages.get(target));
     if (paths.length === 0) {

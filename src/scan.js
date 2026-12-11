@@ -167,6 +167,7 @@ export async function environmentContext(env, options, overrides = {}) {
     staleAgeMs: options.staleAgeMs,
     inactiveMs: options.inactiveMs,
     now: options.now,
+    ignoreUnreadable: options.ignoreUnreadable,
   });
   await liveness.refresh(true);
   const homes = await env.homeDirs();
@@ -389,18 +390,33 @@ async function scanEnvironmentScoped(
       block(item, env.scanPolicy.removalReason(target));
     }
   }
-  for (const message of await accessErrorMessages(env)) {
-    errors.push({ env: env.id, scanner: 'filesystem', message });
-  }
+  await recordAccessReport(env, errors);
   env.scanStatus = incomplete ? 'error' : 'complete';
   return items;
 }
 
-/** Report messages for paths the scan could not inspect. */
-function accessErrorMessages(env) {
-  return env.accessErrorMessages
+/** Report errors and notes for paths the scan could not inspect. */
+function accessErrorReport(env) {
+  if (env.accessErrorReport) {
+    return env.accessErrorReport();
+  }
+  const errors = env.accessErrorMessages
     ? env.accessErrorMessages()
     : [...(env.accessErrors?.values() ?? [])];
+  return Promise.resolve(errors).then((messages) => ({
+    errors: messages,
+    notes: [],
+  }));
+}
+
+async function recordAccessReport(env, errors) {
+  const access = await accessErrorReport(env);
+  for (const message of access.errors) {
+    errors.push({ env: env.id, scanner: 'filesystem', message });
+  }
+  for (const message of access.notes) {
+    env.scanNotes?.push(message);
+  }
 }
 
 async function attributeStorage(env, items) {

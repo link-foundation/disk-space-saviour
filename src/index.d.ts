@@ -76,6 +76,12 @@ export interface ScanOptions {
   allowDirtyRepos?: boolean;
   /** Exact container ids whose verified Git changes may be removed. */
   allowDirtyContainers?: string[] | string;
+  /**
+   * Do not block items for processes whose open files cannot be inspected
+   * (for example root daemons when dss runs as a normal user). Ownership,
+   * arguments and daemon storage still scope the uncertainty.
+   */
+  ignoreUnreadable?: boolean;
   /** Delete files directly, never through native cache commands. */
   noNative?: boolean;
   /** journald size to keep (`512M`). */

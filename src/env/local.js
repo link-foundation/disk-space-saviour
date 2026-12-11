@@ -268,8 +268,9 @@ export class LocalEnv {
    * can be deleted by this user, so no candidate hides there.
    * @returns {Promise<string[]>}
    */
-  async accessErrorMessages() {
-    const messages = [];
+  async accessErrorReport() {
+    const errors = [];
+    const notes = [];
     const foreign = new Set();
     for (const [target, message] of this.accessErrors ?? []) {
       const parent = path.dirname(target);
@@ -278,18 +279,23 @@ export class LocalEnv {
         .then(() => true)
         .catch(() => false);
       if (enterable) {
-        messages.push(message);
+        errors.push(message);
       } else {
         foreign.add(parent);
       }
     }
     if (foreign.size > 0) {
       const [example] = [...foreign].sort();
-      messages.push(
+      notes.push(
         `skipped ${foreign.size} ${foreign.size === 1 ? 'directory' : 'directories'} this user cannot enter, such as ${example}; nothing inside can be deleted without their owner's rights`
       );
     }
-    return messages;
+    return { errors, notes };
+  }
+
+  async accessErrorMessages() {
+    const { errors, notes } = await this.accessErrorReport();
+    return [...errors, ...notes];
   }
 
   async #lstat(target) {

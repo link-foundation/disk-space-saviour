@@ -108,17 +108,60 @@ function uncertaintyRoots(proc) {
   return roots;
 }
 
+/**
+ * Whether a process with an unreadable identity plausibly touches `stat`.
+ * Root can read every path, but that says nothing about whether a root daemon
+ * uses a user's cache; only ownership and paths named by its arguments do.
+ */
+const DAEMON_NAMES = new Set(['dockerd', 'containerd']);
+
+/** Whether an unreadable process plausibly uses one target. */
+function uncertainUse(
+  proc,
+  target,
+  { pathApi, roots, stat, knownTools, tool }
+) {
+  const intersects = roots.some(
+    (root) => isWithin(root, target, pathApi) || isWithin(target, root, pathApi)
+  );
+  if (proc.uid === 0 && DAEMON_NAMES.has(proc.name) && !intersects) {
+    return false;
+  }
+  if (
+    !intersects &&
+    proc.uid !== 0 &&
+    typeof proc.uid === 'number' &&
+    knownTools &&
+    !tool
+  ) {
+    // Ownership alone makes a same-uid process a plausible user of every
+    // cache, including session helpers such as (sd-pam) that never open one.
+    // When the item names the tools that use it, require that match; an
+    // unknown identity stays conservative.
+    return false;
+  }
+  return intersects || couldAccess(proc, stat) || tool;
+}
+
 function couldAccess(proc, stat) {
-  return (
-    proc.uid === 0 ||
+  if (
     typeof proc.uid !== 'number' ||
     !stat ||
     stat.uid === undefined ||
-    stat.uid === proc.uid ||
-    stat.mode === undefined ||
-    (stat.mode & 0o007) !== 0 ||
-    // Group bits can also be an ACL mask granting another named identity.
-    (stat.mode & 0o070) !== 0
+    stat.mode === undefined
+  ) {
+    return true;
+  }
+  if (stat.uid === proc.uid) {
+    return true;
+  }
+  // A process plausibly uses paths its own uid or groups hold. World-readable
+  // access alone is not evidence: root can read every cache, and so can
+  // daemons that never visit a user's home.
+  return (
+    stat.gid !== undefined &&
+    (stat.gid === proc.gid ||
+      (Array.isArray(proc.groups) && proc.groups.includes(stat.gid)))
   );
 }
 
@@ -239,7 +282,7 @@ export class LivenessProbe {
   /**
    * @param {object} env environment adapter
    * @param {{staleAgeMs: number, inactiveMs?: number, now?: () => number,
-   *   refreshMs?: number}} options
+   *   refreshMs?: number, ignoreUnreadable?: boolean}} options
    */
   constructor(
     env,
@@ -248,6 +291,7 @@ export class LivenessProbe {
       inactiveMs = DEFAULT_INACTIVE_MS,
       now = () => Date.now(),
       refreshMs = 2000,
+      ignoreUnreadable = false,
     }
   ) {
     this.env = env;
@@ -255,6 +299,7 @@ export class LivenessProbe {
     this.inactiveMs = inactiveMs;
     this.now = now;
     this.refreshMs = refreshMs;
+    this.ignoreUnreadable = ignoreUnreadable;
     this.refreshedAt = -Infinity;
     this.processes = [];
     this.openPaths = null;
@@ -662,52 +707,30 @@ export class LivenessProbe {
     return null;
   }
 
-  uncertainUsage(paths) {
+  uncertainUsage(paths, checks = {}) {
+    if (this.ignoreUnreadable) {
+      return null;
+    }
+    const knownTools = checks.busy ?? null;
     for (const proc of this.env.unreadableProcesses ?? []) {
-      const args = processArgs(proc);
       const roots = uncertaintyRoots(proc);
-      const scopedDaemon =
-        proc.uid === 0 &&
-        ['dockerd', 'containerd'].includes(proc.name) &&
-        args.length > 0;
+      const tool = Boolean(knownTools && matchingName(proc, knownTools));
       for (const target of paths) {
-        const intersects = roots.some(
-          (root) =>
-            isWithin(root, target, this.env.path) ||
-            isWithin(target, root, this.env.path)
-        );
-        if (scopedDaemon && !intersects) {
-          continue;
-        }
-        if (!intersects && this.inaccessible(proc, target)) {
-          continue;
-        }
         const stat = this.pathStats.get(target);
-        if (intersects || couldAccess(proc, stat)) {
+        if (
+          uncertainUse(proc, target, {
+            pathApi: this.env.path,
+            roots,
+            stat,
+            knownTools,
+            tool,
+          })
+        ) {
           return `unreadable process ${proc.name || 'unknown'} (pid ${proc.pid}, uid ${proc.uid ?? 'unknown'}) may use ${target}`;
         }
       }
     }
     return null;
-  }
-
-  inaccessible(proc, target) {
-    if (proc.uid === 0 || typeof proc.uid !== 'number') {
-      return false;
-    }
-    return ancestors(target, this.env.path).some((dir) => {
-      const stat = this.pathStats.get(dir);
-      if (
-        !stat ||
-        stat.mode === undefined ||
-        stat.uid === proc.uid ||
-        stat.mode & 0o001
-      ) {
-        return false;
-      }
-      const groupAccess = stat.mode & 0o010;
-      return !groupAccess;
-    });
   }
 
   /**
@@ -728,7 +751,7 @@ export class LivenessProbe {
       this.appUsage(all) ??
       this.processUsage(checks.perPath ? [] : all) ??
       this.executableUsage(checks.executables) ??
-      this.uncertainUsage(all)
+      this.uncertainUsage(all, checks)
     );
   }
 
