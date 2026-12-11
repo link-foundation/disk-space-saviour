@@ -20,7 +20,9 @@ import { createInterface } from 'node:readline';
 import { clearInterval, setInterval } from 'node:timers';
 
 import { auditDirectory } from './audit.js';
+import { realCoreCount } from './cores.js';
 import { hostExecutor } from './exec.js';
+import { mapLimit } from './env/parallel.js';
 import { isWithin } from './paths.js';
 import { formatBytes } from './units.js';
 
@@ -438,7 +440,7 @@ export function walk(executor, root, options = {}) {
  * Reports where the space of whole volumes goes. Never deletes anything.
  * @param {{roots?: string[]|null, minSize?: number, executor?: object,
  *   platform?: string, signal?: AbortSignal, onUsageProgress?: Function,
- *   auditDir?: string}} [options]
+ *   auditDir?: string, jobs?: number}} [options]
  */
 export async function usage(options = {}) {
   const platform = options.platform ?? process.platform;
@@ -449,17 +451,18 @@ export async function usage(options = {}) {
   ).map((root) => path.resolve(root));
   const saved = await newestSavedReport(options);
   const items = scanItems(saved?.report, platform, saved?.removed);
-  // One walk at a time: parallel walks of one disk only compete for it.
-  const walks = await roots.reduce(
-    async (done, root) => [
-      ...(await done),
-      await walk(executor, root, {
-        minBytes: Math.min(options.minSize ?? 64 * MiB, 64 * MiB),
-        signal: options.signal,
-        onProgress: options.onUsageProgress,
-      }),
-    ],
-    Promise.resolve([])
+  // Walks run inside the worker pool (physical cores by default, `--jobs`
+  // overrides); results stay in root order.
+  const jobs =
+    Number.isInteger(options.jobs) && options.jobs >= 1
+      ? options.jobs
+      : realCoreCount();
+  const walks = await mapLimit(roots, jobs, (root) =>
+    walk(executor, root, {
+      minBytes: Math.min(options.minSize ?? 64 * MiB, 64 * MiB),
+      signal: options.signal,
+      onProgress: options.onUsageProgress,
+    })
   );
   const volumes =
     platform === 'darwin'
@@ -470,6 +473,7 @@ export async function usage(options = {}) {
     createdAt: new Date(started).toISOString(),
     durationMs: Date.now() - started,
     platform,
+    jobs,
     minSize: options.minSize ?? null,
     scan: saved
       ? { file: saved.file, createdAt: saved.report.createdAt ?? null }

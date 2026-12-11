@@ -99,13 +99,11 @@ import { CACHE_VARIABLES } from './cache-roots.js';
 import { hostExecutor } from '../exec.js';
 import { parseBundleIdentifier } from '../app-owners.js';
 import { matchesGlob } from '../paths.js';
+import { realCoreCount } from '../cores.js';
 import { mapLimit } from './parallel.js';
 import { withLinkAccounting } from './hardlinks.js';
 import { directoryFingerprint, SIZE_MAX_AGE } from '../scan-state.js';
 import { indexedDirectories } from './platform-index.js';
-
-// Directories read concurrently while measuring usage.
-const WALK_BATCH = 64;
 
 export const DEFAULT_SKIP_NAMES = [
   '.git',
@@ -227,7 +225,7 @@ export class LocalEnv {
   /**
    * @param {{homes?: string[], tmpDirs?: string[], executor?: object,
    *   platform?: string, vars?: object, skipNames?: string[], id?: string,
-   *   label?: string}} [options]
+   *   label?: string, jobs?: number}} [options]
    */
   constructor(options = {}) {
     this.id = options.id ?? 'host';
@@ -237,6 +235,13 @@ export class LocalEnv {
     this.platform = options.platform ?? process.platform;
     this.executor = options.executor ?? hostExecutor();
     this.options = options;
+    // Background worker pool: physical cores by default, `--jobs` overrides.
+    this.jobs =
+      Number.isInteger(options.jobs) && options.jobs >= 1
+        ? options.jobs
+        : this.platform === process.platform
+          ? realCoreCount()
+          : realCoreCount({ platform: this.platform });
     this.protectedPaths = [fileURLToPath(new URL('../../', import.meta.url))];
     this.currentHome = os.homedir();
     this.skipNames = new Set(options.skipNames ?? DEFAULT_SKIP_NAMES);
@@ -411,7 +416,7 @@ export class LocalEnv {
       }
       return [];
     }
-    const entries = await mapLimit(names, 32, async (entry) => {
+    const entries = await mapLimit(names, this.jobs, async (entry) => {
       const name = typeof entry === 'string' ? entry : entry.name;
       const full = path.join(dir, name);
       if (discovery && typeof entry !== 'string' && !entry.isDirectory()) {
@@ -444,7 +449,7 @@ export class LocalEnv {
   }
 
   async statMany(targets) {
-    const entries = await mapLimit(targets, 32, async (target) => [
+    const entries = await mapLimit(targets, this.jobs, async (target) => [
       target,
       await this.stat(target),
     ]);
@@ -492,7 +497,7 @@ export class LocalEnv {
         errors++;
         return [];
       }
-      const children = await mapLimit(names, 32, async (name) => {
+      const children = await mapLimit(names, this.jobs, async (name) => {
         const full = path.join(dir, name);
         return [full, await this.#lstat(full)];
       });
@@ -518,14 +523,9 @@ export class LocalEnv {
     let frontier = root.isDirectory() ? [target] : [];
     while (frontier.length > 0) {
       checkSignal(this.signal);
-      const next = [];
-      for (let index = 0; index < frontier.length; index += WALK_BATCH) {
-        const found = await Promise.all(
-          frontier.slice(index, index + WALK_BATCH).map(visit)
-        );
-        next.push(...found.flat());
-      }
-      frontier = next;
+      // Directories are measured through the worker pool, never beyond it.
+      const found = await mapLimit(frontier, this.jobs, visit);
+      frontier = found.flat();
     }
     if (files === 0) {
       newestMtimeMs = root.mtimeMs;
@@ -618,7 +618,7 @@ export class LocalEnv {
       queue = [];
       const children = await mapLimit(
         current,
-        8,
+        this.jobs,
         async ([dir, depth, device]) => {
           if (visited.has(dir)) {
             return [];
@@ -706,7 +706,7 @@ export class LocalEnv {
       );
     // Mounts and link replacements need not change the parent's mtime.
     return (
-      await mapLimit(listing, 32, async (entry) => {
+      await mapLimit(listing, this.jobs, async (entry) => {
         if (entry.type !== 'dir') {
           return entry;
         }
@@ -724,14 +724,18 @@ export class LocalEnv {
   }
 
   async rawUsageMany(targets, { mtime = true, cache = false } = {}) {
-    const entries = await mapLimit([...new Set(targets)], 4, async (target) => [
-      target,
-      !this.writableLayer && cache
-        ? await this.cachedUsage(target, mtime)
-        : !mtime && !this.writableLayer
-          ? await this.quickUsage(target)
-          : await this.rawUsage(target),
-    ]);
+    const entries = await mapLimit(
+      [...new Set(targets)],
+      this.jobs,
+      async (target) => [
+        target,
+        !this.writableLayer && cache
+          ? await this.cachedUsage(target, mtime)
+          : !mtime && !this.writableLayer
+            ? await this.quickUsage(target)
+            : await this.rawUsage(target),
+      ]
+    );
     return new Map(entries);
   }
 
@@ -770,7 +774,7 @@ export class LocalEnv {
       '-print0',
     ]);
     const files = result.stdout.split('\0').filter(Boolean);
-    const stats = await mapLimit(files, 32, async (file) => [
+    const stats = await mapLimit(files, this.jobs, async (file) => [
       file,
       await this.#lstat(file),
     ]);

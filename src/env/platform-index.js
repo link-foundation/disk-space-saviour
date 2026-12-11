@@ -1,4 +1,5 @@
 /** OS index hits are hints; stale/missing indexes always fall back to discovery. */
+import { realCoreCount } from '../cores.js';
 import { isWithin, matchesGlob } from '../paths.js';
 import { mapLimit } from './parallel.js';
 
@@ -61,27 +62,31 @@ export async function indexedDirectories(env, roots, globs, maxDepth) {
       );
     })
     .slice(0, 20000);
-  const candidates = await mapLimit(hits, 8, async (target) => {
-    const stat = await env.stat(target);
-    const root = roots.find((candidate) =>
-      isWithin(target, candidate, env.path)
-    );
-    if (stat?.type !== 'dir' || stat.device !== (await env.deviceId(root))) {
-      return null;
-    }
-    let parent = env.path.dirname(target);
-    while (parent !== root && isWithin(parent, root, env.path)) {
-      const ancestor = await env.stat(parent);
-      if (ancestor?.type !== 'dir' || ancestor.device !== stat.device) {
+  const candidates = await mapLimit(
+    hits,
+    env.jobs ?? realCoreCount(),
+    async (target) => {
+      const stat = await env.stat(target);
+      const root = roots.find((candidate) =>
+        isWithin(target, candidate, env.path)
+      );
+      if (stat?.type !== 'dir' || stat.device !== (await env.deviceId(root))) {
         return null;
       }
-      parent = env.path.dirname(parent);
+      let parent = env.path.dirname(target);
+      while (parent !== root && isWithin(parent, root, env.path)) {
+        const ancestor = await env.stat(parent);
+        if (ancestor?.type !== 'dir' || ancestor.device !== stat.device) {
+          return null;
+        }
+        parent = env.path.dirname(parent);
+      }
+      return {
+        path: target,
+        name: env.path.basename(target),
+        parent: env.path.dirname(target),
+      };
     }
-    return {
-      path: target,
-      name: env.path.basename(target),
-      parent: env.path.dirname(target),
-    };
-  });
+  );
   return candidates.filter(Boolean);
 }

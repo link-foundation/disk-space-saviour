@@ -24,6 +24,8 @@ export interface ScanOptions {
   cacheDir?: string | false;
   /** Use verified Spotlight/locate hints before the discovery walk. */
   platformIndex?: boolean;
+  /** Background worker pool size; default is the physical core count, `1` is serial. */
+  jobs?: number | null;
   signal?: AbortSignal;
   onScanProgress?: (progress: {
     env: string;
@@ -222,6 +224,8 @@ export interface EnvironmentDescriptor {
   /** What `scanStatus: complete` covers in this environment. */
   scope?: ScanScope | null;
   layerSource?: string | null;
+  /** Background worker pool size used for this environment. */
+  jobs?: number | null;
 }
 
 export interface ScanScope {
@@ -404,6 +408,8 @@ export interface UsageOptions {
   verbose?: boolean;
   signal?: AbortSignal;
   auditDir?: string;
+  /** Background worker pool size; default is the physical core count. */
+  jobs?: number;
   onUsageProgress?: (progress: {
     root: string;
     elapsedMs: number;
@@ -417,6 +423,7 @@ export interface UsageReport {
   createdAt: string;
   durationMs: number;
   platform: string;
+  jobs: number;
   scan: { file: string; createdAt: string | null } | null;
   roots: Array<{
     root: string;

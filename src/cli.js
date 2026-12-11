@@ -82,6 +82,10 @@ Consent:
   --allow-dirty-repos        allow dirty host repositories (dangerous)
   --allow-dirty-container ID  override verified Git work in this container
 
+Performance:
+  --jobs N, --workers N      background worker pool size (default: the
+                             physical core count; 1 forces serial work)
+
 Output:
   --json                     print the report or audit log as JSON
   --report FILE              clean: use a report saved by scan --json
@@ -129,6 +133,8 @@ const OPTIONS = {
   'allow-dirty-container': { type: 'string', multiple: true },
   'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
+  jobs: { type: 'string' },
+  workers: { type: 'string' },
   report: { type: 'string' },
   from: { type: 'string' },
   fresh: { type: 'boolean' },
@@ -175,6 +181,18 @@ function tierOf(values) {
   return values.tier;
 }
 
+function jobsOf(values) {
+  const raw = values.jobs ?? values.workers;
+  if (raw === undefined) {
+    return undefined;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new UsageError('--jobs must be an integer of at least 1');
+  }
+  return parsed;
+}
+
 /**
  * Maps parsed flags to library options.
  * @param {object} values parseArgs values
@@ -210,6 +228,7 @@ export function toOptions(values, paths = []) {
     allowDirtyContainers: values['allow-dirty-container'],
     ignoreUnreadable: values['ignore-unreadable'],
     noNative: values['no-native'],
+    jobs: jobsOf(values),
     auditDir: values['audit-dir'],
     backupDir: values['backup-dir'],
     cacheDir: values.fresh
@@ -334,6 +353,7 @@ class Cli {
       verbose: values.verbose,
       signal: options.signal,
       auditDir: options.auditDir,
+      jobs: options.jobs,
       onUsageProgress: (progress) =>
         this.io.stderr(
           `[usage] ${progress.root}: ${Math.round(progress.elapsedMs / 1000)}s, ${progress.entries.toLocaleString('en-US')} entries, at ${progress.at ?? progress.root}`
