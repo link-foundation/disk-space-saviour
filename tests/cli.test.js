@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'test-anywhere';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { USAGE, parseCli, runCli, toOptions } from '../src/cli.js';
@@ -284,6 +284,71 @@ describe('dss on real files', () => {
         ).toBe(0);
         expect(existsSync(protectedFile)).toBe(true);
         expect(existsSync(vendor)).toBe(false);
+      } finally {
+        removeRoot(root);
+      }
+    }
+  );
+
+  itUnless(sandboxed)(
+    'does not rescan an intact saved report before cleaning',
+    async () => {
+      const root = tempRoot('dss-report-intact-');
+      try {
+        const project = join(root, 'app');
+        const vendor = writeBlob(join(project, 'vendor', 'autoload.php'));
+        writeFileSync(join(project, 'composer.json'), '{}');
+        writeFileSync(join(project, 'composer.lock'), '{}');
+        age(root, 40 * DAY_MS);
+        const env = fixtureEnv(root);
+        const api = {
+          scan: (options) => scan({ ...options, env }),
+          clean: (report, options) => clean(report, { ...options, env }),
+        };
+        const args = [
+          root,
+          '--no-docker',
+          '--no-native',
+          '--scanner',
+          'projects',
+          '--min-size',
+          '0',
+          '--audit-dir',
+          join(root, 'audit'),
+        ];
+        const saved = await api.scan({
+          roots: [root],
+          docker: false,
+          noNative: true,
+          scanners: ['projects'],
+          minSize: 0,
+        });
+        expect(
+          saved.items.some((item) => item.rule === 'composer-vendor')
+        ).toBe(true);
+        const reportFile = join(root, 'report.json');
+        writeFileSync(reportFile, JSON.stringify(saved));
+        // Removing the composer.json marker hides the project from a new
+        // scan; an intact report must still clean the saved item.
+        rmSync(join(project, 'composer.json'));
+        const io = fakeIo();
+        expect(
+          await runCli(
+            [
+              'clean',
+              ...args,
+              '--report',
+              reportFile,
+              '--tier',
+              'moderate',
+              '--yes',
+              '--json',
+            ],
+            { io, api }
+          )
+        ).toBe(0);
+        expect(existsSync(vendor)).toBe(false);
+        expect(io.err.join('\n')).toMatch(/integrity verified/);
       } finally {
         removeRoot(root);
       }

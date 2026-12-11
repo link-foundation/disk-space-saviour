@@ -9,6 +9,7 @@ import {
   resetWritableLayers,
 } from './docker/writable.js';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { setInterval, clearInterval } from 'node:timers';
 import { scanDocker } from './docker/scan.js';
 import { LocalEnv } from './env/local.js';
@@ -91,7 +92,36 @@ function safetySnapshot(report) {
   return JSON.stringify(report);
 }
 
-function sealReport(report) {
+/**
+ * Content digest over everything but the derived `integrity` and
+ * `authentication` fields. A report written by `scan` carries it so
+ * `clean --report/--from` can skip the re-scan when the file was not edited;
+ * an edited report fails the check and is revalidated.
+ * @param {object} report
+ */
+export function reportIntegrity(report) {
+  // Both fields are derived: `authentication` is added by scan-state and
+  // `integrity` by this module. Excluding them keeps the digest stable no
+  // matter which one is computed first.
+  const { integrity, authentication, ...rest } = report;
+  void integrity;
+  void authentication;
+  return `sha256:${createHash('sha256')
+    .update(JSON.stringify(rest))
+    .digest('hex')}`;
+}
+
+/** Whether `report.integrity` matches its current contents. */
+export function hasValidIntegrity(report) {
+  return (
+    Boolean(report?.integrity) && report.integrity === reportIntegrity(report)
+  );
+}
+
+export function sealReport(report) {
+  if (!hasValidIntegrity(report)) {
+    report.integrity = reportIntegrity(report);
+  }
   trustedReports.set(report, safetySnapshot(report));
   return report;
 }

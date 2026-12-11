@@ -22,8 +22,11 @@ export function defaultStateDirectory(vars = process.env) {
 }
 
 function payload(report) {
-  const { authentication, ...fields } = report;
+  // `integrity` and `authentication` are derived fields: the digest is
+  // computed over the rest, so the HMAC stays valid whichever is added first.
+  const { authentication, integrity, ...fields } = report;
   void authentication;
+  void integrity;
   return JSON.stringify(fields);
 }
 

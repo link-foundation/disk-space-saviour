@@ -23,6 +23,7 @@ import { gitDirectories } from '../git.js';
 import { networkRemotes } from '../git-remote.js';
 import { playwrightBlocker } from '../playwright-registry.js';
 import { obsoleteExtensionPaths } from '../obsolete-extensions.js';
+import { vscodeUsesExtensions } from '../vscode.js';
 
 export const GLOBAL_RULES = [
   ...CACHE_RULES,
@@ -139,11 +140,14 @@ async function nativeUsable(env, rule, base, paths, root, init) {
  * @returns {Promise<string[]>}
  */
 function discoveredPaths(context, rule, base) {
-  if (rule.discover !== 'obsolete-extensions') {
+  if (
+    rule.discover !== 'obsolete-extensions' &&
+    rule.discover !== 'vscode-leftover'
+  ) {
     return Promise.resolve([]);
   }
   const { env } = context;
-  const roots = rule.roots
+  const roots = (rule.roots ?? [])
     .map((pattern) =>
       expandRulePath(configuredPattern(env, base.home, pattern), {
         home: base.home,
@@ -151,7 +155,28 @@ function discoveredPaths(context, rule, base) {
       })
     )
     .filter(Boolean);
+  if (rule.discover === 'vscode-leftover') {
+    return leftBehindVscodeRoots(env, base.home, roots);
+  }
   return obsoleteExtensionPaths(env, roots);
+}
+
+/**
+ * Extension roots left behind when no local editor uses them. Only stable VS
+ * Code writes `~/.vscode/extensions`; other forks and the remote server have
+ * their own roots and rule.
+ */
+async function leftBehindVscodeRoots(env, home, roots) {
+  if (!home || (await vscodeUsesExtensions(env, home))) {
+    return [];
+  }
+  const existing = [];
+  for (const root of roots) {
+    if ((await env.stat(root))?.type === 'dir') {
+      existing.push(root);
+    }
+  }
+  return existing;
 }
 
 /** Rules with their scope bases, glob patterns and discovered paths. */
@@ -241,7 +266,7 @@ async function buildItem(context, rule, base, group, homes) {
   const scope = rule.scope ?? 'home';
   const item = makeItem(env, {
     rule: rule.id,
-    kind: scope === 'tmp' ? 'leftover' : 'cache',
+    kind: rule.kind ?? (scope === 'tmp' ? 'leftover' : 'cache'),
     ecosystem: rule.ecosystem,
     description: rule.description,
     path: paths[0],
@@ -250,13 +275,18 @@ async function buildItem(context, rule, base, group, homes) {
     sizeEstimated: group.some((entry) => entry.usage.estimated),
     newestMtimeMs: Math.max(...group.map((e) => e.usage.newestMtimeMs ?? 0)),
     tier: rule.tier ?? 'safe',
-    reason: rule.minAge
-      ? `untouched for longer than the ${rule.minAge === 'stale' ? 'activity' : 'inactivity'} window`
-      : 're-downloaded or re-created on demand',
+    requiresConfirmation: rule.requiresConfirmation ?? null,
+    reason:
+      rule.reason ??
+      (rule.minAge
+        ? `untouched for longer than the ${rule.minAge === 'stale' ? 'activity' : 'inactivity'} window`
+        : 're-downloaded or re-created on demand'),
     recheck:
       rule.recheck === 'obsolete'
         ? { type: 'obsolete' }
-        : GIT_RECHECKS[rule.git],
+        : rule.recheck === 'vscode-leftover'
+          ? { type: 'vscode-leftover' }
+          : GIT_RECHECKS[rule.git],
     action: action ?? { type: 'none' },
     checks: {
       busy: [
