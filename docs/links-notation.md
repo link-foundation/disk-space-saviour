@@ -1,0 +1,72 @@
+# Links Notation
+
+dss reports are plain JSON-safe objects, but the human-readable default is
+[Links Notation](https://github.com/link-assistant/formal-ai/blob/main/docs/associative-tech-stack.md):
+the portable text form of the Associative Tech Stack, in which a report reads
+as a links network you can inspect line by line.
+
+`--json` remains the machine format and its output is unchanged; Links
+Notation is additive and round-trips exactly (see the serializer below).
+
+## Grammar
+
+The `( )` block form used by dss, matching the convention across the
+Associative Tech Stack repositories:
+
+```lino
+(
+  schema "disk-space-saviour/report/1"
+  host (
+    env "local"
+    label "konard@thinkpad"
+  )
+  items (
+    (
+      rule "pip-cache"
+      tier "safe"
+      bytes 3963617280
+      path "/home/user/.cache/pip"
+    )
+  )
+)
+```
+
+- One `( )` construct represents both objects and arrays, at every level
+  including the root; there is no root identifier line.
+- Object members are `key value` lines; array items are bare values, one
+  per line. A `( )` block whose lines are `key value` pairs is an object;
+  one whose lines are bare values is an array.
+- Every nesting level indents by two spaces.
+- Strings are double-quoted: `"text"`. A string containing double quotes is
+  single-quoted (`'say "hi"'`); one containing both uses triple quotes
+  (`"""has " and '"""`). Embedded newlines and backslashes are kept
+  verbatim.
+- Numbers, `true`, `false` and `null` are written bare.
+- An empty array is `()`; an empty object is `( )` across two lines.
+- There are no `-:` array markers and no definite terms; reports carry
+  their own `schema` field instead of a root identifier.
+
+## Reading and writing
+
+`src/lino.js` wraps `lino-objects-codec`:
+
+```js
+import { reportFromLino, reportToLino } from './src/lino.js';
+
+const text = reportToLino(report); // Links Notation
+const back = reportFromLino(text); // plain object again
+```
+
+`reportToLino` accepts any JSON-safe object or array; values are normalised
+with JSON semantics first, so `undefined`-valued keys are dropped exactly as
+`--json` drops them. `reportFromLino` returns the object; numbers, booleans
+and `null` keep their JSON types. Round-trip tests, including escaping and
+deep nesting, live in `tests/issue-76-links-notation.test.js`.
+
+## Format switching
+
+`--json` remains available and unchanged for existing schemas; the JSON
+schema (`REPORT_SCHEMA`) is untouched. Making Links Notation the default
+human-readable output for `dss scan`, `dss clean` and `dss usage` lands in
+the follow-up change tracked by #76, together with the changeset that
+announces it.

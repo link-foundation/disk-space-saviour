@@ -1,5 +1,8 @@
 {
   "nodeModulesDir": "auto",
+  "imports": {
+    "lino-objects-codec": "npm:lino-objects-codec@^1.3.0"
+  },
   "test": {
     "include": ["tests/"],
     "exclude": ["examples/", "node_modules/"]
