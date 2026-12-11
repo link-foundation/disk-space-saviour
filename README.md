@@ -65,6 +65,7 @@ dss clean [paths...] --tier safe|moderate [--yes] [--older-than 1h]
 dss emergency --free 20G | --until 80% [--path /] [--yes]
 dss docker scan|clean [--container ID] [--recursive]
 dss usage [paths...] [--min-size 1G] [--json]            # where space goes
+dss registries [--repair] [--yes] [--restore-from DIR]   # apt source health
 ```
 
 | Exit code | Meaning                                  |
@@ -294,6 +295,20 @@ transcript in `~/.claude/projects` stay untouched for the inactive window
   summary says `Audit log: not written (ENOSPC ...)`. Other audit failures,
   such as an unusable `--audit-dir`, still stop them before deleting. Root scans with another user's `HOME` use a private temporary audit
   directory. Set `--audit-dir` to choose a persistent writable location.
+
+- **apt repair is read-only until asked for.** `dss registries` diagnoses
+  missing, disabled or orphaned apt sources and the packages that depend on
+  them without changing anything. `--repair` previews the plan: official
+  Ubuntu sources are regenerated for the detected release and architecture,
+  third-party lists are restored only from verified vendor definitions or an
+  explicit `--restore-from` backup (never arbitrary content), and
+  `--remove-orphans` plans removal of orphan repos and their keyrings.
+  `--yes` applies the plan, and only as root: every overwritten or removed
+  file is copied into a timestamped backup directory first, the run is
+  recorded in the audit log, and `apt-get update` verifies the result. Keys
+  are never fabricated — a vendor whose `signed-by` keyring is missing is
+  skipped with a note. Repair has no configuration flag: it runs only when
+  the command and flags say so.
 
 Long-lived `npm exec`/`npx` servers allow idle npm download and node-gyp
 header caches to be cleaned. Active npx hashes remain protected through
