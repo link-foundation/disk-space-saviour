@@ -66,6 +66,7 @@ dss emergency --free 20G | --until 80% [--path /] [--yes]
 dss docker scan|clean [--container ID] [--recursive]
 dss usage [paths...] [--min-size 1G] [--json]            # where space goes
 dss registries [--repair] [--yes] [--restore-from DIR]   # apt source health
+dss view [report.json] [--no-open]                       # browser viewer
 ```
 
 | Exit code | Meaning                                  |
@@ -111,6 +112,14 @@ Run `dss --help` for every option. The most useful ones:
   filled by many small entries names what fills it by pattern
   (`T/ms-*  (68523 entries, each under 64 MiB)`). It needs `du`, so it runs
   on macOS and Linux; a full walk takes minutes.
+- `dss view [report]` serves a report in a browser from a local server bound
+  to `127.0.0.1`, so report contents never leave the machine and viewing works
+  offline. With no path it shows a bundled demo report; `--no-open` prints the
+  URL and keeps serving without opening a browser. The report is embedded in
+  the served page, and a viewer already open on the fixed port takes the new
+  report by handoff instead of starting a second server. The GitHub Pages
+  example app (`examples/universal-app`) stays available for sharing a report
+  you explicitly choose to publish; `dss view` itself never uploads anything.
 - Known Chromium APFS code-sign clones have unverified exclusive allocation.
   They contribute 0 B to reclaimable totals and are kept, even when executable
   inodes differ or the installed app is missing. `APFS CLONES (SHARING UNVERIFIED)`

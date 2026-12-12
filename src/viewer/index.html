@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>disk-space-saviour report</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1a1a2e;
+        --muted: #6b7280;
+        --card: #f3f4f6;
+        --border: #d1d5db;
+        --green: #15803d;
+        --blue: #1d4ed8;
+        --amber: #b45309;
+        --grey: #4b5563;
+        --red: #b91c1c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111827;
+          --fg: #e5e7eb;
+          --muted: #9ca3af;
+          --card: #1f2937;
+          --border: #374151;
+          --green: #4ade80;
+          --blue: #60a5fa;
+          --amber: #fbbf24;
+          --grey: #9ca3af;
+          --red: #f87171;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+      }
+      header .inner {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 20px 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      h1 .tag {
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 14px;
+      }
+      #meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 4px 0 0;
+      }
+      #demo-banner {
+        margin-top: 12px;
+        padding: 10px 14px;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+        background: var(--card);
+        font-size: 14px;
+      }
+      #demo-banner code {
+        font-size: 13px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 12px;
+        margin: 20px 0;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+      .card .label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      .card .bytes {
+        font-size: 20px;
+        font-weight: 600;
+        margin-top: 2px;
+      }
+      .card .count {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .card.safe .bytes {
+        color: var(--green);
+      }
+      .card.moderate .bytes {
+        color: var(--blue);
+      }
+      .card.aggressive .bytes {
+        color: var(--amber);
+      }
+      .card.consent .bytes {
+        color: var(--amber);
+      }
+      .card.blocked .bytes {
+        color: var(--grey);
+      }
+      h2 {
+        font-size: 16px;
+        margin: 28px 0 8px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th {
+        text-align: left;
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 8px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      td.size {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .badge {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        border: 1px solid var(--border);
+      }
+      .badge.safe {
+        color: var(--green);
+      }
+      .badge.moderate {
+        color: var(--blue);
+      }
+      .badge.aggressive {
+        color: var(--amber);
+      }
+      .badge.blocked {
+        color: var(--red);
+      }
+      .badge.consent {
+        color: var(--amber);
+      }
+      .note {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 2px;
+      }
+      .note.blocker {
+        color: var(--red);
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 13px;
+      }
+      #error {
+        color: var(--red);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="inner">
+        <h1>disk-space-saviour <span class="tag">report viewer</span></h1>
+        <p id="meta"></p>
+        <div id="demo-banner" hidden>
+          This is a demo report. Run
+          <code>dss scan --json &gt; report.json</code> then
+          <code>dss view report.json</code>
+          to see your own disk. Nothing here is uploaded anywhere.
+        </div>
+      </div>
+    </header>
+    <main>
+      <p id="error" hidden></p>
+      <section class="cards" id="totals"></section>
+      <div id="groups"></div>
+    </main>
+    <script id="initial-state" type="application/json"></script>
+    <script>
+      'use strict';
+
+      const TIERS = ['safe', 'moderate', 'aggressive'];
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes)) return 'unknown';
+        const sign = bytes < 0 ? '-' : '';
+        let value = Math.abs(bytes);
+        const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+        let index = 0;
+        while (value >= 1024 && index < units.length - 1) {
+          value /= 1024;
+          index += 1;
+        }
+        const digits = index === 0 || value >= 100 ? 0 : 1;
+        return sign + value.toFixed(digits) + ' ' + units[index];
+      }
+
+      function tierRank(tier) {
+        const rank = TIERS.indexOf(tier);
+        return rank === -1 ? 0 : rank;
+      }
+
+      function parentPath(target) {
+        let end = target.length;
+        while (end > 0 && (target[end - 1] === '/' || target[end - 1] === '\\'))
+          end -= 1;
+        const trimmed = target.slice(0, end);
+        const index = Math.max(
+          trimmed.lastIndexOf('/'),
+          trimmed.lastIndexOf('\\')
+        );
+        return index > 0 ? trimmed.slice(0, index) : null;
+      }
+
+      function dropNested(items) {
+        const ids = new Set(items.map((item) => item.id));
+        const paths = new Set(
+          items
+            .filter((item) => !item.action || item.action.type === 'remove')
+            .flatMap((item) =>
+              (item.paths || []).map((p) => item.env + '\u0000' + p)
+            )
+        );
+        const inside = (item, target) => {
+          for (let dir = parentPath(target); dir; dir = parentPath(dir)) {
+            if (paths.has(item.env + '\u0000' + dir)) return true;
+          }
+          return false;
+        };
+        return items.filter(
+          (item) =>
+            !(item.parentId && ids.has(item.parentId)) &&
+            !(
+              item.paths &&
+              item.paths.length > 0 &&
+              item.paths.every((p) => inside(item, p))
+            )
+        );
+      }
+
+      function selectByTier(items, maxTier, accept) {
+        const rank = tierRank(maxTier);
+        return dropNested(
+          items.filter(
+            (item) =>
+              tierRank(item.tier) <= rank &&
+              (item.blockers || []).length === 0 &&
+              (accept ? accept(item) : true)
+          )
+        );
+      }
+
+      function sum(selected) {
+        return {
+          items: selected.length,
+          bytes: selected.reduce((total, item) => total + (item.bytes || 0), 0),
+        };
+      }
+
+      function tierTotals(items) {
+        const totals = {};
+        for (const tier of TIERS) {
+          totals[tier] = sum(
+            selectByTier(items, tier, (item) => !item.requiresConfirmation)
+          );
+        }
+        totals.consent = sum(
+          selectByTier(items, 'aggressive', (item) =>
+            Boolean(item.requiresConfirmation)
+          )
+        );
+        const blocked = items.filter(
+          (item) => (item.blockers || []).length > 0
+        );
+        totals.blocked = {
+          items: blocked.length,
+          bytes: dropNested(blocked).reduce(
+            (total, item) => total + (item.bytes || 0),
+            0
+          ),
+        };
+        return totals;
+      }
+
+      function consentFlag(item) {
+        if (item.requiresConfirmation === 'removeImages' && item.image) {
+          return '--remove-image ' + item.image.ref;
+        }
+        const kebab = String(item.requiresConfirmation).replace(
+          /[A-Z]/g,
+          (letter) => '-' + letter.toLowerCase()
+        );
+        return '--' + kebab;
+      }
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function renderTotals(totals) {
+        const section = document.getElementById('totals');
+        section.replaceChildren();
+        const cards = [
+          ['safe', 'Safe caches'],
+          ['moderate', 'Moderate (incl. safe)'],
+          ['aggressive', 'Aggressive (incl. all)'],
+          ['consent', 'Needs consent'],
+          ['blocked', 'Blocked'],
+        ];
+        for (const [key, label] of cards) {
+          const total = totals[key] || { items: 0, bytes: 0 };
+          const card = el('div', 'card ' + key);
+          card.append(
+            el('div', 'label', label),
+            el('div', 'bytes', formatBytes(total.bytes)),
+            el(
+              'div',
+              'count',
+              total.items + (total.items === 1 ? ' item' : ' items')
+            )
+          );
+          section.append(card);
+        }
+      }
+
+      function itemRow(item) {
+        const row = el('tr');
+        const name = el('td');
+        name.append(
+          el('div', null, item.description || item.path || item.id),
+          el(
+            'div',
+            'note',
+            'rule: ' + item.rule + (item.envLabel ? ' · ' + item.envLabel : '')
+          )
+        );
+        const tier = el('td');
+        tier.append(el('span', 'badge ' + item.tier, item.tier));
+        if ((item.blockers || []).length > 0)
+          tier.append(el('span', 'badge blocked', 'blocked'));
+        if (item.requiresConfirmation) {
+          tier.append(el('span', 'badge consent', consentFlag(item)));
+        }
+        const size = el('td', 'size', formatBytes(item.bytes));
+        const notes = el('td');
+        if (item.reason) notes.append(el('div', 'note', item.reason));
+        for (const blocker of item.blockers || []) {
+          notes.append(el('div', 'note blocker', blocker));
+        }
+        row.append(name, tier, size, notes);
+        return row;
+      }
+
+      function renderGroups(items) {
+        const container = document.getElementById('groups');
+        container.replaceChildren();
+        const order = ['blocked', 'safe', 'moderate', 'aggressive'];
+        for (const group of order) {
+          const listed =
+            group === 'blocked'
+              ? items.filter((item) => (item.blockers || []).length > 0)
+              : items.filter(
+                  (item) =>
+                    item.tier === group && (item.blockers || []).length === 0
+                );
+          if (listed.length === 0) continue;
+          const heading = el('h2', null, group + ' (' + listed.length + ')');
+          const table = el('table');
+          const head = el('tr');
+          for (const label of ['Item', 'Tier', 'Size', 'Notes']) {
+            head.append(el('th', null, label));
+          }
+          table.append(el('thead'), head);
+          const body = el('tbody');
+          for (const item of listed) body.append(itemRow(item));
+          table.append(body);
+          container.append(heading, table);
+        }
+      }
+
+      function render(state) {
+        const report = state.report || {};
+        const items = Array.isArray(report.items) ? report.items : [];
+        document.getElementById('demo-banner').hidden = !state.demo;
+        document.getElementById('meta').textContent = report.createdAt
+          ? 'scan from ' +
+            report.createdAt +
+            (report.tool ? ' · ' + report.tool : '')
+          : '';
+        renderTotals(tierTotals(items));
+        renderGroups(items);
+      }
+
+      let lastKey = '';
+      function applyState(state) {
+        const key = JSON.stringify(state);
+        if (key !== lastKey) {
+          lastKey = key;
+          render(state);
+        }
+      }
+      async function refresh() {
+        try {
+          const response = await fetch('report.json', { cache: 'no-store' });
+          applyState(await response.json());
+        } catch (error) {
+          const box = document.getElementById('error');
+          box.hidden = false;
+          box.textContent = 'Cannot load the report: ' + error.message;
+        }
+      }
+
+      const initial = document.getElementById('initial-state');
+      if (initial.textContent.trim() !== '') {
+        applyState(JSON.parse(initial.textContent));
+      }
+      refresh();
+      setInterval(refresh, 2000);
+    </script>
+  </body>
+</html>
