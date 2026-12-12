@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.0
+
+### Minor Changes
+
+- e07e39f: Add `dss view [report]`: serve a scan report in a browser from a
+  loopback-only local server, with a bundled demo report when no path is
+  given and `--no-open` to print the URL without opening a browser.
+
 ## 0.36.0
 
 ### Minor Changes
