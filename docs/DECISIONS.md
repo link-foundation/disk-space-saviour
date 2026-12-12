@@ -307,3 +307,23 @@ These constraints from earlier dss work still apply to the audit PR:
   solution with meta-algorithm output).
 - Formal AI architect note: this pull request's
   `docs/architect-notes/2026-12-12-*.md`.
+
+## Addendum (2026-12-13): JavaScript-first is the rule for all three projects
+
+**Decision.** dss, formal-ai and start are all JavaScript-first. Implement and
+test in JavaScript/bun first; Rust parity is a later, separate step. Never start
+with Rust. If a project is not yet JavaScript-first, make it so (like Formal AI's
+doctrine in its `docs/architect-notes/2026-10-06-javascript-first-full-parity.md`).
+
+**Reason / root cause.** An earlier pass misread start's
+`scripts/check-feature-parity.mjs` (`validateManifest` inventories every
+`js/src/*.js` and, per `parity/features.json` policy, wants evidence in both
+languages) as a "start with Rust" requirement. The real JavaScript-first gate
+(`scripts/check-javascript-first.mjs`) only enforces that Rust CI is a later
+stage behind a green JavaScript stage. Both-language evidence is parity
+maintenance that follows JavaScript, not a Rust-first rule.
+
+**Enforcement.** Noted in formal-ai's orchestration architect-note, in
+`REQUIREMENTS-TRACKING.md` (D77), and in start's `AGENTS.md` /
+`parity/features.json` policy. start's parity gate carries a JavaScript-first
+escape hatch (tracked Rust-parity backlog) so JavaScript lands first.
