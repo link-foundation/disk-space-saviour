@@ -34,6 +34,8 @@ import { registries } from './registries.js';
 import { scan, hasValidIntegrity, sealReport } from './scan.js';
 import { usage } from './usage.js';
 import { cleanDuringScan } from './fast-clean.js';
+import { serveReport } from './view.js';
+import { SAMPLE_REPORT } from './viewer/sample-report.js';
 import { defaultStateDirectory, loadScan } from './scan-state.js';
 import { formatBytes, parseSize } from './units.js';
 
@@ -50,6 +52,8 @@ Commands:
                              classified by cause; opt-in issue filing
   registries                 Diagnose apt sources (read-only); --repair
                              previews a repair plan, --yes applies it
+  view [report]              Serve a scan report in a browser; demo report
+                             when no path is given (stays on this machine)
   docker scan|clean          Only Docker: daemons, containers, nested daemons
   apps remove APP.app       Move explicitly selected macOS apps to Trash
   apps leftovers            Report possible app leftovers (read-only)
@@ -201,6 +205,7 @@ const OPTIONS = {
   workers: { type: 'string' },
   report: { type: 'string' },
   from: { type: 'string' },
+  'no-open': { type: 'boolean' },
   fresh: { type: 'boolean' },
   'cache-dir': { type: 'string' },
   'audit-dir': { type: 'string' },
@@ -416,7 +421,15 @@ export function processIo() {
   };
 }
 
-const API = { scan, clean, emergency, cleanDuringScan, usage, registries };
+const API = {
+  scan,
+  clean,
+  emergency,
+  cleanDuringScan,
+  usage,
+  registries,
+  view: serveReport,
+};
 
 class Cli {
   constructor(io, api) {
@@ -455,6 +468,29 @@ class Cli {
         ),
     });
     this.print(values, report);
+    return 0;
+  }
+
+  /**
+   * `dss view [report]`: serve a report in a browser; demo report when no
+   * path is given. The server stays up until interrupted.
+   */
+  async view(options, values) {
+    const file = values.report ?? values.from ?? options.roots?.[0];
+    let report = SAMPLE_REPORT;
+    if (file) {
+      const saved = JSON.parse(await fsp.readFile(file, 'utf8'));
+      report = saved.report?.schema ? saved.report : saved;
+      if (!Array.isArray(report.items)) {
+        throw new UsageError(`${file} is not a dss report (no items array)`);
+      }
+    }
+    await this.api.view(report, {
+      demo: !file,
+      noOpen: values['no-open'],
+      io: this.io,
+      signal: options.signal,
+    });
     return 0;
   }
 
@@ -778,6 +814,8 @@ function dispatch(cli, command, options, values) {
       return cli.gaps(options, values);
     case 'registries':
       return cli.registries(options, values);
+    case 'view':
+      return cli.view(options, values);
     case 'docker-scan':
       return cli.scan(dockerOnly(options, values), values);
     case 'docker-clean':

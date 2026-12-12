@@ -67,5 +67,14 @@ export function fakeApi({
       calls.push(['emergency', options]);
       return Promise.resolve(audit(options));
     },
+    view: (report, options) => {
+      calls.push(['view', { report, options }]);
+      return Promise.resolve({
+        url: 'http://127.0.0.1:4873/',
+        reused: false,
+        demo: Boolean(options.demo),
+        close: () => Promise.resolve(),
+      });
+    },
   };
 }
