@@ -756,7 +756,7 @@ export class LivenessProbe {
       this.agentSessionUsage(all) ??
       this.runningTool(checks.busy, checks.cwd, item) ??
       this.appUsage(all) ??
-      this.processUsage(checks.perPath ? [] : all) ??
+      this.processUsage(checks.perPath ? [] : all, checks) ??
       this.executableUsage(checks.executables) ??
       this.uncertainUsage(all, checks)
     );
@@ -770,12 +770,16 @@ export class LivenessProbe {
     return `cannot verify process and open-file activity${diagnostic ? `: ${diagnostic}` : ''}`;
   }
 
-  /** Open files, command arguments and PATH entries inside the paths. */
-  processUsage(paths) {
+  /**
+   * Open files, command arguments and PATH entries inside the paths. Rules
+   * that keep their own bin directory on PATH (package manager roots) set
+   * `checks.searchPath` to false: a PATH entry there is not evidence of use.
+   */
+  processUsage(paths, checks = {}) {
     return (
       this.openInside(paths) ??
       this.commandUsage(paths) ??
-      this.searchPathUsage(paths)
+      (checks.searchPath === false ? null : this.searchPathUsage(paths))
     );
   }
 

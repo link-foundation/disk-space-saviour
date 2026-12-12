@@ -596,6 +596,37 @@ function emergencyLines(audit) {
   ];
 }
 
+/**
+ * Shell config lines a package-manager removal would delete (dry run) or
+ * has deleted (real run), with backups and the new-shell-session note.
+ */
+function shellLines(audit) {
+  const previews = audit.entries.filter((entry) => entry.shellPreview?.length);
+  if (previews.length > 0) {
+    const lines = ['Shell config lines that would be removed:'];
+    for (const entry of previews) {
+      for (const line of entry.shellPreview) {
+        lines.push(`  ${line.file}:${line.lineNumber}  ${line.text}`);
+      }
+    }
+    return ['', ...lines];
+  }
+  const edits = audit.entries.filter((entry) => entry.shellEdits?.length);
+  if (edits.length === 0) {
+    return [];
+  }
+  const lines = ['Shell config cleaned:'];
+  for (const entry of edits) {
+    for (const edit of entry.shellEdits) {
+      lines.push(
+        `  ${edit.removed} ${edit.removed === 1 ? 'line' : 'lines'} removed from ${edit.file} (backup: ${edit.backup})`
+      );
+    }
+  }
+  lines.push('  start a new shell session so PATH changes take effect');
+  return ['', ...lines];
+}
+
 function filesystemLines(filesystems = []) {
   return filesystems.flatMap((record) => {
     const lines = [
@@ -651,6 +682,7 @@ export function formatAudit(audit, options = {}) {
   if (hidden > 0) {
     lines.push(`  ${hidden} skipped (use --verbose to list them)`);
   }
+  lines.push(...shellLines(audit));
   lines.push(
     '',
     'Per environment:',

@@ -88,6 +88,18 @@ export interface ScanOptions {
   removeSteamData?: boolean;
   /** Python packages installed globally with pip. */
   removePythonPackages?: boolean;
+  /** The whole Pixi installation (~/.pixi): binary, environments, manifests. */
+  removePixi?: boolean;
+  /**
+   * The whole Homebrew prefix with its installed formulas; run the official
+   * uninstall script first when possible.
+   */
+  removeHomebrew?: boolean;
+  /**
+   * Remove pixi/brew PATH and shellenv lines from shell config files when a
+   * manager installation is removed, writing a backup of each file first.
+   */
+  cleanShellConfig?: boolean;
   allowDirtyRepos?: boolean;
   /** Exact container ids whose verified Git changes may be removed. */
   allowDirtyContainers?: string[] | string;
