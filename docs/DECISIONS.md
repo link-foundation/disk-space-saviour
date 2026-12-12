@@ -327,3 +327,33 @@ maintenance that follows JavaScript, not a Rust-first rule.
 `REQUIREMENTS-TRACKING.md` (D77), and in start's `AGENTS.md` /
 `parity/features.json` policy. start's parity gate carries a JavaScript-first
 escape hatch (tracked Rust-parity backlog) so JavaScript lands first.
+
+## Addendum (2026-12-13): Layer-3 attribution verification of the audit
+
+The audit doctrine is "merged/closed does not mean delivered": a requirement is
+delivered only when its real implementation is verified in code, not when its
+issue or PR is closed. Re-deriving the five flagged attributions against the
+actual git history and source corrected four of them (the fifth was already
+right):
+
+- **REQ-043 · #71 (umbrella).** Was attributed to PR #87 alone, but #87 is a
+  Links-Notation PR. The umbrella's sub-issues #72–#81 landed across PRs #83,
+  #86–#93. Attribution corrected to that set.
+- **REQ-048 · #76 (Links Notation).** Was attributed to PR #88 alone, but the
+  feature landed across PR #86 (serializer), #87 (default output) and #88
+  (config files). Attribution corrected to all three.
+- **REQ-050 · #78 (0.27.0 findings).** Attributed to PR #83
+  (`fix/0.27-findings`, commit `5834051`) — verified correct, unchanged.
+- **REQ-052 · #80 and REQ-053 · #81 (multi-method / interactive uninstall).**
+  Were attributed to PR #92 alone, but PR #92 is `feat/79-apt-repair`. The
+  consent-based installed-software cleanup (JetBrains Toolbox, Steam, VS Code
+  leftovers, pip; `src/rules/installed.js`, consent flags in `src/cli.js`)
+  landed in PR #90 (`feat/73-installed-software`), and the apt repo/keyring
+  cleanup + registry repair (`src/registries.js`) landed in PR #92. Attribution
+  corrected to "PRs #90 and #92". The interactive review flow
+  (`readline/promises`, `confirmItem()`, per-item consent or interactive yes in
+  `src/clean.js`) is present, so both requirements are genuinely delivered.
+
+Every corrected block keeps `- Status: delivered`; `scripts/check-requirements.mjs`
+still reports all 54 delivered. The corrections are attribution honesty only —
+no requirement was downgraded, because each was verified present in code.

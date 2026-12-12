@@ -659,7 +659,7 @@ Audited requirements: **54**.
 ### REQ-043 · Issue #71 · Umbrella: 0.27.0 local test findings and requested capabilities
 
 - Status: delivered
-- Delivered by: PR #87 (merged 2026-12-11)
+- Delivered by: PRs #83, #86–#93 (umbrella #71's sub-issues #72–#81 landed across these PRs; each sub-issue has its own REQ block below)
 
 - Self-detect disk usage it cannot recognise and offer opt-in automatic issue reporting. → sub-issue #74
 - Use all **real** CPU cores (4 here) for scan/measure background workers. → sub-issue #75
@@ -746,7 +746,7 @@ Audited requirements: **54**.
 ### REQ-048 · Issue #76 · [enhancement] Links Notation as the default report, config, and CLI representation
 
 - Status: delivered
-- Delivered by: PR #88 (merged 2026-12-11)
+- Delivered by: PRs #86, #87, #88 (Links Notation serializer, default output, and config files; merged 2026-12-11/12)
 
 - The project should adopt the [Associative Tech Stack](https://github.com/link-assistant/formal-ai/blob/main/docs/associative-tech-stack.md) so knowledge is inspectable as a links network with **Links Notation** as the portable text form.
 - Make Links Notation the default human-readable representation for:
@@ -814,7 +814,7 @@ Audited requirements: **54**.
 ### REQ-052 · Issue #80 · feat: support multi-method uninstallation, fallback recovery, and deep cleanup for JetBrains IDEs, Steam, and similar apps
 
 - Status: delivered
-- Delivered by: PR #92 (merged 2026-12-12)
+- Delivered by: PRs #90 and #92 (consent-based installed-software cleanup in #90; apt repo/keyring cleanup and registry repair in #92; merged 2026-12-12)
 
 - Ensure `disk-space-saviour` can detect, cleanly uninstall, recover from broken uninstallers, and wipe leftover data/repositories for multi-method Linux software—specifically **JetBrains IDEs (via Toolbox, Snap, or standalone `.tar.gz`)** and **Steam (via `apt`/`.deb`, Snap, or Flatpak)**, as well as similar applications that scatter caches, desktop entries, and package repositories across the system.
 - Check Snap (`snap list`).
@@ -849,7 +849,7 @@ Audited requirements: **54**.
 ### REQ-053 · Issue #81 · feat: interactive, user-reviewed uninstallation & fallback cleanup for JetBrains, Steam, Rust (rustup), and VS Code
 
 - Status: delivered
-- Delivered by: PR #92 (merged 2026-12-12)
+- Delivered by: PRs #90 and #92 (consent-based installed-software cleanup in #90; apt repo/keyring cleanup and registry repair in #92; merged 2026-12-12)
 
 - Before executing any removal, cleanup, or fallback step:
 - **No silent destructive actions:** Every proposed action (official uninstall, fallback directory wipe, config/extension deletion, or apt repo removal) must be explicitly reviewed and confirmed by the user.
