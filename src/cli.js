@@ -30,6 +30,7 @@ import { createIssue, ghAvailable, searchIssues, GAPS_REPO } from './github.js';
 import { reportToLino } from './lino.js';
 import { resolveGoal, resolveOptions } from './options.js';
 import { formatAudit } from './report.js';
+import { registries } from './registries.js';
 import { scan, hasValidIntegrity, sealReport } from './scan.js';
 import { usage } from './usage.js';
 import { cleanDuringScan } from './fast-clean.js';
@@ -47,6 +48,8 @@ Commands:
                              free inside them, APFS volumes (never deletes)
   gaps [paths...]            Report disk usage no scan rule recognises,
                              classified by cause; opt-in issue filing
+  registries                 Diagnose apt sources (read-only); --repair
+                             previews a repair plan, --yes applies it
   docker scan|clean          Only Docker: daemons, containers, nested daemons
   apps remove APP.app       Move explicitly selected macOS apps to Trash
   apps leftovers            Report possible app leftovers (read-only)
@@ -126,6 +129,13 @@ Gaps:
                              repository; never without this flag, and
                              --dry-run previews the filing without posting
 
+Registries:
+  --repair                   include the apt repair plan with registries
+  --restore-from DIR         restore third-party lists from this backup
+                             directory; content is validated first
+  --mirror URL               official mirror for regenerated sources
+  --remove-orphans           plan removal of orphan repos and their keyrings
+
 Output:
   Default: Links Notation (docs/links-notation.md); --json for JSON.
   --json                     print the report or audit log as JSON
@@ -154,6 +164,10 @@ const OPTIONS = {
   scanner: { type: 'string', multiple: true },
   'min-size': { type: 'string' },
   'gap-min-size': { type: 'string' },
+  repair: { type: 'boolean' },
+  'restore-from': { type: 'string' },
+  mirror: { type: 'string' },
+  'remove-orphans': { type: 'boolean' },
   'older-than': { type: 'string' },
   'stale-age': { type: 'string' },
   inactive: { type: 'string' },
@@ -402,7 +416,7 @@ export function processIo() {
   };
 }
 
-const API = { scan, clean, emergency, cleanDuringScan, usage };
+const API = { scan, clean, emergency, cleanDuringScan, usage, registries };
 
 class Cli {
   constructor(io, api) {
@@ -523,6 +537,30 @@ class Cli {
       );
       this.io.stderr(`\n${title}\n\n${body}`);
     }
+  }
+
+  /**
+   * `dss registries`: read-only apt source diagnosis; `--repair` adds the
+   * repair plan and `--yes` applies it with backups (root required).
+   */
+  async registries(options, values) {
+    if (values.yes && !values.repair) {
+      throw new UsageError('--yes needs --repair: there is nothing to apply');
+    }
+    const report = await this.api.registries({
+      repair: values.repair,
+      apply: Boolean(values.repair && values.yes),
+      restoreFrom: values['restore-from'],
+      mirror: values.mirror,
+      removeOrphans: values['remove-orphans'],
+      auditDir: options.auditDir,
+      backupDir: options.backupDir,
+    });
+    this.print(values, report);
+    if (report.repairResult && !report.repairResult.ok) {
+      return 1;
+    }
+    return 0;
   }
 
   async printScan(report, options, values) {
@@ -738,6 +776,8 @@ function dispatch(cli, command, options, values) {
       return cli.usage(options, values);
     case 'gaps':
       return cli.gaps(options, values);
+    case 'registries':
+      return cli.registries(options, values);
     case 'docker-scan':
       return cli.scan(dockerOnly(options, values), values);
     case 'docker-clean':
@@ -755,6 +795,25 @@ function dispatch(cli, command, options, values) {
  * @returns {Promise<number>} exit code: 0 ok, 1 error or failed deletion,
  *   2 usage error, 3 emergency goal not met
  */
+/**
+ * Commands that need no config or options: help, version and options.
+ * Returns the exit code, or null when the command needs the full pipeline.
+ */
+function runSimpleCommand(command, values, io, deps) {
+  if (command === 'help') {
+    io.stdout(USAGE);
+    return 0;
+  }
+  if (command === 'version') {
+    io.stdout(readVersion());
+    return 0;
+  }
+  if (command === 'options') {
+    return new Cli(io, deps.api ?? API).options(values);
+  }
+  return null;
+}
+
 export async function runCli(argv, deps = {}) {
   const io = deps.io ?? processIo();
   try {
@@ -762,16 +821,9 @@ export async function runCli(argv, deps = {}) {
       return await runApps(argv.slice(1), io, deps.signal);
     }
     const { command, paths, values } = parseCli(argv);
-    if (command === 'help') {
-      io.stdout(USAGE);
-      return 0;
-    }
-    if (command === 'version') {
-      io.stdout(readVersion());
-      return 0;
-    }
-    if (command === 'options') {
-      return new Cli(io, deps.api ?? API).options(values);
+    const simple = runSimpleCommand(command, values, io, deps);
+    if (simple !== null) {
+      return simple;
     }
     if (values.verbose) {
       setTrace(true);
