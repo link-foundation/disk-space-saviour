@@ -10,11 +10,33 @@
  * result. Repair needs root and explicit consent; diagnosis never writes.
  */
 
-import path from 'node:path';
 import { promises as fsp } from 'node:fs';
 
 import { backupDirectory, recordAudit, startAudit } from './audit.js';
 import { LocalEnv } from './env/local.js';
+
+/**
+ * apt configuration lives at POSIX paths (`/etc/apt`), so this module joins
+ * and splits them with POSIX semantics on every host. The platform `path`
+ * module would emit `\etc\apt` on Windows, which is wrong for apt and makes
+ * the diagnosis platform-dependent.
+ */
+function joinPath(...parts) {
+  return parts
+    .filter((part) => part !== '' && part !== undefined && part !== null)
+    .join('/')
+    .replace(/\/{2,}/g, '/');
+}
+
+function baseName(target) {
+  const index = target.lastIndexOf('/');
+  return index === -1 ? target : target.slice(index + 1);
+}
+
+function dirName(target) {
+  const index = target.lastIndexOf('/');
+  return index <= 0 ? '/' : target.slice(0, index);
+}
 
 /** Suffixes apt, dpkg and editors leave on disabled or saved source lists. */
 export const INACTIVE_SUFFIXES = [
@@ -221,7 +243,7 @@ export function vendorOfFile(name) {
  */
 export async function readSources(env, options = {}) {
   const aptRoot = options.aptRoot ?? '/etc/apt';
-  const listPath = path.join(aptRoot, 'sources.list');
+  const listPath = joinPath(aptRoot, 'sources.list');
   const listText = await env.readText(listPath);
   const sourcesList = {
     path: listPath,
@@ -229,7 +251,7 @@ export async function readSources(env, options = {}) {
     debLines: listText === null ? 0 : countDebLines(listText),
     entries: listText === null ? [] : parseDebEntries(listText),
   };
-  const dir = path.join(aptRoot, 'sources.list.d');
+  const dir = joinPath(aptRoot, 'sources.list.d');
   const dirExists = await env.exists(dir);
   const files = [];
   if (dirExists) {
@@ -387,7 +409,7 @@ export async function findBackupDirs(env) {
   }
   const found = [];
   for (const name of BACKUP_DIR_NAMES) {
-    const dir = path.join(home, name);
+    const dir = joinPath(home, name);
     if (await env.exists(dir)) {
       const entries = await env.list(dir);
       if (entries.some((entry) => entry.name.endsWith('.list'))) {
@@ -490,7 +512,7 @@ function officialWrites(system, report, options, aptRoot) {
   }
   return [
     {
-      path: path.join(aptRoot, 'sources.list'),
+      path: joinPath(aptRoot, 'sources.list'),
       content: officialSources(system, options.mirror),
       reason: 'regenerate official sources for the detected release',
     },
@@ -526,7 +548,7 @@ async function vendorWrites(env, report, options, system, aptRoot, planned) {
       continue;
     }
     writes.push({
-      path: path.join(aptRoot, 'sources.list.d', source.file),
+      path: joinPath(aptRoot, 'sources.list.d', source.file),
       content,
       reason: `restore the ${source.vendor} source list`,
     });
@@ -608,7 +630,7 @@ export async function planRepair(env, report, options = {}) {
  */
 async function vendorContent(env, source, options, system) {
   if (options.restoreFrom) {
-    const target = path.join(options.restoreFrom, source.file);
+    const target = joinPath(options.restoreFrom, source.file);
     const text = await env.readText(target);
     if (text !== null && isValidSourceContent(text)) {
       return text;
@@ -643,7 +665,7 @@ async function backupWrites(env, report, options, aptRoot, planned) {
     }
     planned.add(entry.name);
     writes.push({
-      path: path.join(aptRoot, 'sources.list.d', entry.name),
+      path: joinPath(aptRoot, 'sources.list.d', entry.name),
       content: text,
       reason: `restore ${entry.name} from ${options.restoreFrom}`,
     });
@@ -657,7 +679,7 @@ async function backupFile(env, fs, backupRoot, target) {
     return null;
   }
   await fs.mkdir(backupRoot, { recursive: true });
-  const backup = path.join(backupRoot, path.basename(target));
+  const backup = joinPath(backupRoot, baseName(target));
   await fs.writeFile(backup, before);
   return backup;
 }
@@ -683,14 +705,14 @@ export async function applyRepair(env, plan, options = {}) {
     };
   }
   const fs = options.fileFs ?? fsp;
-  const backupRoot = path.join(
+  const backupRoot = joinPath(
     backupDirectory(options),
     `apt-${new Date().toISOString().replace(/[:.]/g, '-')}`
   );
   const applied = [];
   for (const write of plan.writes) {
     const backup = await backupFile(env, fs, backupRoot, write.path);
-    await fs.mkdir(path.dirname(write.path), { recursive: true });
+    await fs.mkdir(dirName(write.path), { recursive: true });
     await fs.writeFile(write.path, withTrailingNewline(write.content));
     applied.push({ path: write.path, backup, status: 'written' });
   }

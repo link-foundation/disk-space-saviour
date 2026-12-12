@@ -9,7 +9,6 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
 
 import { describe, it, expect } from 'test-anywhere';
 
@@ -39,6 +38,25 @@ const DOCKER_LINE =
   'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu jammy stable\n';
 
 /**
+ * POSIX path helpers: apt fixtures are POSIX-only, so the fixture must not use
+ * the platform `path` module (Windows would derive `\etc\apt` directories and
+ * never match the POSIX keys the registries module produces).
+ */
+function dirName(target) {
+  const index = target.lastIndexOf('/');
+  return index <= 0 ? '/' : target.slice(0, index);
+}
+
+function baseName(target) {
+  const index = target.lastIndexOf('/');
+  return index === -1 ? target : target.slice(index + 1);
+}
+
+function joinPath(...parts) {
+  return parts.join('/').replace(/\/{2,}/g, '/');
+}
+
+/**
  * In-memory environment adapter: files are a flat path→content map and
  * directories are derived from file paths, so a missing directory simply has
  * no files under it. Commands are keyed by their joined argv.
@@ -52,10 +70,10 @@ function fakeEnv({
   const contents = new Map(Object.entries(files));
   const dirs = new Set();
   for (const file of contents.keys()) {
-    let parent = dirname(file);
-    while (parent !== dirname(parent)) {
+    let parent = dirName(file);
+    while (parent !== dirName(parent)) {
       dirs.add(parent);
-      parent = dirname(parent);
+      parent = dirName(parent);
     }
   }
   return {
@@ -68,9 +86,9 @@ function fakeEnv({
     list: (dir) => {
       const entries = [];
       for (const [file] of contents) {
-        if (dirname(file) === dir) {
+        if (dirName(file) === dir) {
           entries.push({
-            name: basename(file),
+            name: baseName(file),
             path: file,
             type: 'file',
             mtimeMs: 0,
@@ -78,9 +96,9 @@ function fakeEnv({
         }
       }
       for (const child of dirs) {
-        if (dirname(child) === dir) {
+        if (dirName(child) === dir) {
           entries.push({
-            name: basename(child),
+            name: baseName(child),
             path: child,
             type: 'dir',
             mtimeMs: 0,
@@ -455,7 +473,7 @@ describe('apply', () => {
       const written = fs.files.get('/etc/apt/sources.list');
       expect(written).toContain('jammy main restricted universe multiverse');
       expect(written.endsWith('\n')).toBe(true);
-      expect(fs.files.get(join(result.backupRoot, 'sources.list'))).toBe(
+      expect(fs.files.get(joinPath(result.backupRoot, 'sources.list'))).toBe(
         '# emptied\n'
       );
       expect(result.auditFile).toMatch(/\.json$/);
@@ -496,9 +514,9 @@ describe('apply', () => {
       expect(result.ok).toBe(true);
       expect(fs.removed).toContain('/etc/apt/sources.list.d/docker.list');
       expect(fs.removed).toContain('/etc/apt/keyrings/docker.asc');
-      expect(fs.files.get(join(result.backupRoot, 'docker.list'))).toContain(
-        'download.docker.com'
-      );
+      expect(
+        fs.files.get(joinPath(result.backupRoot, 'docker.list'))
+      ).toContain('download.docker.com');
     } finally {
       removeRoot(auditDir);
     }
