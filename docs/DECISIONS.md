@@ -267,10 +267,19 @@ These constraints from earlier dss work still apply to the audit PR:
 - Audit corpus collected: 54 issues (all closed) with comments, 39 merged PRs
   plus closed PR #94, 253 commits, changelog/README/docs/tags.
 - Cargo build succeeded; `formal-ai` v0.359.9 debug binary runs.
-- The Rust formal-ai server runs on `127.0.0.1:8080` with `--agent-mode` and
-  answers `hi` with "Hi, how may I help you?" (the T0 expectation).
-- Branches created: dss `requirements-audit`, formal-ai
-  `orchestrated-requirements-audit`. Draft pull requests are opened from these.
+- **Infrastructure is set up (T0 verified end-to-end):**
+  - The Rust formal-ai server runs on `127.0.0.1:8080` with `--agent-mode` and
+    answers `hi` with "Hi, how may I help you?".
+  - The JavaScript formal-ai server runs on `127.0.0.1:8081` with `--agent-mode`
+    and answers identically (for debugging JavaScript changes).
+  - The global opencode config was wired with `formal-ai with --global opencode`
+    (provider `formalai`, baseURL `http://127.0.0.1:8080/api/openai/v1`), and
+    `opencode run -m formalai/formal-ai "hi"` returns the greeting.
+  - The OpenCode temporary-config bug was verified (daemon ignores
+    `OPENCODE_CONFIG_CONTENT`; `--standalone` honours it) and reported upstream
+    at `anomalyco/opencode` issue #70374.
+- Branches and draft pull requests are open and inspectable: dss `requirements-audit`
+  → PR #95; formal-ai `orchestrated-requirements-audit` → PR #1710.
 
 ## Roadmap
 
