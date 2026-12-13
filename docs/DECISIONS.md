@@ -328,6 +328,22 @@ maintenance that follows JavaScript, not a Rust-first rule.
 `parity/features.json` policy. start's parity gate carries a JavaScript-first
 escape hatch (tracked Rust-parity backlog) so JavaScript lands first.
 
+## Addendum (2026-12-13): ES-modules-first + bun-first is critical (D78)
+
+**Decision.** All three projects (dss, formal-ai, start) use **bun-first**,
+**JavaScript-first** and **ES-modules-first** for every change: bun as runtime and
+package manager, JavaScript as the source of truth, `.mjs` ESM (`import`) as the
+module format. We never fall back to `.cjs` / CommonJS (`require`), never use
+`node`/`npm` where `bun` works, and never start a change in Rust. CI/CD enforces
+this so a change cannot silently degrade to the old stack.
+
+**Enforcement.** bun-first via `scripts/check-package-manager.mjs`; JS-first via
+`scripts/check-javascript-first.mjs` (start) and the JavaScript-stage gate; ESM via
+lint `sourceType: 'module'` plus a guard rejecting CommonJS `require()` in `.mjs`
+and new `.cjs` files. Legacy `.cjs` (fixtures, experiments, Electron examples) are
+grandfathered, not a model for new work. Full statement: formal-ai
+`REQUIREMENTS-TRACKING.md` **D78**.
+
 ## Addendum (2026-12-13): Layer-3 attribution verification of the audit
 
 The audit doctrine is "merged/closed does not mean delivered": a requirement is
@@ -357,3 +373,32 @@ right):
 Every corrected block keeps `- Status: delivered`; `scripts/check-requirements.mjs`
 still reports all 54 delivered. The corrections are attribution honesty only —
 no requirement was downgraded, because each was verified present in code.
+
+## Addendum (2026-12-13): natural language mode executes tasks, and the meta-loop
+
+Natural language mode (`$`/`s`) now **executes** tasks, not only describes them:
+a configured agent target receives the task with the agentic tool set
+(`read_file`, `write_file`, `run_shell_command`), Formal AI plans the tool calls,
+the client executes them in the working directory and feeds the results back
+until the target stops planning. Every round and executed call is logged
+byte-exact.
+
+The development process for the three pull requests (dss #95, formal-ai #1710,
+start #291) is the meta-loop, recorded verbatim in formal-ai
+`docs/architect-notes/2026-12-13-natural-language-mode-executes-and-the-meta-loop.md`
+and summarized in formal-ai `docs/development/meta-loop-development.md`:
+
+1. **`$`/`s` first — for everything**, including the repairs. Reading, editing,
+   every shell command and every tool call are natural-language tasks run through
+   `$`/`s`; the orchestrator does not use its own tools for the work.
+2. **Manual fallback only when `$`/`s` fails**, and the failure is logged, not
+   hidden. The fallback is temporary while the gap is fixed.
+3. **Always accumulate the dataset, no exception.** Every `$`/`s` run is logged
+   byte-exact into `natural-language-data/` and committed into the formal-ai pull
+   request. Failed runs are the backlog.
+4. **Batches.** Finish the current fixing batch, then take the next; collection
+   runs continuously throughout each batch.
+5. **Fix order.** Fix the start-command interface first, then fix Formal AI to be
+   less gapped compared to the Qwen subagent.
+6. **The only goal.** Formal AI fully stabilized and not worse than Qwen on
+   coding tasks, across the three pull requests.
