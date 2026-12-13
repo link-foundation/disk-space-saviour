@@ -29,7 +29,7 @@ import {
 import { createIssue, ghAvailable, searchIssues, GAPS_REPO } from './github.js';
 import { reportToLino } from './lino.js';
 import { resolveGoal, resolveOptions } from './options.js';
-import { formatAudit } from './report.js';
+import { formatAudit, formatScanDiagnostics } from './report.js';
 import { registries } from './registries.js';
 import { scan, hasValidIntegrity, sealReport } from './scan.js';
 import { usage } from './usage.js';
@@ -611,6 +611,12 @@ class Cli {
     }
     this.print(values, report);
     if (!values.json) {
+      const diagnostics = formatScanDiagnostics(report, {
+        verbose: values.verbose,
+      });
+      if (diagnostics) {
+        this.io.stderr(diagnostics);
+      }
       if (audit.file) {
         this.io.stderr(`Audit log: ${audit.file}`);
       }
@@ -726,11 +732,7 @@ class Cli {
         if (result.report.aborted) {
           return this.printScan(result.report, options, values);
         }
-        this.print(values, result.audit);
-        return result.audit.aborted ||
-          result.audit.entries.some((entry) => entry.status === 'failed')
-          ? 1
-          : 0;
+        return this.printClean(result.audit, values);
       }
     }
     const report = await this.loadReport(options, values);
@@ -740,7 +742,18 @@ class Cli {
     const audit = await this.consent(values, (extra) =>
       this.api.clean(report, { ...options, ...extra })
     );
+    return this.printClean(audit, values);
+  }
+
+  printClean(audit, values) {
     this.print(values, audit);
+    if (
+      audit.dryRun &&
+      !values.json &&
+      (values['dry-run'] || !this.io.interactive)
+    ) {
+      this.io.stderr(formatAudit(audit, { verbose: values.verbose }));
+    }
     return audit.aborted ||
       audit.entries.some((entry) => entry.status === 'failed')
       ? 1

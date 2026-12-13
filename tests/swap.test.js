@@ -249,11 +249,18 @@ describe('swap history', () => {
           { stateDir, now: NOW, procRoot: proc, disk: { free: 100 * GIB } }
         );
         expect(swap.growth).toBe(null);
+        expect(swap.platform).toBe('linux');
+        expect(swap.attribution).toContain('VmSwap');
+        expect(swap.advice).toMatch(/managed by the kernel/);
+        expect(swap.holders[0].swappedBytes).toBe(2.5 * GIB);
         expect([swap.holders[0].pid, swap.holders[0].command]).toEqual([
           42,
           'claude',
         ]);
         expect(swap.warnings[0]).toMatch(/is 75% full/);
+        expect(swap.warnings.join('\n')).not.toMatch(
+          /macOS|adds swap files|its disk space/
+        );
         expect(swap.warnings[1]).toMatch(/claude \(pid 42\)/);
         expect(swap.warnings[2]).toMatch(/claude --resume/);
       } finally {

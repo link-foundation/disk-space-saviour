@@ -15,6 +15,7 @@ import { scanDocker } from './docker/scan.js';
 import { LocalEnv } from './env/local.js';
 import { configureScanPolicy } from './env/policy.js';
 import { configureCacheRoots } from './env/cache-roots.js';
+import { processInspection } from './env/inspection.js';
 import {
   CONTAINER_ROOTS,
   finishScope,
@@ -79,6 +80,7 @@ const RESCAN_OPTIONS = new Set([
   'removeImages',
   'allowDirtyRepos',
   'allowDirtyContainers',
+  'ignoreUnreadable',
   'noNative',
   'journalKeep',
   'env',
@@ -140,22 +142,7 @@ function unchangedDiscoveryScope(report, input) {
   );
 }
 
-/** Rebuild scanner-derived actions when a report came from JSON or changed. */
-export async function revalidateReport(saved, input = {}) {
-  if (trustedReports.get(saved) === safetySnapshot(saved)) {
-    return saved;
-  }
-  saved = saved.report?.schema === REPORT_SCHEMA ? saved.report : saved;
-  if (
-    unchangedDiscoveryScope(saved, input) &&
-    (await authenticatedReport(
-      saved,
-      input.cacheDir,
-      input.now?.() ?? Date.now()
-    ))
-  ) {
-    return sealReport(saved);
-  }
+function reportRescanScope(saved, input, inspectionChanged) {
   const scope = Object.fromEntries(
     [
       'roots',
@@ -166,14 +153,56 @@ export async function revalidateReport(saved, input = {}) {
       'docker',
       'dockerDepth',
       'maxDepth',
+      'ignoreUnreadable',
     ].map((name) => [name, saved.options?.[name]])
   );
+  if (inspectionChanged) {
+    for (const name of [
+      'only',
+      'exclude',
+      'minSize',
+      'staleAge',
+      'inactive',
+      'noNative',
+      'journalKeep',
+    ]) {
+      scope[name] = saved.options?.[name];
+    }
+    scope.ignoreUnreadable = Boolean(input.ignoreUnreadable);
+    scope.env = scannedEnvironment(saved);
+  }
   for (const [key, value] of Object.entries(input)) {
     if (RESCAN_OPTIONS.has(key) && value !== undefined && value !== null) {
       scope[key] = value;
     }
   }
-  const current = await scan(scope);
+  return scope;
+}
+
+/** Rebuild scanner-derived actions when a report came from JSON or changed. */
+export async function revalidateReport(saved, input = {}) {
+  saved = saved.report?.schema === REPORT_SCHEMA ? saved.report : saved;
+  const inspectionChanged =
+    Boolean(input.ignoreUnreadable) !==
+    Boolean(saved.options?.ignoreUnreadable);
+  if (!inspectionChanged) {
+    if (trustedReports.get(saved) === safetySnapshot(saved)) {
+      return saved;
+    }
+    if (
+      unchangedDiscoveryScope(saved, input) &&
+      (await authenticatedReport(
+        saved,
+        input.cacheDir,
+        input.now?.() ?? Date.now()
+      ))
+    ) {
+      return sealReport(saved);
+    }
+  }
+  const current = await scan(
+    reportRescanScope(saved, input, inspectionChanged)
+  );
   const selected = new Set((saved.items ?? []).map((item) => item.id));
   current.items = current.items.filter((item) => selected.has(item.id));
   current.totals = tierTotals(current.items);
@@ -246,6 +275,7 @@ function abortExpiredBudget(controller, error) {
 }
 
 export async function scanEnvironment(env, options, extra = {}) {
+  const errors = extra.errors ?? [];
   const controller = new AbortController();
   const abort = () => controller.abort(options.signal.reason);
   options.signal?.addEventListener('abort', abort, { once: true });
@@ -275,6 +305,10 @@ export async function scanEnvironment(env, options, extra = {}) {
       status: env.scanStatus,
     });
   env.scanStatus = 'scanning';
+  env.accessErrors = new Map();
+  env.scanNotes = [];
+  env.unreadableProcesses = [];
+  env.probeHint = null;
   const interval = setInterval(progress, 5000);
   try {
     return await environmentScope(
@@ -285,7 +319,7 @@ export async function scanEnvironment(env, options, extra = {}) {
         return scanEnvironmentScoped(
           env,
           options,
-          extra,
+          { ...extra, errors },
           found,
           completed,
           (name) => {
@@ -303,7 +337,7 @@ export async function scanEnvironment(env, options, extra = {}) {
       : controller.signal.aborted
         ? 'budget-exceeded'
         : 'error';
-    (extra.errors ?? []).push({ env: env.id, scanner, message: error.message });
+    errors.push({ env: env.id, scanner, message: error.message });
     const items = [...found.values()];
     for (const item of items) {
       if (options.signal?.aborted || !completed.has(item.id)) {
@@ -317,6 +351,7 @@ export async function scanEnvironment(env, options, extra = {}) {
     clearInterval(interval);
     options.signal?.removeEventListener('abort', abort);
     progress();
+    await recordAccessReport(env, errors);
   }
 }
 
@@ -334,7 +369,7 @@ async function scanEnvironmentScoped(
   completed,
   stage
 ) {
-  const errors = extra.errors ?? [];
+  const { errors } = extra;
   const context = await environmentTimings(env).measure('context', () =>
     environmentContext(env, options, extra)
   );
@@ -361,7 +396,7 @@ async function scanEnvironmentScoped(
           createdAt: new Date(options.now()).toISOString(),
           host: { env: env.id, label: env.label, platform: env.platform },
           options: reportOptions(options),
-          environments: [envDescriptor(env, 0, [])],
+          environments: [envDescriptor(env, options)],
           items: filterItems(items, options, [], env.path),
           totals: tierTotals(items),
           errors: [],
@@ -420,7 +455,6 @@ async function scanEnvironmentScoped(
       block(item, env.scanPolicy.removalReason(target));
     }
   }
-  await recordAccessReport(env, errors);
   env.scanStatus = incomplete ? 'error' : 'complete';
   return items;
 }
@@ -441,8 +475,12 @@ function accessErrorReport(env) {
 
 async function recordAccessReport(env, errors) {
   const access = await accessErrorReport(env);
-  for (const message of access.errors) {
-    errors.push({ env: env.id, scanner: 'filesystem', message });
+  for (const error of access.errors) {
+    errors.push({
+      env: env.id,
+      scanner: 'filesystem',
+      ...(typeof error === 'string' ? { message: error } : error),
+    });
   }
   for (const message of access.notes) {
     env.scanNotes?.push(message);
@@ -602,14 +640,14 @@ function sharedItems(items, options, pathApi) {
   }));
 }
 
-function envDescriptor(env, depth, chain) {
+function envDescriptor(env, options) {
   return {
     id: env.id,
     label: env.label,
     kind: env.kind,
-    depth,
-    chain,
-    hint: env.probeHint ?? null,
+    depth: 0,
+    chain: [],
+    ...processInspection(env, options),
     scanStatus: env.scanStatus ?? null,
     scope: env.scanScope ?? null,
     layerSource: env.writableLayer?.source ?? null,
@@ -739,7 +777,7 @@ export async function scan(input = {}) {
       options,
       env,
       items: [],
-      environments: [envDescriptor(env, 0, [])],
+      environments: [envDescriptor(env, options)],
       docker: null,
       errors: [{ env: env.id, scanner: 'context', message: error.message }],
       startedAt: options.now(),
@@ -793,7 +831,7 @@ async function scanScoped(input) {
     env.path
   );
   const shared = sharedItems(hostItems, options, env.path);
-  const environments = [envDescriptor(env, 0, [])];
+  const environments = [envDescriptor(env, options)];
   for (const inner of docker?.environments ?? []) {
     environments.push(inner);
   }

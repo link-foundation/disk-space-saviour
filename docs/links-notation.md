@@ -68,8 +68,9 @@ deep nesting, live in `tests/issue-76-links-notation.test.js`.
 Links Notation is the default human-readable output for `dss scan`,
 `dss clean` and `dss usage` (#76). `--json` remains available and unchanged
 for existing schemas; the JSON schema (`REPORT_SCHEMA`) is untouched.
-Operational notes (audit-log location, next-step hints) go to stderr, so
-stdout always parses as a single Links Notation document.
+Terminal diagnostics go to stderr, including skipped scan coverage, blocking
+reasons when every reclaimable tier is zero, and the cleanup dry-run preview.
+Stdout still parses as a single Links Notation document.
 
 ## Gaps (#74)
 

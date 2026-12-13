@@ -85,7 +85,7 @@ export async function retryProcessOwners(executor, evidence) {
   return { paths: evidence.paths, unreadable: [...unresolved.values()] };
 }
 
-export function inspectionHint(unreadable) {
+export function inspectionHint(unreadable, ignored = false) {
   if (!unreadable.length) {
     return null;
   }
@@ -96,5 +96,26 @@ export function inspectionHint(unreadable) {
         `${proc.name || 'unknown'} pid ${proc.pid} uid ${proc.uid ?? '?'} gid ${proc.gid ?? '?'}`
     )
     .join('; ');
-  return `${unreadable.length} processes are unreadable (${identities}). Activity uncertainty is scoped to each process's arguments, ownership, daemon storage and the tools that use each cache; --ignore-unreadable skips it. Inspect as the owning UID/GID (setpriv), or grant CAP_SYS_PTRACE for read-only inspection; root alone may lack that capability.`;
+  const count = unreadable.length;
+  const handling = ignored
+    ? 'The --ignore-unreadable option waives activity uncertainty for these processes.'
+    : 'Caches they may use are kept. Pass --ignore-unreadable to waive this activity uncertainty.';
+  return `Open-file inspection was denied for ${count} ${count === 1 ? 'process' : 'processes'} (${identities}). ${handling} To inspect their open files, scan as the owning UID/GID or with CAP_SYS_PTRACE.`;
+}
+
+export function processInspection(env, options) {
+  const unreadable = env.unreadableProcesses ?? [];
+  const ignored = Boolean(options.ignoreUnreadable);
+  return {
+    hint: inspectionHint(unreadable, ignored) ?? env.probeHint ?? null,
+    ...(unreadable.length > 0
+      ? {
+          unreadableProcesses: {
+            count: unreadable.length,
+            category: 'permission-denied',
+            ignored,
+          },
+        }
+      : {}),
+  };
 }

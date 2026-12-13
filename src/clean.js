@@ -310,11 +310,7 @@ export class Cleaner {
     entry.paths = [...fresh.item.paths];
     entry.pathCount = fresh.item.paths.length;
     if (this.options.dryRun) {
-      entry.status = 'planned';
-      const preview = await this.#shellPreview(ctx, item);
-      if (preview?.length > 0) {
-        entry.shellPreview = preview;
-      }
+      await this.#preview(ctx, fresh, entry);
       return;
     }
     await this.timings.measure('health', () =>
@@ -335,6 +331,28 @@ export class Cleaner {
     );
     if (lost && !entry.reason) {
       entry.reason = lost;
+    }
+  }
+
+  async #preview(ctx, { item, usages }, entry) {
+    entry.status = 'planned';
+    if (item.action?.type === 'remove') {
+      entry.path = entry.paths[0] ?? entry.path;
+      entry.plannedPaths = entry.paths.map((path) => {
+        const usage = usages?.get(path);
+        return {
+          path,
+          allocatedBytes: usage?.errors
+            ? null
+            : (usage?.allocatedBytes ?? usage?.bytes ?? null),
+        };
+      });
+    } else if (item.action?.type === 'command') {
+      entry.command = item.action.argv.join(' ');
+    }
+    const preview = await this.#shellPreview(ctx, item);
+    if (preview?.length > 0) {
+      entry.shellPreview = preview;
     }
   }
 
@@ -489,7 +507,7 @@ export class Cleaner {
     }
     return safety
       ? { reason: safety }
-      : this.#withoutOpenPaths(ctx, fresh, usages);
+      : { ...this.#withoutOpenPaths(ctx, fresh, usages), usages };
   }
 
   /**
@@ -513,7 +531,7 @@ export class Cleaner {
       item: {
         ...item,
         paths,
-        bytes: sumBytes(usages, paths),
+        bytes: selectionBytes(usages, paths).bytes,
         action: { ...item.action, paths },
       },
       skipped,

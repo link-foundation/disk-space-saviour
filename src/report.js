@@ -101,8 +101,9 @@ function blockedSection(report, options) {
     return [];
   }
   const lines = [];
+  const showEnv = manyEnvironments(report);
   for (const item of items.sort((a, b) => b.bytes - a.bytes)) {
-    lines.push(itemLine(item, manyEnvironments(report)));
+    lines.push(itemLine(item, showEnv));
     for (const blocker of item.blockers) {
       lines.push(`      blocked: ${blocker}`);
     }
@@ -361,7 +362,7 @@ function totalsSection(report) {
     : '';
   return [
     '',
-    `Reclaimable (cumulative): ${parts.join(' · ')}${consent}; blocked ${formatBytes(report.totals.blocked.bytes)}`,
+    `Reclaimable (cumulative): ${parts.join(' · ')}${consent}; blocked ${formatBytes(report.totals.blocked?.bytes ?? 0)}`,
   ];
 }
 
@@ -447,9 +448,15 @@ function swapLines(swap, platform) {
   if (!swap) {
     return [];
   }
-  const managed = platform === 'darwin' ? 'managed by macOS' : 'kernel-managed';
+  platform = swap.platform ?? platform;
+  const managed =
+    platform === 'darwin'
+      ? ' (managed by macOS)'
+      : platform === 'linux'
+        ? ' (kernel-managed)'
+        : '';
   return [
-    `Swap: ${formatBytes(swap.used)} used of ${formatBytes(swap.total)} (${managed})`,
+    `Swap: ${formatBytes(swap.used)} used of ${formatBytes(swap.total)}${managed}`,
     ...(swap.warnings ?? []).map((warning) => `WARNING: ${warning}`),
     swap.attribution,
     ...swap.holders.map((holder) => `  ${holderLine(holder)}`),
@@ -488,6 +495,37 @@ function environmentStatusLines(env) {
   return lines;
 }
 
+function noReclaimableSpace(report) {
+  return TIERS.every((tier) => report.totals?.[tier]?.bytes === 0);
+}
+
+function blockedLimit(report, verbose) {
+  return verbose || noReclaimableSpace(report) ? Infinity : DEFAULT_LIMIT;
+}
+
+/** Terminal diagnostics while stdout remains a structured report. */
+export function formatScanDiagnostics(report, options = {}) {
+  const limit = blockedLimit(report, options.verbose);
+  const lines = [
+    ...swapLines(report.environments[0]?.swap, report.host?.platform),
+    ...report.environments.flatMap(environmentStatusLines),
+    ...(report.notes ?? []).map((note) => `  ${note}`),
+    ...errorsSection(report.errors),
+  ];
+  if (limit === Infinity) {
+    lines.push(...blockedSection(report, { limit }));
+  }
+  if (noReclaimableSpace(report)) {
+    for (const tier of TIERS) {
+      lines.push(...tierSection(report, tier, { limit }));
+    }
+  }
+  if (TIERS.every((tier) => report.totals?.[tier])) {
+    lines.push(...totalsSection(report));
+  }
+  return lines.join('\n').trim();
+}
+
 /**
  * Renders a scan report.
  * @param {object} report
@@ -507,7 +545,9 @@ export function formatReport(report, options = {}) {
     lines.push(...tierSection(report, tier, { limit }));
   }
   lines.push(...report.environments.flatMap(environmentStatusLines));
-  lines.push(...blockedSection(report, { limit }));
+  lines.push(
+    ...blockedSection(report, { limit: blockedLimit(report, options.verbose) })
+  );
   lines.push(...sharedSection(report.shared));
   if (report.notes?.length) {
     lines.push('', 'NOTES', ...report.notes.map((note) => `  ${note}`));
@@ -534,6 +574,29 @@ function entryLine(entry) {
   const reason = entry.reason ? `  (${entry.reason})` : '';
   const location = entry.path ?? entry.description;
   return `  ${entry.status.padEnd(7)} ${pad(size, 10)}  ${entry.rule}  ${location}${reason}`;
+}
+
+function plannedEntryLines(entry) {
+  if (entry.status !== 'planned') {
+    return [entryLine(entry)];
+  }
+  const lines = [entryLine(entry)];
+  for (const { path, allocatedBytes } of entry.plannedPaths ?? []) {
+    const size =
+      allocatedBytes === null
+        ? 'size unknown'
+        : `${formatBytes(allocatedBytes)} allocated`;
+    lines.push(`      would remove  ${size}  ${JSON.stringify(path)}`);
+  }
+  if (entry.command) {
+    lines.push(`      would run  ${entry.command}`);
+  }
+  for (const skipped of entry.skippedPaths ?? []) {
+    lines.push(
+      `      kept  ${JSON.stringify(skipped.path)}  (${skipped.reason})`
+    );
+  }
+  return lines;
 }
 
 function statusCounts(env) {
@@ -663,24 +726,32 @@ export function incompleteScanLines(incomplete) {
   );
 }
 
-export function formatAudit(audit, options = {}) {
-  const limit = options.verbose ? Infinity : DEFAULT_LIMIT * 2;
-  const mode = audit.dryRun ? 'dry run, nothing was deleted' : 'deleting';
-  const shown = options.verbose
-    ? audit.entries
-    : audit.entries.filter((entry) => entry.status !== 'skipped');
+function auditEntryLines(audit, verbose) {
+  if (audit.dryRun) {
+    return audit.entries.flatMap(plannedEntryLines);
+  }
+  if (verbose) {
+    return audit.entries.map(entryLine);
+  }
+  const shown = audit.entries.filter((entry) => entry.status !== 'skipped');
+  const lines = limited(shown.map(entryLine), DEFAULT_LIMIT * 2);
   const hidden = audit.entries.length - shown.length;
+  if (hidden > 0) {
+    lines.push(`  ${hidden} skipped (use --verbose to list them)`);
+  }
+  return lines;
+}
+
+export function formatAudit(audit, options = {}) {
+  const mode = audit.dryRun ? 'dry run, nothing was deleted' : 'deleting';
   const lines = [
     `disk-space-saviour ${audit.command} (${mode})`,
     ...emergencyLines(audit),
     '',
-    ...limited(shown.map(entryLine), limit),
+    ...auditEntryLines(audit, options.verbose),
   ];
   if (audit.aborted) {
     lines.push(`  cleanup aborted: ${audit.error ?? 'interrupted'}`);
-  }
-  if (hidden > 0) {
-    lines.push(`  ${hidden} skipped (use --verbose to list them)`);
   }
   lines.push(...shellLines(audit));
   lines.push(
