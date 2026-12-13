@@ -121,6 +121,7 @@ async function readDarwin(env) {
   ]);
   return {
     ...swap,
+    platform: 'darwin',
     holders: top.code === 0 ? parseMemoryHolders(top.stdout) : [],
     attribution:
       'Largest memory consumers (memory includes compressed and swapped pages); macOS does not expose per-process swap ownership here.',
@@ -138,6 +139,7 @@ async function readLinux(procRoot) {
   }
   return {
     ...swap,
+    platform: 'linux',
     holders: await linuxHolders(procRoot),
     attribution:
       'Processes with the most swapped memory (VmSwap in /proc/<pid>/status), then the most resident memory.',
@@ -241,6 +243,7 @@ function holderSummary(holder) {
  * @returns {string[]}
  */
 export function swapWarnings(swap, disk) {
+  const linux = swap.platform === 'linux';
   const reasons = [];
   if (swap.growth && swap.growth.usedBytes >= GROWTH_WARNING_BYTES) {
     reasons.push(
@@ -249,10 +252,10 @@ export function swapWarnings(swap, disk) {
   }
   if (swap.total > 0 && swap.used >= GIB && swap.used >= 0.75 * swap.total) {
     reasons.push(
-      `is ${Math.round((100 * swap.used) / swap.total)}% full, so the system adds swap files on disk when memory demand grows`
+      `is ${Math.round((100 * swap.used) / swap.total)}% full${linux ? '' : ', so the system adds swap files on disk when memory demand grows'}`
     );
   }
-  if (disk && swap.used >= GIB && disk.free < swap.used) {
+  if (!linux && disk && swap.used >= GIB && disk.free < swap.used) {
     reasons.push(
       `has only ${formatBytes(disk.free)} of free disk to grow into, less than the ${formatBytes(swap.used)} already used`
     );
@@ -275,7 +278,7 @@ export function swapWarnings(swap, disk) {
   const warnings = [`Swap ${reasons.join('; ')}.`];
   if (named.length > 0) {
     warnings.push(
-      `Memory held by: ${named.map(holderSummary).join('; ')}. Quitting or restarting them frees that swap and its disk space.`
+      `Memory held by: ${named.map(holderSummary).join('; ')}. Quitting or restarting them frees that swap${linux ? '' : ' and its disk space'}.`
     );
   }
   if (named.some(isAgent)) {

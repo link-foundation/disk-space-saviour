@@ -21,6 +21,7 @@
  */
 
 import { backupDirectory } from '../audit.js';
+import { processInspection } from '../env/inspection.js';
 import { ShellEnv } from '../env/shell.js';
 import { checkSignal, signalExecutor } from '../env/scope.js';
 import { containerExecutor, trace } from '../exec.js';
@@ -633,7 +634,7 @@ class DockerScan {
     Object.assign(descriptor, {
       scanStatus: env.scanStatus,
       scope: env.scanScope ?? null,
-      hint: env.probeHint ?? null,
+      ...processInspection(env, this.options),
       layerSource: env.writableLayer?.source ?? null,
       timings: env.timings?.toJSON() ?? [],
     });

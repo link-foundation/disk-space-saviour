@@ -3,6 +3,13 @@ import { clean } from './clean.js';
 import { scan } from './scan.js';
 
 export async function cleanDuringScan(options) {
+  if (options.dryRun) {
+    const report = await scan(options);
+    return {
+      report,
+      audit: report.aborted ? null : await clean(report, options),
+    };
+  }
   const entries = [];
   const health = [];
   const filesystems = [];

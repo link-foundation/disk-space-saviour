@@ -122,6 +122,7 @@ export function scopeKey(options) {
     'removeImages',
     'allowDirtyRepos',
     'allowDirtyContainers',
+    'ignoreUnreadable',
   ];
   return createHash('sha256')
     .update(JSON.stringify(names.map((name) => [name, options[name]])))

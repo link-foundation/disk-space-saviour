@@ -486,7 +486,7 @@ export class LivenessProbe {
    */
   async resolve(paths) {
     await this.#resolveAgentSessions(paths);
-    if (this.env.unreadableProcesses?.length) {
+    if (!this.ignoreUnreadable && this.env.unreadableProcesses?.length) {
       const missing = [
         ...new Set(
           paths.flatMap((target) => [

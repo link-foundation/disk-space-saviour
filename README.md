@@ -54,8 +54,11 @@ Run `dss clean --tier safe` to see the plan, add --yes to delete.
 
 `dss clean` without `--yes` asks on a terminal. When nobody can answer
 (CI, agents, pipes), it prints the plan, deletes nothing, and says
-`Dry run: pass --yes to delete non-interactively.` Add `--json` to any
-command to get the report or audit log as JSON (`dss scan --json`).
+`Dry run: pass --yes to delete non-interactively.` The preview lists each
+direct removal path and its allocated size. The estimated reclaimable total
+accounts for hard links. For native cleanup it shows the command that would
+run. The preview goes to stderr alongside structured Links Notation on
+stdout. Add `--json` to get the report or audit log as JSON (`dss scan --json`).
 
 ## Commands
 
@@ -91,7 +94,9 @@ Run `dss --help` for every option. The most useful ones:
 - `--ignore-unreadable` skips the uncertainty check for processes whose open
   files dss cannot inspect (root daemons when dss runs as a normal user).
   Ownership, command arguments, open files of readable processes, daemon
-  storage and Git state still block deletion.
+  storage and Git state still block deletion. Scans report inaccessible
+  paths separately. Inspect those paths with an account that has read and
+  directory search permissions.
 - `--scanner NAME` restricts scanning to `projects`, `global`, `versions`,
   `agents` or `system`.
 - `--report FILE` limits cleaning to items in a saved `dss scan --json`

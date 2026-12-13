@@ -252,39 +252,48 @@ export class LocalEnv {
       );
   }
 
-  recordAccessError(target, error) {
+  recordAccessError(target, error, privateEntry = false) {
     if (!['EACCES', 'EPERM'].includes(error.code)) {
       return;
     }
     this.accessErrors ??= new Map();
     const advice =
       this.platform === 'darwin' && /Safari|WebKit/.test(target)
-        ? '; grant Full Disk Access to the terminal running dss'
-        : '';
-    this.accessErrors.set(
-      target,
-      `cannot inspect ${target}: ${error.code}${advice}`
-    );
+        ? 'Grant Full Disk Access to the terminal running dss.'
+        : 'Check read and directory search permissions or scan as the owner.';
+    this.accessErrors.set(target, {
+      path: target,
+      code: error.code,
+      category: 'permission-denied',
+      message: `Skipped ${target} (permission denied, ${error.code}). ${advice}`,
+      privateEntry,
+    });
   }
 
   /**
    * Access errors as report messages. Paths inside a directory this user
    * cannot enter collapse into one line: nothing inside such a directory
    * can be deleted by this user, so no candidate hides there.
-   * @returns {Promise<string[]>}
+   * @returns {Promise<{errors: object[], notes: string[]}>}
    */
   async accessErrorReport() {
     const errors = [];
     const notes = [];
     const foreign = new Set();
-    for (const [target, message] of this.accessErrors ?? []) {
+    for (const [target, { privateEntry, ...error }] of this.accessErrors ??
+      []) {
+      if (privateEntry) {
+        foreign.add(target);
+        continue;
+      }
       const parent = path.dirname(target);
-      const enterable = await fsp
+      const io = this.options.fileFs?.access ? this.options.fileFs : fsp;
+      const enterable = await io
         .access(parent, fsConstants.X_OK)
         .then(() => true)
-        .catch(() => false);
+        .catch((error) => !['EACCES', 'EPERM'].includes(error.code));
       if (enterable) {
-        errors.push(message);
+        errors.push(error);
       } else {
         foreign.add(parent);
       }
@@ -292,7 +301,7 @@ export class LocalEnv {
     if (foreign.size > 0) {
       const [example] = [...foreign].sort();
       notes.push(
-        `skipped ${foreign.size} ${foreign.size === 1 ? 'directory' : 'directories'} this user cannot enter, such as ${example}; nothing inside can be deleted without their owner's rights`
+        `Skipped ${foreign.size} ${foreign.size === 1 ? 'directory' : 'directories'} because this user lacks access (for example ${example}). Scan as the owner to inspect these directories.`
       );
     }
     return { errors, notes };
@@ -300,7 +309,7 @@ export class LocalEnv {
 
   async accessErrorMessages() {
     const { errors, notes } = await this.accessErrorReport();
-    return [...errors, ...notes];
+    return [...errors.map((error) => error.message), ...notes];
   }
 
   async #lstat(target) {
@@ -411,8 +420,8 @@ export class LocalEnv {
         withFileTypes: true,
       });
     } catch (error) {
-      if (!(await this.#foreignTempEntry(dir))) {
-        this.recordAccessError(dir, error);
+      if (['EACCES', 'EPERM'].includes(error.code)) {
+        this.recordAccessError(dir, error, await this.#foreignTempEntry(dir));
       }
       return [];
     }
@@ -691,7 +700,10 @@ export class LocalEnv {
     } else {
       const errors = this.accessErrors?.size ?? 0;
       entries = await this.list(dir, { discovery: true });
-      if ((this.accessErrors?.size ?? 0) === errors) {
+      if (
+        (this.accessErrors?.size ?? 0) === errors &&
+        !this.accessErrors?.has(dir)
+      ) {
         this.scanIndex?.set(key, fingerprint, entries);
       }
     }

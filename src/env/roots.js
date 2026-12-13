@@ -124,12 +124,13 @@ export function finishScope(env, ranProjects) {
   }
   const denied = new Set(env.accessErrors?.keys() ?? []);
   for (const root of scope.roots) {
+    if (denied.has(root.path) && ['pending', 'absent'].includes(root.status)) {
+      root.status = 'inaccessible';
+    }
     if (root.status !== 'pending') {
       continue;
     }
-    if (denied.has(root.path)) {
-      root.status = 'inaccessible';
-    } else if (!ranProjects) {
+    if (!ranProjects) {
       root.status = 'not-searched';
     } else {
       root.status = env.scanStatus === 'complete' ? 'searched' : 'partial';

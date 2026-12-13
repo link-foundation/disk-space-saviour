@@ -170,15 +170,20 @@ describe('who keeps a path busy', () => {
         const error = Object.assign(new Error('denied'), { code: 'EACCES' });
         env.recordAccessError(path.join(locked, 'ms-playwright'), error);
         env.recordAccessError(path.join(root, 'Sandbox'), error);
-        expect(await env.accessErrorMessages()).toEqual([
-          `cannot inspect ${path.join(root, 'Sandbox')}: EACCES`,
-          `skipped 1 directory this user cannot enter, such as ${locked}; nothing inside can be deleted without their owner's rights`,
-        ]);
+        const denied = path.join(root, 'Sandbox');
+        const message = `Skipped ${denied} (permission denied, EACCES). Check read and directory search permissions or scan as the owner.`;
+        const note = `Skipped 1 directory because this user lacks access (for example ${locked}). Scan as the owner to inspect these directories.`;
+        expect(await env.accessErrorMessages()).toEqual([message, note]);
         expect(await env.accessErrorReport()).toEqual({
-          errors: [`cannot inspect ${path.join(root, 'Sandbox')}: EACCES`],
-          notes: [
-            `skipped 1 directory this user cannot enter, such as ${locked}; nothing inside can be deleted without their owner's rights`,
+          errors: [
+            {
+              path: denied,
+              code: 'EACCES',
+              category: 'permission-denied',
+              message,
+            },
           ],
+          notes: [note],
         });
       } finally {
         chmodSync(locked, 0o700);

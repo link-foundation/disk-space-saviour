@@ -212,8 +212,14 @@ export interface EnvironmentDescriptor {
   depth: number;
   chain: Array<{ containerId: string; name: string }>;
   hint?: string | null;
+  unreadableProcesses?: {
+    count: number;
+    category: 'permission-denied';
+    ignored: boolean;
+  };
   disk?: Disk | null;
   swap?: {
+    platform?: 'darwin' | 'linux';
     total: number;
     used: number;
     free: number;
@@ -315,7 +321,14 @@ export interface Report {
     hints: Array<Record<string, unknown>>;
     volumes: Array<Record<string, unknown>>;
   } | null;
-  errors: Array<{ env: string; scanner: string; message: string }>;
+  errors: Array<{
+    env: string;
+    scanner: string;
+    message: string;
+    category?: 'permission-denied';
+    path?: string;
+    code?: 'EACCES' | 'EPERM';
+  }>;
 }
 
 export interface AuditEntry {
@@ -333,6 +346,8 @@ export interface AuditEntry {
   status: 'planned' | 'removed' | 'skipped' | 'failed';
   reason: string | null;
   plannedBytes: number;
+  /** Direct removal paths that passed the preview checks, with per-path allocation. Shared blocks may be counted in more than one path. */
+  plannedPaths?: Array<{ path: string; allocatedBytes: number | null }>;
   freedBytes: number;
   /** True when authoritative before/after allocation could not be measured. */
   freedEstimated?: boolean;

@@ -134,7 +134,9 @@ describe('aggregate cleanup safety and publishing', () => {
       expect(await env.stat('/Users/me/Library/Caches/com.apple.Safari')).toBe(
         null
       );
-      expect([...env.accessErrors.values()].join()).toMatch(/Full Disk Access/);
+      expect((await env.accessErrorMessages()).join()).toMatch(
+        /Full Disk Access/
+      );
     }
   );
   it('explains a repository transfer in npm publishing diagnostics', () => {
