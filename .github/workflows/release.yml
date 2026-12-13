@@ -498,6 +498,16 @@ jobs:
       - name: Check required documentation sections
         run: bash scripts/check-required-docs.sh
 
+      # The requirements audit (docs/REQUIREMENTS.md) records every
+      # requirement discovered in the repository history with its honest
+      # delivery status. This gate fails the build when any requirement is
+      # anything other than `delivered`, or when the audited set is
+      # incomplete, so a planned, deferred, or dropped requirement turns CI
+      # red until it is delivered. scripts/check-requirements.mjs --list
+      # prints the id/issue/status table for tests and reviewers.
+      - name: Check every audited requirement is delivered
+        run: bun scripts/check-requirements.mjs
+
   # Principle 16 of the shared CI/CD best practices: prove the release
   # credentials can write before the expensive jobs spend their minutes
   # (issues #176, #181). A non-empty secret proves nothing -- an expired
