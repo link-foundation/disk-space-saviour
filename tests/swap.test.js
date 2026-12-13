@@ -263,6 +263,18 @@ describe('swap history', () => {
         );
         expect(swap.warnings[1]).toMatch(/claude \(pid 42\)/);
         expect(swap.warnings[2]).toMatch(/claude --resume/);
+        const text = formatReport({
+          durationMs: 1,
+          host: { platform: 'darwin' },
+          environments: [{ label: 'host', swap }],
+          items: [],
+          errors: [],
+          totals: EMPTY_TOTALS,
+        });
+        expect(text).toContain(
+          'Swap: 3.0 GiB used of 4.0 GiB (kernel-managed)'
+        );
+        expect(text).not.toContain('macOS');
       } finally {
         removeRoot(root);
       }
