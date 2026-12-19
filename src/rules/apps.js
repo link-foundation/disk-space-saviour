@@ -1,3 +1,10 @@
+export const ROOT_CACHES = [
+  'GrShaderCache',
+  'ShaderCache',
+  'GraphiteDawnCache',
+  'component_crx_cache',
+  'extensions_crx_cache',
+];
 /** Only regenerable cache leaves; profiles, databases and local storage survive. */
 export const CACHE_LEAVES = [
   'Cache',
@@ -167,15 +174,7 @@ export function expandChromiumCaches(rules) {
           ...profiles.flatMap((p) =>
             CACHE_LEAVES.map((leaf) => `${p}/${leaf}`)
           ),
-          ...roots.flatMap((p) =>
-            [
-              'GrShaderCache',
-              'ShaderCache',
-              'GraphiteDawnCache',
-              'component_crx_cache',
-              'extensions_crx_cache',
-            ].map((leaf) => `${p}/${leaf}`)
-          ),
+          ...roots.flatMap((p) => ROOT_CACHES.map((leaf) => `${p}/${leaf}`)),
         ]),
       ],
     };
