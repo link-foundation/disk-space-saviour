@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.0
+
+### Minor Changes
+
+- Add project-only scans, recognize marked Chromium and application caches and generated JS and Electron builds, and identify items in blocked.other. Keep filesystem permission skips as nonfatal notes with --ignore-unreadable.
+
+  Show every checked removal path and its allocation in cleanup previews. Explain scan permission gaps and itemize blocked candidates when no tier can reclaim space. Refresh cached plans when unreadable-process handling changes and report Linux swap with kernel-specific advice.
+
 ## 0.37.0
 
 ### Minor Changes
