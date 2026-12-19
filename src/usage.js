@@ -21,6 +21,15 @@ import { clearInterval, setInterval } from 'node:timers';
 
 import { auditDirectory } from './audit.js';
 import { realCoreCount } from './cores.js';
+import {
+  discoverDrives,
+  measureDrives,
+  driveFor,
+  itemDrive,
+  driveWarnings,
+} from './drives.js';
+import { driveLines } from './report.js';
+import { LocalEnv } from './env/local.js';
 import { hostExecutor } from './exec.js';
 import { mapLimit } from './env/parallel.js';
 import { isWithin } from './paths.js';
@@ -251,7 +260,8 @@ export function scanCoverage(target, items) {
 export function scanItems(
   report,
   platform = process.platform,
-  removed = new Set()
+  removed = new Set(),
+  drives = []
 ) {
   const items = (report?.items ?? [])
     .filter(
@@ -263,6 +273,7 @@ export function scanItems(
     )
     .map((item) => ({
       path: canonicalItemPath(item.path, platform),
+      drive: itemDrive(drives, item, platform),
       bytes: item.bytes ?? 0,
       rule: item.rule,
       tier: item.tier,
@@ -271,6 +282,7 @@ export function scanItems(
     .concat(
       (report?.shared ?? []).map((item) => ({
         path: canonicalItemPath(item.path, platform),
+        drive: itemDrive(drives, item, platform),
         bytes: 0,
         rule: item.rule,
         blockers: [],
@@ -284,6 +296,7 @@ export function scanItems(
       !items.some(
         (other) =>
           other !== item &&
+          other.drive === item.drive &&
           other.path !== item.path &&
           isWithin(item.path, other.path, path.posix)
       )
@@ -436,6 +449,7 @@ export function walk(executor, root, options = {}) {
       }
       resolve({
         ...collector.result(root),
+        partial: code !== 0 || denied.count > 0,
         denied,
         durationMs: Date.now() - started,
       });
@@ -450,27 +464,54 @@ export function walk(executor, root, options = {}) {
  *   auditDir?: string, jobs?: number}} [options]
  */
 export async function usage(options = {}) {
-  const platform = options.platform ?? process.platform;
+  const platform =
+    options.platform ?? options.env?.platform ?? process.platform;
   const executor = options.executor ?? hostExecutor();
   const started = Date.now();
-  const roots = (
-    options.roots?.length ? options.roots : defaultRoots(platform)
-  ).map((root) => path.resolve(root));
+  const env =
+    options.env ?? new LocalEnv({ platform, executor, jobs: options.jobs });
+  const drives = await discoverDrives(env);
+  const roots = usageRoots(options, drives, platform);
+  await measureDrives(env, drives);
   const saved = await newestSavedReport(options);
-  const items = scanItems(saved?.report, platform, saved?.removed);
+  const items = scanItems(saved?.report, platform, saved?.removed, drives);
   // Walks run inside the worker pool (physical cores by default, `--jobs`
   // overrides); results stay in root order.
   const jobs =
     Number.isInteger(options.jobs) && options.jobs >= 1
       ? options.jobs
       : realCoreCount();
-  const walks = await mapLimit(roots, jobs, (root) =>
-    walk(executor, root, {
-      minBytes: Math.min(options.minSize ?? 64 * MiB, 64 * MiB),
-      signal: options.signal,
-      onProgress: options.onUsageProgress,
-    })
-  );
+  const walks = await mapLimit(roots, jobs, async (root) => {
+    const drive = driveFor(drives, root, platform);
+    try {
+      const result = await walk(executor, root, {
+        minBytes: Math.min(options.minSize ?? 64 * MiB, 64 * MiB),
+        signal: options.signal,
+        onProgress: options.onUsageProgress,
+      });
+      const entry = rootReport(
+        result,
+        items.filter((item) => item.drive === drive),
+        options
+      );
+      if (drive && root === drive.path) {
+        drive.status = result.partial ? 'partial' : 'searched';
+        if (saved) {
+          drive.known = entry.known;
+        }
+      } else if (drive) {
+        drive.status ??= 'selected paths';
+      }
+      return entry;
+    } catch (error) {
+      if (!options.allDrives || !drive || options.signal?.aborted) {
+        throw error;
+      }
+      drive.status = 'failed';
+      drive.error = error.message;
+      return null;
+    }
+  });
   const volumes =
     platform === 'darwin'
       ? await darwinVolumes(executor, options.signal)
@@ -485,7 +526,9 @@ export async function usage(options = {}) {
     scan: saved
       ? { file: saved.file, createdAt: saved.report.createdAt ?? null }
       : null,
-    roots: walks.map((result) => rootReport(result, items, options)),
+    roots: walks.filter(Boolean),
+    drives,
+    driveWarnings: usageWarnings(drives, options, saved),
     ...volumes,
   };
 }
@@ -663,6 +706,7 @@ function volumeLines(report, data) {
 export function formatUsage(report) {
   const lines = [
     `disk-space-saviour usage in ${(report.durationMs / 1000).toFixed(1)}s (report only, nothing was deleted)`,
+    ...driveLines(report),
   ];
   for (const root of report.roots) {
     lines.push(
@@ -701,4 +745,25 @@ export function formatUsage(report) {
   const data = report.roots.find((root) => root.root === DATA_VOLUME);
   lines.push(...volumeLines(report, data));
   return lines.join('\n');
+}
+
+function usageRoots(options, drives, platform) {
+  return options.allDrives && drives.length
+    ? drives.map((drive) => drive.path)
+    : (options.roots?.length ? options.roots : defaultRoots(platform)).map(
+        (root) => path.resolve(root)
+      );
+}
+
+function usageWarnings(drives, options, saved) {
+  for (const drive of drives) {
+    drive.status ??= 'not searched';
+  }
+  const warnings = driveWarnings(drives, options, 'usage');
+  if (options.allDrives && !saved?.report.options?.allDrives) {
+    warnings.push(
+      'Run dss scan --all-drives to get reclaimable estimates for every drive.'
+    );
+  }
+  return warnings;
 }

@@ -38,6 +38,39 @@ export function formatDisk(disk, label = '') {
   )} (${percentUsed(disk)}% used)`;
 }
 
+function driveEstimate(drive) {
+  if (drive.error) {
+    return drive.error;
+  }
+  if (drive.known) {
+    return `${formatBytes(drive.known.freeable)} freeable in saved scan`;
+  }
+  if (
+    !drive.totals ||
+    (drive.status === 'not searched' && !drive.totals.aggressive.bytes)
+  ) {
+    return '';
+  }
+  return `reclaimable ${TIERS.map(
+    (tier) => `${tier} ${formatBytes(drive.totals[tier].bytes)}`
+  ).join(' · ')}`;
+}
+
+export function driveLines(report) {
+  const lines = [...(report.driveWarnings ?? [])];
+  for (const drive of report.drives ?? []) {
+    const { disk } = drive;
+    const capacity = disk
+      ? `${formatBytes(disk.total ?? disk.used + disk.free)} total, ${formatBytes(disk.used)} used (${percentUsed(disk)}%), ${formatBytes(disk.free)} free`
+      : 'capacity unavailable';
+    const estimate = driveEstimate(drive);
+    lines.push(
+      `${drive.source} at ${drive.path} (${drive.status}${drive.readonly ? ', read-only' : ''}): ${capacity}${estimate ? `, ${estimate}` : ''}`
+    );
+  }
+  return lines;
+}
+
 function itemLocation(item) {
   if (item.path) {
     const more = item.paths.length > 1 ? ` (+${item.paths.length - 1})` : '';
@@ -507,6 +540,7 @@ function blockedLimit(report, verbose) {
 export function formatScanDiagnostics(report, options = {}) {
   const limit = blockedLimit(report, options.verbose);
   const lines = [
+    ...driveLines(report),
     ...swapLines(report.environments[0]?.swap, report.host?.platform),
     ...report.environments.flatMap(environmentStatusLines),
     ...(report.notes ?? []).map((note) => `  ${note}`),
@@ -537,7 +571,8 @@ export function formatReport(report, options = {}) {
   const host = report.environments[0];
   const lines = [
     `disk-space-saviour scan of ${host.label} in ${(report.durationMs / 1000).toFixed(1)}s (report only, nothing was deleted)`,
-    formatDisk(host.disk),
+    ...(report.drives?.length ? [] : [formatDisk(host.disk)]),
+    ...driveLines(report),
   ];
   lines.push(...swapLines(host.swap, report.host?.platform));
   lines.push(...conditionsWarningLines(report.totals?.blocked));

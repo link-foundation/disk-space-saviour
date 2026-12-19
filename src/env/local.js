@@ -363,6 +363,10 @@ export class LocalEnv {
   async readText(target, maxBytes = 1024 * 1024) {
     checkSignal(this.signal);
     try {
+      // procfs can return a short page even when more mounts follow.
+      if (target === '/proc/self/mountinfo') {
+        return await fsp.readFile(target, 'utf8');
+      }
       const handle = await fsp.open(target, 'r');
       try {
         const buffer = Buffer.alloc(maxBytes);

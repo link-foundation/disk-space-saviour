@@ -101,6 +101,7 @@ export async function authenticatedReport(report, directory, now = Date.now()) {
 export function scopeKey(options) {
   const names = [
     'roots',
+    'allDrives',
     'containerRoots',
     'scanners',
     'host',

@@ -21,11 +21,16 @@ export function parseMountInfo(text) {
     }
     const fields = left.split(' ');
     const [type, source, options = ''] = right.split(' ');
+    if (!source || !fields[5] || !fields[4]) {
+      return [];
+    }
     return [
       {
+        device: fields[2],
+        root: unescapeMount(fields[3]),
         path: unescapeMount(fields[4]),
         type,
-        source,
+        source: unescapeMount(source),
         readonly: fields[5].split(',').includes('ro'),
         options,
       },
@@ -40,16 +45,37 @@ export class ScanPolicy {
     this.roots = options.roots ?? [];
     this.mounts = mounts;
     this.excludedPaths = new Set();
-    this.pruned = mounts
+    // A read-only system mount can contain independent writable drives.
+    // Only the explicit host search can enter those selected mount points.
+    const selected =
+      options.allDrives && env.kind === 'host'
+        ? mounts.filter(
+            (mount) => !mount.readonly && this.roots.includes(mount.path)
+          )
+        : [];
+
+    this.boundaries = mounts
       .filter(
         (mount) =>
-          mount.path !== '/' &&
-          (mount.readonly ||
-            mount.type === 'overlay' ||
-            mount.type === 'fuse.overlayfs' ||
-            !this.roots.some((root) => isWithin(root, mount.path, env.path)))
+          mount.readonly ||
+          (mount.path !== '/' &&
+            (mount.type === 'overlay' ||
+              mount.type === 'fuse.overlayfs' ||
+              !this.roots.some((root) => isWithin(root, mount.path, env.path))))
       )
-      .map((mount) => mount.path);
+      .map((mount) => ({
+        root: mount.path,
+        exceptions: mount.readonly
+          ? selected.filter(
+              (drive) =>
+                drive.path !== mount.path &&
+                isWithin(drive.path, mount.path, env.path)
+            )
+          : [],
+      }));
+    this.pruned = this.boundaries
+      .map(({ root }) => root)
+      .filter((root) => root !== '/');
     this.overlay = mounts.find(
       (mount) =>
         mount.path === '/' && ['overlay', 'fuse.overlayfs'].includes(mount.type)
@@ -69,9 +95,10 @@ export class ScanPolicy {
         ['/tmp/containerd-mount*', '/private/tmp/containerd-mount*'],
         path
       ) &&
-      !this.pruned.some((root) => isWithin(target, root, path)) &&
-      !this.mounts.some(
-        (mount) => mount.readonly && isWithin(target, mount.path, path)
+      !this.boundaries.some(
+        ({ root, exceptions }) =>
+          isWithin(target, root, path) &&
+          !exceptions.some((drive) => isWithin(target, drive.path, path))
       )
     );
   }
@@ -91,7 +118,9 @@ export class ScanPolicy {
     ) {
       return 'contains an excluded path';
     }
-    if (this.pruned.some((root) => isWithin(root, target, this.env.path))) {
+    if (
+      this.mounts.some((mount) => isWithin(mount.path, target, this.env.path))
+    ) {
       return 'contains a mounted filesystem';
     }
     return null;
