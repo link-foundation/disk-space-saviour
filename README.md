@@ -95,7 +95,10 @@ Run `dss --help` for every option. The most useful ones:
   files dss cannot inspect (root daemons when dss runs as a normal user).
   Ownership, command arguments, open files of readable processes, daemon
   storage and Git state still block deletion. Scans report inaccessible
-  paths separately. Inspect those paths with an account that has read and
+  paths separately. With this flag, filesystem permission failures
+  (`EPERM` and `EACCES`) move from `errors` to `notes`. Counts of private
+  directories skipped remain in `notes`. These skips alone give exit 0.
+  Other scan errors still give exit 1. Inspect skipped paths with read and
   directory search permissions.
 - `--scanner NAME` restricts scanning to `projects`, `global`, `versions`,
   `agents` or `system`.
@@ -501,6 +504,17 @@ CI job `Docker-in-Docker Integration` builds a host → l1 → l2 chain and runs
 
 ### Scan roots
 
+By default `dss scan PATH` also checks fixed host locations and Docker.
+Their items, sizes and file counts appear alongside the project results.
+Use `dss scan PATH [PATH...] --only-root` for project rules alone (equivalent
+to `--scanner projects --no-docker`). Disk capacity still describes the volume.
+To preview exactly that scope, save the JSON report and pass it to clean.
+
+```sh
+dss scan ./project --only-root --fresh --json > scan.json
+dss clean --from scan.json --tier safe --dry-run
+```
+
 Project discovery walks a list of roots per environment; the traversal
 policy (which mount points are crossed) uses the same requested roots, so
 both always agree:
@@ -518,9 +532,44 @@ Each JSON environment carries `scope`: its roots with `source` (`roots`,
 `container-roots`, `home`, `tmp`, `container-default`) and `status`
 (`searched`, `partial`, `absent`, `inaccessible`, `pruned`, `excluded`,
 `not-searched`), plus `maxDepth`, `exclude` and `prunedMounts`. The text
-report names requested roots that were not searched. `scanStatus: complete`
+report names each requested root and its status. `scanStatus: complete`
 means complete within that scope; exclusions, mount boundaries and liveness
 checks still apply.
+
+### Project caches and generated outputs
+
+- Chromium and Electron profiles need a `Preferences` file or `Local Storage`
+  directory. Only cache leaves such as `Cache`, `Code Cache`, `GPUCache` and
+  `Service Worker/CacheStorage` qualify. Root caches such as
+  `component_crx_cache` and `GraphiteDawnCache` also accept `Local State`
+  or a marked `Default` profile.
+- A directory named `cache` can contain pairs of `<64 hex digits>.lino` and
+  `.lino.sha256` files, with optional matching `.links` files. Unpaired or
+  unrelated files disqualify the directory.
+- `out`, `dist` and `build` require a packaging script in `package.json` and
+  Electron app bundles with `Contents/Resources/app.asar`. Web builds can
+  also qualify with a matching Vite or Astro (`dist`) or Create React App
+  (`build`) command, HTML entry point and generated asset layout.
+  `.deploy`, traces, test evidence and data directories do not qualify by name.
+
+Git and activity checks still apply. Run `dss scan PATH --only-root --fresh`
+before `dss gaps PATH` or `dss usage PATH`. Both use the latest saved scan
+to distinguish covered leaves from unknown siblings. Increase `--max-depth`
+on the scan for leaves deeper than six levels.
+
+### Reading blocked and shared space
+
+`totals.blocked.other` is part of `totals.blocked`. Each ID in its `itemIds`
+points to an entry in `items` with the path and all blockers. At least one
+blocker needs more than waiting for activity to stop. For example, consent
+to remove Homebrew cannot override ownership of `/opt`. Review the install
+with its owner and rescan with appropriate permissions. For a PATH blocker,
+close the process that uses the install and rescan. `totals.consent` counts
+unblocked items that still need explicit approval.
+
+`shared` includes APFS clones with `sharingUncertain: true`. Their
+`apparentBytes` may count the same blocks repeatedly. They add zero bytes
+to reclaimable totals because exclusive allocation is unknown.
 
 ### Hard links
 
