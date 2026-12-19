@@ -499,6 +499,29 @@ is scanned as a new environment, down to `--depth` levels (default 3). The
 CI job `Docker-in-Docker Integration` builds a host → l1 → l2 chain and runs
 `tests/integration/dind.mjs` against it (`bun run test:dind`).
 
+### Mounted drives
+
+```sh
+dss scan --all-drives                    # fresh reclaimable totals by tier and drive
+dss usage --all-drives --jobs 1          # one usage tree per drive, walked serially
+```
+
+By default both reports list mounted local drives with their total, used
+and available bytes and show which drives the search missed. Use
+`--all-drives` in place of positional paths to include every local disk,
+including SSDs. For example, a disk at `/home/konard/Archive` gets its own
+search and its bytes are counted separately from `/`. The flag is limited to
+`scan` and `usage`. It leaves Docker discovery and cleanup defaults unchanged.
+
+`scan` searches writable drives within the usual depth, exclusion and time
+limits. The `drives` array includes each mount's `status`, `disk` capacity and
+cumulative `totals`. The combined scan totals can also include Docker and
+actions spanning drives. `usage` needs `du` on Linux or macOS and uses the
+latest saved scan or clean for its `known` estimates. Run the scan first
+for current estimates. Volumes can share underlying storage, so avoid
+adding their capacities together. Both library calls accept
+`{ allDrives: true }`.
+
 ### Scan roots
 
 Project discovery walks a list of roots per environment; the traversal

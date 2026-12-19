@@ -149,7 +149,16 @@ export function projectFixture(root, rule, bytes = 64 * 1024) {
  * Host tools whose answers describe the test machine, not the fixture, and
  * take seconds to run (`brew cleanup --dry-run`, `top -l 1`).
  */
-const HOST_TOOLS = new Set(['brew', 'journalctl', 'snap', 'sysctl', 'top']);
+const HOST_TOOLS = new Set([
+  'brew',
+  'journalctl',
+  'snap',
+  'sysctl',
+  'top',
+  'df',
+  'mount',
+  'powershell.exe',
+]);
 
 /**
  * Local environment confined to fixture directories: only processes

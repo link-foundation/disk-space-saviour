@@ -3,6 +3,13 @@
  * Docker, inside running containers and nested daemons. Never deletes.
  */
 
+import {
+  discoverDrives,
+  driveRoots,
+  measureDrives,
+  scanDrives,
+  driveWarnings,
+} from './drives.js';
 import { formatBytes } from './units.js';
 import {
   configureContainerHost,
@@ -60,6 +67,7 @@ const reportEnvironments = new WeakMap();
 export const scannedEnvironment = (report) => reportEnvironments.get(report);
 const RESCAN_OPTIONS = new Set([
   'roots',
+  'allDrives',
   'containerRoots',
   'scanners',
   'containers',
@@ -146,6 +154,7 @@ function reportRescanScope(saved, input, inspectionChanged) {
   const scope = Object.fromEntries(
     [
       'roots',
+      'allDrives',
       'containerRoots',
       'scanners',
       'containers',
@@ -206,6 +215,9 @@ export async function revalidateReport(saved, input = {}) {
   const selected = new Set((saved.items ?? []).map((item) => item.id));
   current.items = current.items.filter((item) => selected.has(item.id));
   current.totals = tierTotals(current.items);
+  if (current.drives) {
+    scanDrives(scannedEnvironment(current), current.drives, current.items);
+  }
   return sealReport(current);
 }
 
@@ -813,10 +825,15 @@ async function scanScoped(input) {
     options.docker === false ? [] : await selfContainerIds(env),
     options
   );
-  const hostItems =
-    options.host === false
-      ? []
-      : await scanEnvironment(env, options, { roots: options.roots, errors });
+  const drives = [];
+  let hostItems = [];
+  if (options.host !== false) {
+    drives.push(...(await discoverDrives(env)));
+    hostItems = await scanEnvironment(env, options, {
+      roots: driveRoots(options, drives),
+      errors,
+    });
+  }
   const docker =
     env.scanStatus === 'goal-reached'
       ? null
@@ -838,12 +855,15 @@ async function scanScoped(input) {
   environments[0] = await timed(env.timings, 'disk', () =>
     withDisk(env, environments[0], options)
   );
+  await measureDrives(env, drives);
+  scanDrives(env, drives, items);
   environments[0].timings = env.timings.toJSON();
   const report = buildReport({
     options,
     env,
     items,
     shared,
+    drives,
     environments,
     docker,
     errors,
@@ -874,6 +894,7 @@ export function buildReport({
   options,
   env,
   items,
+  drives,
   shared = [],
   environments,
   docker,
@@ -891,6 +912,9 @@ export function buildReport({
     environments,
     items,
     shared,
+    ...(drives && options.host !== false
+      ? { drives, driveWarnings: driveWarnings(drives, options, 'scan') }
+      : {}),
     notes: env.scanNotes ?? [],
     totals: tierTotals(items),
     docker: docker

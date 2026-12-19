@@ -21,11 +21,16 @@ export function parseMountInfo(text) {
     }
     const fields = left.split(' ');
     const [type, source, options = ''] = right.split(' ');
+    if (!source || !fields[5] || !fields[4]?.startsWith('/')) {
+      return [];
+    }
     return [
       {
+        device: fields[2],
+        root: unescapeMount(fields[3]),
         path: unescapeMount(fields[4]),
         type,
-        source,
+        source: unescapeMount(source),
         readonly: fields[5].split(',').includes('ro'),
         options,
       },
@@ -91,7 +96,9 @@ export class ScanPolicy {
     ) {
       return 'contains an excluded path';
     }
-    if (this.pruned.some((root) => isWithin(root, target, this.env.path))) {
+    if (
+      this.mounts.some((mount) => isWithin(mount.path, target, this.env.path))
+    ) {
       return 'contains a mounted filesystem';
     }
     return null;

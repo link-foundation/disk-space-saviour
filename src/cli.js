@@ -29,7 +29,7 @@ import {
 import { createIssue, ghAvailable, searchIssues, GAPS_REPO } from './github.js';
 import { reportToLino } from './lino.js';
 import { resolveGoal, resolveOptions } from './options.js';
-import { formatAudit, formatScanDiagnostics } from './report.js';
+import { driveLines, formatAudit, formatScanDiagnostics } from './report.js';
 import { registries } from './registries.js';
 import { scan, hasValidIntegrity, sealReport } from './scan.js';
 import { usage } from './usage.js';
@@ -61,6 +61,7 @@ Commands:
   help, version
 
 Scope:
+  --all-drives               scan or usage: search every mounted local drive
   --tier safe|moderate|aggressive   clean up to this tier (clean: safe or
                              moderate; emergency: aggressive)
   --docker / --no-docker     require / skip Docker (default: when reachable)
@@ -153,6 +154,7 @@ Output:
   -h, --help, --version`;
 
 const OPTIONS = {
+  'all-drives': { type: 'boolean' },
   json: { type: 'boolean' },
   verbose: { type: 'boolean' },
   docker: { type: 'boolean' },
@@ -270,6 +272,7 @@ function jobsOf(values) {
  */
 export function toOptions(values, paths = []) {
   return {
+    allDrives: values['all-drives'],
     roots: paths.length > 0 ? paths : null,
     containerRoots: values['container-root'],
     docker: dockerMode(values),
@@ -366,6 +369,14 @@ export function parseCli(argv) {
     command = `docker-${sub}`;
     rest = paths;
   }
+  if (
+    values['all-drives'] &&
+    (!['scan', 'usage'].includes(command) || rest.length)
+  ) {
+    throw new UsageError(
+      '--all-drives requires scan or usage without positional paths'
+    );
+  }
   return { command, paths: rest, values };
 }
 
@@ -456,6 +467,7 @@ class Cli {
   async usage(options, values) {
     const report = await this.api.usage({
       roots: options.roots,
+      allDrives: options.allDrives,
       // Without --min-size the tree shows directories of 1% of a root.
       minSize: values['min-size'] ? parseSize(values['min-size']) : undefined,
       verbose: values.verbose,
@@ -468,7 +480,10 @@ class Cli {
         ),
     });
     this.print(values, report);
-    return 0;
+    if (!values.json && report?.drives) {
+      this.io.stderr(driveLines(report).join('\n'));
+    }
+    return report?.drives?.some((drive) => drive.error) ? 1 : 0;
   }
 
   /**

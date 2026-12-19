@@ -7,6 +7,8 @@ export type Size = number | string;
 export type Duration = number | string;
 
 export interface ScanOptions {
+  /** Search mounted local drives for host projects. */
+  allDrives?: boolean;
   /** Directories to search for projects (default: homes and tmp dirs). */
   roots?: string[] | string | null;
   /**
@@ -288,7 +290,18 @@ export interface TierTotal {
   unknownBytes?: number;
 }
 
+export interface Drive {
+  path: string;
+  source: string;
+  readonly: boolean;
+  status: string;
+  disk: Disk | null;
+  error?: string;
+}
+
 export interface Report {
+  drives?: Array<Drive & { totals: Report['totals'] }>;
+  driveWarnings?: string[];
   schema: number;
   tool: 'disk-space-saviour';
   createdAt: string;
@@ -441,6 +454,8 @@ export declare function clean(
 export declare function emergency(options: EmergencyOptions): Promise<AuditLog>;
 
 export interface UsageOptions {
+  /** Walk each mounted local drive separately. */
+  allDrives?: boolean;
   /** Directories to walk; default the macOS Data volume or `/`. */
   roots?: string[] | null;
   /** Smallest directory in the tree, in bytes; default 1% of a root. */
@@ -459,6 +474,12 @@ export interface UsageOptions {
 }
 
 export interface UsageReport {
+  drives: Array<
+    Drive & {
+      known?: { freeable: number; blocked: number; shared: number };
+    }
+  >;
+  driveWarnings: string[];
   schema: 1;
   createdAt: string;
   durationMs: number;
