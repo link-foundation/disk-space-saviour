@@ -109,6 +109,7 @@ export interface ScanOptions {
    * Do not block items for processes whose open files cannot be inspected
    * (for example root daemons when dss runs as a normal user). Ownership,
    * arguments and daemon storage still scope the uncertainty.
+   * Report filesystem EACCES and EPERM skips as nonfatal notes.
    */
   ignoreUnreadable?: boolean;
   /** Delete files directly, never through native cache commands. */
@@ -288,6 +289,7 @@ export interface TierTotal {
   /** Visible blocked bytes, including data whose writable size is unknown. */
   totalBytes?: number;
   unknownBytes?: number;
+  other?: { items: number; bytes: number; itemIds: string[] };
 }
 
 export interface Drive {

@@ -197,7 +197,8 @@ describe('issue 96 scan coverage and blockers', () => {
         ).toBe(0);
         const plan = reportFromLino(planned.out[0]);
         expect(plan.entries[0].status).toBe('planned');
-        expect(plan.report.errors[0].path).toBe(denied);
+        expect(plan.report.errors).toEqual([]);
+        expect(plan.report.notes.join()).toContain(denied);
         expect(plan.report.environments[0].unreadableProcesses.ignored).toBe(
           true
         );

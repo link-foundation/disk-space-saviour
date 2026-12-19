@@ -499,12 +499,12 @@ function swapLines(swap, platform) {
 
 /** Requested roots that were not searched, so coverage gaps are visible. */
 function scopeLines(env) {
-  const skipped = (env.scope?.roots ?? []).filter(
+  const requested = (env.scope?.roots ?? []).filter(
     (root) =>
       ['roots', 'container-roots'].includes(root.source) &&
-      !['searched', 'pending'].includes(root.status)
+      root.status !== 'pending'
   );
-  return skipped.map(
+  return requested.map(
     (root) => `  ${env.label}: root ${root.path} ${root.status}`
   );
 }

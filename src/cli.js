@@ -7,6 +7,7 @@
  */
 
 import { promises as fsp, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { URL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -77,13 +78,16 @@ Scope:
   --only NAME|ID|PATH        only these ecosystems, rules, kinds, item ids,
                              or items inside a path or glob (repeat)
   --exclude PATH|GLOB        never touch matching paths (repeat)
+  --only-root                scan only project rules under the supplied paths
+                             (default also checks host locations and Docker)
   --scanner NAME             projects, global, versions, agents, system
   --min-size SIZE            ignore smaller items (default 1M)
   --older-than AGE           activity window, newer files are kept (1h)
   --inactive AGE             idle time before agent scratch counts as abandoned (30d)
   --journal-keep SIZE        journald size to keep (512M)
   --ignore-unreadable        skip uncertainty from processes whose open files
-                             cannot be inspected (e.g. root daemons)
+                             cannot be inspected and report filesystem
+                             permission skips as nonfatal notes
 
 Goals (emergency):
   --free SIZE                at least SIZE available, e.g. 20G
@@ -201,6 +205,7 @@ const OPTIONS = {
   'include-volumes': { type: 'boolean' },
   'allow-dirty-repos': { type: 'boolean' },
   'allow-dirty-container': { type: 'string', multiple: true },
+  'only-root': { type: 'boolean' },
   'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
   jobs: { type: 'string' },
@@ -636,7 +641,9 @@ class Cli {
         this.io.stderr(`Audit log: ${audit.file}`);
       }
       this.io.stderr(
-        'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
+        values['only-root']
+          ? 'Preview these items with `dss clean --from FILE --tier safe --dry-run` using the scan audit file.'
+          : 'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
       );
     }
     return report.aborted ? 130 : report.errors.length > 0 ? 1 : 0;
@@ -828,6 +835,21 @@ function dropUndefined(options) {
   );
 }
 
+function applyRootScope(command, options, values) {
+  // Audits can be consumed by usage, gaps or clean from another directory.
+  if (options.roots && ['scan', 'clean', 'emergency'].includes(command)) {
+    options.roots = options.roots.map((root) => resolve(root));
+  }
+  if (!values['only-root']) {
+    return;
+  }
+  if (command !== 'scan' || !options.roots?.length) {
+    throw new UsageError('--only-root requires scan with at least one path');
+  }
+  options.scanners = ['projects'];
+  options.docker = false;
+}
+
 function dispatch(cli, command, options, values) {
   switch (command) {
     case 'scan':
@@ -901,6 +923,7 @@ export async function runCli(argv, deps = {}) {
     const options = dropUndefined(
       toOptions(applyConfig(values, fromConfig), paths)
     );
+    applyRootScope(command, options, values);
     if (deps.signal) {
       options.signal = deps.signal;
     }

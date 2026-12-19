@@ -363,7 +363,7 @@ export async function scanEnvironment(env, options, extra = {}) {
     clearInterval(interval);
     options.signal?.removeEventListener('abort', abort);
     progress();
-    await recordAccessReport(env, errors);
+    await recordAccessReport(env, errors, options.ignoreUnreadable);
   }
 }
 
@@ -485,9 +485,13 @@ function accessErrorReport(env) {
   }));
 }
 
-async function recordAccessReport(env, errors) {
+async function recordAccessReport(env, errors, ignoreUnreadable) {
   const access = await accessErrorReport(env);
   for (const error of access.errors) {
+    if (ignoreUnreadable && ['EACCES', 'EPERM'].includes(error.code)) {
+      env.scanNotes.push(error.message);
+      continue;
+    }
     errors.push({
       env: env.id,
       scanner: 'filesystem',
