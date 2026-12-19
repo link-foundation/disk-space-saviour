@@ -7,6 +7,7 @@
  */
 
 import { promises as fsp, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { URL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -625,7 +626,9 @@ class Cli {
         this.io.stderr(`Audit log: ${audit.file}`);
       }
       this.io.stderr(
-        'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
+        values['only-root']
+          ? 'Preview these items with `dss clean --from FILE --tier safe --dry-run` using the scan audit file.'
+          : 'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
       );
     }
     return report.aborted ? 130 : report.errors.length > 0 ? 1 : 0;
@@ -818,6 +821,10 @@ function dropUndefined(options) {
 }
 
 function applyRootScope(command, options, values) {
+  // Audits can be consumed by usage, gaps or clean from another directory.
+  if (options.roots && ['scan', 'clean', 'emergency'].includes(command)) {
+    options.roots = options.roots.map((root) => resolve(root));
+  }
   if (!values['only-root']) {
     return;
   }

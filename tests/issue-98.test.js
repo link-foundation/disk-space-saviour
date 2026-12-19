@@ -1,6 +1,8 @@
 import { expect } from 'test-anywhere';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { writeFileSync } from 'node:fs';
+import { usage } from '../src/usage.js';
+import { collectGaps } from '../src/gaps.js';
 import { runCli } from '../src/cli.js';
 import { changedProjectMarkers } from '../src/scanners/project-markers.js';
 import { scan } from '../src/scan.js';
@@ -13,7 +15,7 @@ import {
   tempRoot,
   writeBlob,
 } from './helpers/fixtures.js';
-import { itUnless, sandboxed } from './helpers/skip.js';
+import { itUnless, noPosixShell, sandboxed } from './helpers/skip.js';
 
 async function projectScan(root, flags = []) {
   const io = fakeIo();
@@ -29,7 +31,7 @@ async function projectScan(root, flags = []) {
   const code = await runCli(
     [
       'scan',
-      join(root, 'project'),
+      relative(process.cwd(), join(root, 'project')),
       '--only-root',
       '--fresh',
       '--min-size',
@@ -154,6 +156,34 @@ itUnless(sandboxed)(
       expect(report.items.map((item) => item.path).sort()).toEqual(
         ['build', 'dist'].map((name) => join(app, name))
       );
+    } finally {
+      removeRoot(root);
+    }
+  }
+);
+
+itUnless(noPosixShell, sandboxed)(
+  'uses the saved relative-root scan to separate covered caches from unknown siblings',
+  async () => {
+    const root = tempRoot();
+    try {
+      const project = join(root, 'project');
+      const profile = join(project, 'profile');
+      writeBlob(join(profile, 'Cache', 'object'));
+      writeBlob(join(profile, 'Local Storage', 'user-data'));
+      await projectScan(root, ['--ignore-unreadable']);
+      const result = await usage({
+        roots: [project],
+        platform: 'linux',
+        minSize: 1,
+        auditDir: join(root, 'audit'),
+      });
+      expect(
+        result.roots[0].known.blocked + result.roots[0].known.freeable
+      ).toBeGreaterThan(0);
+      expect(
+        collectGaps(result, { threshold: 1 }).map((gap) => gap.path)
+      ).toEqual([join(profile, 'Local Storage')]);
     } finally {
       removeRoot(root);
     }
