@@ -90,6 +90,7 @@ itUnless(sandboxed)(
       const key = `${'a'.repeat(64)}.lino`;
       writeBlob(join(cache, key));
       writeFileSync(join(cache, `${key}.sha256`), 'b'.repeat(64));
+      writeBlob(join(cache, key.replace('.lino', '.links')));
       const out = join(project, 'examples', 'app', 'out');
       writeBlob(
         join(out, 'mac', 'Example.app', 'Contents', 'Resources', 'app.asar')
@@ -127,6 +128,32 @@ itUnless(sandboxed)(
       expect(await changedProjectMarkers(env, item)).toBe(false);
       writeBlob(join(cache, 'notes.txt'));
       expect(await changedProjectMarkers(env, item)).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  }
+);
+
+itUnless(sandboxed)(
+  'accepts web builds only with the corresponding build command and output structure',
+  async () => {
+    const root = tempRoot();
+    try {
+      const app = join(root, 'project');
+      for (const name of ['dist', 'build', 'out']) {
+        writeBlob(join(app, name, 'index.html'));
+        writeBlob(join(app, name, 'assets', 'index-A3F99.js'));
+      }
+      writeFileSync(
+        join(app, 'package.json'),
+        JSON.stringify({
+          scripts: { build: 'vite build', legacy: 'react-scripts build' },
+        })
+      );
+      const { report } = await projectScan(root);
+      expect(report.items.map((item) => item.path).sort()).toEqual(
+        ['build', 'dist'].map((name) => join(app, name))
+      );
     } finally {
       removeRoot(root);
     }

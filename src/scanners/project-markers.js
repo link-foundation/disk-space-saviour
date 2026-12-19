@@ -35,7 +35,9 @@ async function lino(env, candidate) {
   return (
     entries.length > 0 &&
     entries.every(({ name, type }) => {
-      const base = name.replace(/\.sha256$/, '');
+      const base = name
+        .replace(/\.links$/, '.lino')
+        .replace(/\.lino\.sha256$/, '.lino');
       return (
         type === 'file' &&
         /^[a-f0-9]{64}\.lino$/i.test(base) &&
