@@ -46,6 +46,13 @@ describe('mounted host drives', () => {
     expect(policy.removalReason('/home/konard')).toMatch(/mounted/);
     expect(policy.removalReason(archive)).toMatch(/mounted/);
     expect(policy.removalReason(`${archive}/cache`)).toBe(null);
+
+    // A Linux environment can be simulated with Windows host paths.
+    const tableOnWindows = parseMountInfo(
+      '21 20 0:1 / C:\\project\\image ro - overlay overlay ro'
+    );
+    const windows = new ScanPolicy({ path: path.win32 }, {}, tableOnWindows);
+    expect(windows.allows('C:\\project\\image\\cache')).toBe(false);
   });
 
   it('searches a selected writable drive below a read-only system root', () => {

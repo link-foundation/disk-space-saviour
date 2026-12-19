@@ -21,7 +21,7 @@ export function parseMountInfo(text) {
     }
     const fields = left.split(' ');
     const [type, source, options = ''] = right.split(' ');
-    if (!source || !fields[5] || !fields[4]?.startsWith('/')) {
+    if (!source || !fields[5] || !fields[4]) {
       return [];
     }
     return [
