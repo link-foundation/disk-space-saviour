@@ -110,9 +110,12 @@ export function scanScope(env, options, entries) {
     exclude: [...(options.exclude ?? [])],
     prunedMounts: [...(env.scanPolicy?.pruned ?? [])],
     note:
-      'scanStatus "complete" means complete within these roots, maxDepth, ' +
-      'exclusions and mount boundaries; fixed cache, toolchain and agent ' +
-      'locations are checked independently of roots',
+      `scanStatus "complete" means complete within these roots, maxDepth, ` +
+      `exclusions and mount boundaries. ${
+        options.scanners?.every((scanner) => scanner === 'projects')
+          ? 'Only project locations are checked.'
+          : 'Enabled fixed locations are checked independently of roots.'
+      }`,
   };
 }
 

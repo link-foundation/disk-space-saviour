@@ -76,13 +76,16 @@ Scope:
   --only NAME|ID|PATH        only these ecosystems, rules, kinds, item ids,
                              or items inside a path or glob (repeat)
   --exclude PATH|GLOB        never touch matching paths (repeat)
+  --only-root                scan only project rules under the supplied paths
+                             (default also checks host locations and Docker)
   --scanner NAME             projects, global, versions, agents, system
   --min-size SIZE            ignore smaller items (default 1M)
   --older-than AGE           activity window, newer files are kept (1h)
   --inactive AGE             idle time before agent scratch counts as abandoned (30d)
   --journal-keep SIZE        journald size to keep (512M)
   --ignore-unreadable        skip uncertainty from processes whose open files
-                             cannot be inspected (e.g. root daemons)
+                             cannot be inspected and report filesystem
+                             permission skips as nonfatal notes
 
 Goals (emergency):
   --free SIZE                at least SIZE available, e.g. 20G
@@ -199,6 +202,7 @@ const OPTIONS = {
   'include-volumes': { type: 'boolean' },
   'allow-dirty-repos': { type: 'boolean' },
   'allow-dirty-container': { type: 'string', multiple: true },
+  'only-root': { type: 'boolean' },
   'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
   jobs: { type: 'string' },
@@ -813,6 +817,17 @@ function dropUndefined(options) {
   );
 }
 
+function applyRootScope(command, options, values) {
+  if (!values['only-root']) {
+    return;
+  }
+  if (command !== 'scan' || !options.roots?.length) {
+    throw new UsageError('--only-root requires scan with at least one path');
+  }
+  options.scanners = ['projects'];
+  options.docker = false;
+}
+
 function dispatch(cli, command, options, values) {
   switch (command) {
     case 'scan':
@@ -886,6 +901,7 @@ export async function runCli(argv, deps = {}) {
     const options = dropUndefined(
       toOptions(applyConfig(values, fromConfig), paths)
     );
+    applyRootScope(command, options, values);
     if (deps.signal) {
       options.signal = deps.signal;
     }
