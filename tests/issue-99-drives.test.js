@@ -48,6 +48,18 @@ describe('mounted host drives', () => {
     expect(policy.removalReason(`${archive}/cache`)).toBe(null);
   });
 
+  it('searches a selected writable drive below a read-only system root', () => {
+    const table = parseMountInfo(mounts.replace('/ / rw', '/ / ro'));
+    const policy = new ScanPolicy(
+      { path: path.posix, kind: 'host' },
+      { roots: [archive], allDrives: true },
+      table
+    );
+    expect(policy.allows('/home/cache')).toBe(false);
+    expect(policy.allows(`${archive}/cache`)).toBe(true);
+    expect(policy.allows('/mirror/cache')).toBe(false);
+  });
+
   it('supports macOS drives, Windows drive letters and local df fallback', async () => {
     const discover = (platform, stdout) =>
       discoverDrives({
@@ -86,7 +98,9 @@ describe('mounted host drives', () => {
       expect(scopeKey({ allDrives: true })).not.toBe(scopeKey({}));
     }
   );
+});
 
+describe('multi-drive reports', () => {
   itUnless(sandboxed, notLinux)(
     'surfaces an omitted mount and finds real projects on both selected drives',
     async () => {
@@ -176,6 +190,12 @@ describe('mounted host drives', () => {
       expect((await usage({ ...options, roots: [archive] })).roots.length).toBe(
         1
       );
+      const partial = await usage({
+        ...options,
+        allDrives: true,
+        executor: duExecutor([], null, 1),
+      });
+      expect(partial.drives[1].status).toBe('partial');
       const failed = await usage({
         ...options,
         allDrives: true,
@@ -187,7 +207,7 @@ describe('mounted host drives', () => {
   );
 });
 
-function duExecutor(seen, fail) {
+function duExecutor(seen, fail, code = 0) {
   return {
     spawn(argv) {
       const root = argv.at(-1);
@@ -198,7 +218,7 @@ function duExecutor(seen, fail) {
       const child = new EventEmitter();
       child.stdout = Readable.from([`32\t${root}\n`]);
       child.stderr = Readable.from([]);
-      child.stdout.once('end', () => child.emit('close', 0));
+      child.stdout.once('end', () => child.emit('close', code));
       return child;
     },
   };

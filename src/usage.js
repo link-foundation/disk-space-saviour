@@ -442,6 +442,7 @@ export function walk(executor, root, options = {}) {
       }
       resolve({
         ...collector.result(root),
+        partial: code !== 0 || denied.count > 0,
         denied,
         durationMs: Date.now() - started,
       });
@@ -487,7 +488,7 @@ export async function usage(options = {}) {
         options
       );
       if (drive && root === drive.path) {
-        drive.status = result.denied.count ? 'partial' : 'searched';
+        drive.status = result.partial ? 'partial' : 'searched';
         if (saved) {
           drive.known = entry.known;
         }
