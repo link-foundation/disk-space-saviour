@@ -12,6 +12,7 @@
  * log.
  */
 
+import { changedProjectMarkers } from './scanners/project-markers.js';
 import { selectionBytes } from './env/hardlinks.js';
 import { once } from 'node:events';
 import { createWriteStream, promises as fsp } from 'node:fs';
@@ -577,6 +578,9 @@ export class Cleaner {
       (await ctx.env.list(ctx.env.path.join(item.path, 'envs'))).length > 0
     ) {
       return 'contains pyenv virtual environments';
+    }
+    if (await changedProjectMarkers(ctx.env, item)) {
+      return 'project markers or contents changed since the scan';
     }
     if (item.lockfiles) {
       const entries = await ctx.env.list(item.project);

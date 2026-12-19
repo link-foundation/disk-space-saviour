@@ -88,14 +88,17 @@ export function blockerCondition(blocker) {
 /**
  * Blocked space grouped by the conditions that free it, largest first.
  * @param {object[]} items blocked items, nested ones already dropped
- * @returns {{conditions: object[], other: {items: number, bytes: number}}}
+ * @returns {{conditions: object[], other: {items: number, bytes: number, itemIds: string[]}}}
  */
 export function blockedConditions(items) {
   const groups = new Map();
-  const other = { items: 0, bytes: 0 };
+  const other = { items: 0, bytes: 0, itemIds: [] };
   for (const item of items) {
     const found = item.blockers.map(blockerCondition);
     if (found.length === 0 || found.includes(null)) {
+      if (item.id) {
+        other.itemIds.push(item.id);
+      }
       other.items += 1;
       other.bytes += item.bytes;
       continue;

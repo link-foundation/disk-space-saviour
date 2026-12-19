@@ -1,3 +1,4 @@
+import { MARKED_RULES } from './project-markers.js';
 import { performance } from 'node:perf_hooks';
 
 import { itemSize } from '../env/hardlinks.js';
@@ -28,6 +29,7 @@ import { foreignDataBlocker } from './node-modules.js';
 import { timed } from '../timings.js';
 
 const ECOSYSTEM_NAMES = new Map(ECOSYSTEMS.map((e) => [e.id, e.name]));
+const DEFAULT_RULES = [...PROJECT_RULES, ...MARKED_RULES];
 const WORKTREE_DIRS = ['.worktrees', 'worktrees'];
 
 function anyMatch(entries, globs) {
@@ -107,7 +109,7 @@ async function matchRules(env, found, rules) {
     .map((o) => env.path.dirname(o.candidate.parent));
   const selfListings = await listMany(env, selfDirs);
   const grandListings = await listMany(env, [...new Set(grandDirs)]);
-  return options.map(({ candidate, rules: possible }) => {
+  const matches = options.map(({ candidate, rules: possible }) => {
     const rule =
       possible.find((entry) =>
         ruleAccepts(
@@ -129,6 +131,15 @@ async function matchRules(env, found, rules) {
         }
       : { candidate, rule };
   });
+  for (const match of matches) {
+    if (
+      match.rule?.validate &&
+      !(await match.rule.validate(env, match.candidate))
+    ) {
+      match.rule = null;
+    }
+  }
+  return matches;
 }
 
 /**
@@ -168,7 +179,7 @@ async function indexedMatches(env, roots, globs, maxDepth, rules) {
  * @returns {Promise<Array<{candidate: object, rule: object}>>}
  */
 export async function findProjectDirs(env, roots, options = {}) {
-  const rules = options.rules ?? PROJECT_RULES;
+  const rules = options.rules ?? DEFAULT_RULES;
   const maxDepth = options.maxDepth ?? 6;
   const globs = [
     ...new Set([...rules.flatMap((rule) => rule.names), ...WORKTREE_DIRS]),
@@ -376,7 +387,7 @@ async function rustItems(context, targetItem, rule) {
  * Scans project trees below `context.options.roots`.
  * @returns {Promise<object[]>} report items
  */
-export async function scanProjects(context, { rules = PROJECT_RULES } = {}) {
+export async function scanProjects(context, { rules = DEFAULT_RULES } = {}) {
   const { env, options } = context;
   const items = scanItems(context);
   const started = performance.now();

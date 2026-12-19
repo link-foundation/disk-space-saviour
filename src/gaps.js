@@ -185,6 +185,7 @@ function isUncovered(node) {
   const dss = node.dss ?? {};
   return (
     dss.rule === null &&
+    !dss.hasItems &&
     (dss.freeable ?? 0) === 0 &&
     (dss.blockedBytes ?? 0) === 0
   );
