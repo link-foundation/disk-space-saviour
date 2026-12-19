@@ -91,6 +91,12 @@ describe('mounted host drives', () => {
         expect(code).toBe(0);
         expect(api.calls[0][1].allDrives).toBe(true);
       }
+      const io = fakeIo();
+      await runCli(['scan', '--all-drives', '--audit-dir', tempRoot()], {
+        api: fakeApi(),
+        io,
+      });
+      expect(io.err.join('\n')).toContain('clean --from FILE');
       expect(() => parseCli(['clean', '--all-drives'])).toThrow(/all-drives/);
       expect(() => parseCli(['usage', '/tmp', '--all-drives'])).toThrow(
         /all-drives/

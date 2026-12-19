@@ -641,7 +641,7 @@ class Cli {
         this.io.stderr(`Audit log: ${audit.file}`);
       }
       this.io.stderr(
-        values['only-root']
+        values['only-root'] || values['all-drives']
           ? 'Preview these items with `dss clean --from FILE --tier safe --dry-run` using the scan audit file.'
           : 'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
       );
