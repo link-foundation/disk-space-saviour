@@ -79,7 +79,7 @@ describe('tier selection', () => {
       totalBytes: 7,
       unknownBytes: 0,
       conditions: [],
-      other: { items: 1, bytes: 7 },
+      other: { items: 1, bytes: 7, itemIds: [busy.id] },
     });
   });
 

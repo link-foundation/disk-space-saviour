@@ -79,7 +79,7 @@ describe('blocker conditions', () => {
         tiers: { moderate: 230 * MiB },
       },
     ]);
-    expect(result.other).toEqual({ items: 1, bytes: 64 * MiB });
+    expect(result.other).toEqual({ items: 1, bytes: 64 * MiB, itemIds: [] });
   });
 
   it('warns about conditional space and lists it in the report', () => {
