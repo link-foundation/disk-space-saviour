@@ -1,6 +1,6 @@
 import { expect } from 'test-anywhere';
 import { join, relative } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { usage } from '../src/usage.js';
 import { collectGaps } from '../src/gaps.js';
 import { runCli } from '../src/cli.js';
@@ -172,17 +172,27 @@ itUnless(noPosixShell, sandboxed)(
       writeBlob(join(profile, 'Cache', 'object'));
       writeBlob(join(profile, 'Local Storage', 'user-data'));
       await projectScan(root, ['--ignore-unreadable']);
-      const result = await usage({
+      const options = {
         roots: [project],
         platform: 'linux',
         minSize: 1,
         auditDir: join(root, 'audit'),
-      });
+      };
+      const result = await usage(options);
       expect(
         result.roots[0].known.blocked + result.roots[0].known.freeable
       ).toBeGreaterThan(0);
       expect(
         collectGaps(result, { threshold: 1 }).map((gap) => gap.path)
+      ).toEqual([join(profile, 'Local Storage')]);
+
+      // Writable-layer attribution can leave a recognised cache at zero bytes.
+      const audit = JSON.parse(readFileSync(result.scan.file, 'utf8'));
+      audit.report.items[0].bytes = 0;
+      writeFileSync(result.scan.file, JSON.stringify(audit));
+      const unknownSize = await usage(options);
+      expect(
+        collectGaps(unknownSize, { threshold: 1 }).map((gap) => gap.path)
       ).toEqual([join(profile, 'Local Storage')]);
     } finally {
       removeRoot(root);

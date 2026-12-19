@@ -147,6 +147,7 @@ describe('usage annotations', () => {
   it('sums freeable and blocked space inside a directory', () => {
     expect(scanCoverage('/u', items)).toEqual({
       freeable: 30,
+      hasItems: true,
       blocked: 20,
       item: null,
       shared: null,

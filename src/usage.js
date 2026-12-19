@@ -217,12 +217,19 @@ export function buildTree(dirs, root, options) {
  * bytes blocked, and the rule when `target` lies inside one item.
  */
 export function scanCoverage(target, items) {
-  const coverage = { freeable: 0, blocked: 0, item: null, shared: null };
+  const coverage = {
+    freeable: 0,
+    blocked: 0,
+    item: null,
+    shared: null,
+    hasItems: false,
+  };
   for (const item of items) {
     if (isWithin(target, item.path, path.posix)) {
       coverage.item = item;
     }
     if (isWithin(item.path, target, path.posix)) {
+      coverage.hasItems = true;
       if (item.sharedWith || item.sharingUncertain) {
         coverage.shared ??= {
           bytes: 0,
@@ -550,6 +557,7 @@ function smallEntries(node, groups, minBytes) {
 function summary(coverage) {
   return {
     rule: coverage.item?.rule ?? null,
+    hasItems: coverage.hasItems,
     tier: coverage.item?.tier ?? null,
     blocked: coverage.item ? coverage.item.blockers.length > 0 : null,
     freeable: coverage.freeable,
