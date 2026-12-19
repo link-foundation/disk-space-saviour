@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.39.0
+
+### Minor Changes
+
+- e16bc05: Show mounted local drives in scan and usage reports. Add `--all-drives` to search them together and report capacity and reclaimable space per drive.
+
 ## 0.38.0
 
 ### Minor Changes
