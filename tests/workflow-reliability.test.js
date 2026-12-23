@@ -247,7 +247,7 @@ describe('workflow concurrency policy', () => {
     expectCancellableCheckConcurrency(
       getJobBlock(releaseWorkflow, 'test'),
       'test',
-      '-${{ matrix.runtime }}-${{ matrix.os }}',
+      '-${{ matrix.runtime }}-${{ matrix.os }}-${{ matrix.shard }}',
       "${{ github.ref != 'refs/heads/main' }}"
     );
 
@@ -465,6 +465,10 @@ describe('macOS runner policy', () => {
       'os: [ubuntu-24.04, macos-15-intel, windows-2025]'
     );
     expect(testJob).toContain('runtime: [bun]');
+    expect(testJob).toContain('shard: [1]');
+    expect(testJob).toMatch(/- os: macos-15-intel\s+runtime: bun\s+shard: 2/);
+    expect(testJob).toContain("matrix.os == 'macos-15-intel' && 2 || 1");
+    expect(testJob).toContain('--shard="$SHARD"');
     expect(testJob).not.toContain('continue-on-error: true');
   });
 

@@ -293,17 +293,12 @@ jobs:
   # See docs/case-studies/issue-23 for why this is critical.
   # Fast-fail: slow test matrix only runs after fast checks pass (hive-mind principle #5)
   test:
-    name: Test (${{ matrix.runtime }} on ${{ matrix.os }})
+    name: Test (${{ matrix.runtime }} on ${{ matrix.os }}, shard ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
-    # Typical run: <1min per runtime/OS on warm runners, with Windows
-    # sometimes slower on cold starts. Each test step owns an explicit
-    # budget below (see scripts/run-with-budget-warning.sh); this cap is
-    # only the backstop behind those budgets, sized so the budgets always
-    # expire first. A job killed by timeout-minutes reports *cancelled*,
-    # which hides the failure -- see docs/CI-TIMEOUT-BUDGETS.md.
+    # The job timeout is a backstop for the per-shard execution budget.
     timeout-minutes: 15
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-test-${{ matrix.runtime }}-${{ matrix.os }}
+      group: check-${{ github.workflow }}-${{ github.ref }}-test-${{ matrix.runtime }}-${{ matrix.os }}-${{ matrix.shard }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     needs:
       [
@@ -337,6 +332,13 @@ jobs:
         # constrained ARM64 pool.
         os: [ubuntu-24.04, macos-15-intel, windows-2025]
         runtime: [bun]
+        shard: [1]
+        # Two macOS runs exceeded 420s at different points in the suite.
+        # Split by test file while retaining the same time limits.
+        include:
+          - os: macos-15-intel
+            runtime: bun
+            shard: 2
     steps:
       - uses: actions/checkout@v6
         with:
@@ -366,11 +368,10 @@ jobs:
         # --timeout caps an *individual* test at 30s while leaving headroom
         # for cold runners. It is a per-test bound and does not bound the suite:
         # 25 tests of 29s each pass every per-test check. The suite budget
-        # below is what bounds the whole run. The Bun/macOS leg is the slowest
-        # and has finished within a few seconds of 300s on fast runners; 420s
-        # keeps it below the 70% backstop allowance (630s) while leaving room
-        # for normal suite growth and cold-runner variance.
-        run: bash scripts/run-with-budget-warning.sh 420 "Bun test suite" bun test --timeout 30000
+        # below bounds each shard. Linux and Windows run all files in 1/1.
+        env:
+          SHARD: ${{ matrix.shard }}/${{ matrix.os == 'macos-15-intel' && 2 || 1 }}
+        run: bash scripts/run-with-budget-warning.sh 420 "Bun test suite" bun test --timeout 30000 --shard="$SHARD"
 
   # === DOCKER IMAGE BUILD CHECK (pull requests) ===
   # Builds the Dockerfile without pushing so a broken image fails the pull
