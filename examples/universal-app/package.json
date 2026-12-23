@@ -45,6 +45,7 @@
     "vite": "^6.4.6"
   },
   "allowScripts": {
+    "electron-winstaller@5.4.0": true,
     "esbuild": true,
     "fsevents": true
   },
