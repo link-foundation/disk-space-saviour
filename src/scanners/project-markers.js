@@ -139,6 +139,20 @@ async function packagedApp(env, dir) {
   return has(await env.list(dir), 'app.asar', 'file');
 }
 
+async function playwrightArtifacts(env, candidate) {
+  const entries = await env.list(candidate.path);
+  return (
+    entries.length > 0 &&
+    entries.every(
+      ({ name, type }) =>
+        type === 'file' &&
+        /^(?:console|page|network|trace|screenshot|snapshot|video)-\d{4}-\d{2}-\d{2}[\dTZ.-]*\.(?:log|yml|yaml|png|jpe?g|pdf|zip|webm|json|txt)$/i.test(
+          name
+        )
+    )
+  );
+}
+
 const browserBusy = [
   'chrome',
   'chromium',
@@ -147,6 +161,16 @@ const browserBusy = [
   'msedge',
 ];
 export const MARKED_RULES = [
+  {
+    id: 'playwright-artifacts',
+    names: ['.playwright-cli', '.playwright-mcp'],
+    description: 'Playwright CLI and MCP logs and artifacts',
+    kind: 'cache',
+    tier: 'moderate',
+    reason: 'generated logs and captures may still be useful for debugging',
+    busy: [...browserBusy, 'playwright', 'playwright-mcp', 'node'],
+    validate: playwrightArtifacts,
+  },
   {
     id: 'project-chromium-cache',
     names: [

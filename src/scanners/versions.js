@@ -34,7 +34,10 @@ async function installDirs(env, rule, home) {
     const stats = await env.statMany(candidates);
     for (const candidate of candidates) {
       const name = env.path.basename(candidate);
-      if ((rule.exclude ?? []).includes(name)) {
+      if (
+        (rule.exclude ?? []).includes(name) ||
+        (rule.hashReleases && !/^[a-f0-9]{8,128}$/i.test(name))
+      ) {
         continue;
       }
       if (
@@ -153,6 +156,12 @@ export async function projectPins(env, roots, rules, maxDepth) {
 }
 
 function newestInstalls(env, rule, installs, usages) {
+  if (rule.hashReleases) {
+    // All hashes belong to one runtime. Keep ties and unknown timestamps.
+    const times = installs.map((dir) => usages.get(dir)?.newestMtimeMs ?? 0);
+    const latest = Math.max(...times);
+    return new Set(installs.filter((_, i) => !times[i] || times[i] === latest));
+  }
   const groups = new Map();
   for (const dir of installs) {
     const name = rule.versionOf?.(dir) ?? env.path.basename(dir);

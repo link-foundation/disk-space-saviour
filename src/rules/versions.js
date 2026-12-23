@@ -122,6 +122,22 @@ export const VERSION_RULES = [
     recheck: true,
   },
   {
+    id: 'meta-sovereign-releases',
+    ecosystem: 'apps',
+    manager: 'Meta Sovereign',
+    description: 'Meta Sovereign runtime release',
+    dirs: [
+      '~/Library/Application Support/Meta Sovereign/store/runtime/releases/*',
+    ],
+    defaultLinks: [
+      '~/Library/Application Support/Meta Sovereign/store/runtime/current',
+      '~/Library/Application Support/Meta Sovereign/store/runtime/releases/current',
+    ],
+    hashReleases: true,
+    busy: ['Meta Sovereign'],
+    recheck: true,
+  },
+  {
     id: 'codex-daemon-releases',
     ecosystem: 'agents',
     manager: 'Codex',
