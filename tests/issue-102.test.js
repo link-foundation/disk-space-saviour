@@ -21,14 +21,7 @@ function fixture() {
   env.tmpDirs = async () => [tmp];
   env.openPaths = async () => new Set();
   env.processes = async () => [];
-  const run = async () => {
-    const report = await scan(
-      scanInput(env, [home], { fresh: true, exclude: ['/home/linuxbrew/**'] })
-    );
-    return {
-      items: report.items.filter((item) => item.path?.startsWith(root)),
-    };
-  };
+  const run = () => scan(scanInput(env, [home], { fresh: true, only: [root] }));
   return { root, home, tmp, env, run };
 }
 
@@ -96,15 +89,15 @@ itUnless(sandboxed)(
     }
     const { items } = await run();
     expect(items.map((i) => i.path).sort()).toEqual(paths.sort());
-    expect(
-      scanCoverage(
-        home.replaceAll('\\', '/'),
-        items.map((item) => ({
-          ...item,
-          path: item.path.replaceAll('\\', '/'),
-        }))
-      ).freeable
-    ).toBe(0);
+    const coverage = scanCoverage(
+      home.replaceAll('\\', '/'),
+      items.map((item) => ({
+        ...item,
+        path: item.path.replaceAll('\\', '/'),
+      }))
+    );
+    expect(coverage.freeable).toBe(0);
+    expect(coverage.blocked > 0).toBe(true);
     for (const item of items) {
       expect(item.kind).toBe('app-state');
       expect(item.action.type).toBe('none');
@@ -127,6 +120,7 @@ itUnless(sandboxed)(
     age(root, 2 * DAY_MS);
     const { items } = await run();
     expect(items.map((i) => i.path).sort()).toEqual(dirs.sort());
+    expect(items.every((item) => item.tier === 'moderate')).toBe(true);
     writeBlob(join(items[0].path, 'notes.txt'));
     expect(await changedProjectMarkers(env, items[0])).toBe(true);
   }
@@ -149,6 +143,7 @@ itUnless(sandboxed)(
     }
     writeBlob(join(store, 'data.lino'));
     age(store, 5 * DAY_MS);
+    expect((await run()).items).toEqual([]);
     age(newest, 2 * DAY_MS);
     env.readLink = async (path) =>
       path === join(store, 'runtime/current') ? current : null;
