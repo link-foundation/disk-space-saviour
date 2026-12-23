@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.40.0
+
+### Minor Changes
+
+- c369f7d: Recognize AI caches, Playwright artifacts, macOS GPU and wallpaper caches, stale OpenCode workdirs, old Meta Sovereign runtimes and LocalSR downloads. Report persistent application state separately from cleanup candidates.
+
 ## 0.39.0
 
 ### Minor Changes
