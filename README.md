@@ -197,6 +197,21 @@ cleanup. Sanitized upload staging in `{TMP}/hive-mind-log-upload-*` and the
 older `log-tmp-hive-mind-log-upload-*-sanitized-*` and
 `log-home-box-hive-telegram-bot-*` layouts remains moderate-tier. Both rules
 check the activity window and open files again before deletion.
+
+The safe tier includes formal-ai and LocalSR caches and idle macOS Metal
+and wallpaper caches. The moderate tier includes LocalSR models, the Codex
+primary runtime, cached archive-public-sessions and x-ai-router checkouts,
+and stale OpenCode temporary workdirs. Git checks protect local changes.
+Playwright CLI and MCP output folders qualify for moderate cleanup only
+when every entry is a recognized timestamped artifact. Meta Sovereign
+cleanup considers only older hash-named runtime releases and keeps the
+newest and current releases.
+
+Scan reports label Codex sessions, Hive Mind SQLite stores, OpenCode state,
+Package Registry Manager profiles and caches, and GitKraken CLI data as
+`app-state`. These entries have no cleanup action. Existing checks for
+individual orphaned OpenCode snapshots still apply.
+
 VS Code extensions left behind after the editor is uninstalled are a
 moderate-tier leftover that needs `--remove-vscode-extensions`; the check
 runs again before deletion and keeps the tree if VS Code reappears.

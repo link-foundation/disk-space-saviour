@@ -7,6 +7,7 @@ import { checkSignal, scanItems } from '../env/scope.js';
  */
 
 import { itemSize } from '../env/hardlinks.js';
+import { AGENT_STORAGE_RULES } from '../rules/agent-storage.js';
 import { CACHE_RULES } from '../rules/ecosystems.js';
 import { OTHER_RULES, TEMP_CLONE_RULES } from '../rules/other.js';
 import { APP_RULES, expandChromiumCaches } from '../rules/apps.js';
@@ -35,6 +36,7 @@ export const GLOBAL_RULES = [
   ...MANAGER_RULES,
   ...TOOLCHAIN_CACHE_RULES,
   ...DOWNLOAD_RULES,
+  ...AGENT_STORAGE_RULES,
   ...TEMP_CLONE_RULES,
 ];
 
@@ -89,6 +91,9 @@ function rulePatterns(env, rule, base) {
  */
 async function nativeAction(context, rule, base, paths) {
   const { env, options } = context;
+  if (rule.reportOnly) {
+    return { action: null, blocker: rule.reason };
+  }
   const native = rule.native;
   const removal = { type: 'remove', paths };
   if (!native || options.noNative) {
@@ -248,6 +253,12 @@ async function planRules(context, rules, homes, tmpDirs) {
       continue;
     }
     for (const base of scopeBases(rule, homes, tmpDirs)) {
+      if (
+        rule.tmpBasename &&
+        env.path.basename(base.tmp) !== rule.tmpBasename
+      ) {
+        continue;
+      }
       planned.push({
         rule,
         base,

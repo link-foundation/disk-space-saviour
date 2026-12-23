@@ -240,6 +240,9 @@ export async function findProjectDirs(env, roots, options = {}) {
  * them.
  */
 function projectTier(rule) {
+  if (rule.tier) {
+    return { tier: rule.tier, reason: rule.reason };
+  }
   return rule.kind === 'cache'
     ? { tier: 'safe', reason: 'cache, re-created on demand' }
     : { tier: 'safe', reason: 're-created by the build or install step' };
