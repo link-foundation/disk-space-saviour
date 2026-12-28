@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { clean } from '../src/clean.js';
 import { collectGaps } from '../src/gaps.js';
 import { scan } from '../src/scan.js';
-import { scanCoverage, scanItems, usage } from '../src/usage.js';
+import {
+  canonicalItemPath,
+  scanCoverage,
+  scanItems,
+  usage,
+} from '../src/usage.js';
 import {
   age,
   DAY_MS,
@@ -87,7 +92,7 @@ itUnless(sandboxed || noPosixShell)(
     expect(await preview(report)).toEqual(leaves.sort());
     const parent = report.items.find((i) => i.path === state);
     expect(parent.action.type).toBe('none');
-    const coverage = scanCoverage(state, scanItems(report));
+    const coverage = scanCoverage(canonicalItemPath(state), scanItems(report));
     expect(coverage.freeable > 0).toBe(true);
     expect(coverage.blocked).toBe(parent.bytes);
     expect(await preview(await run([part, embedded]))).toEqual(leaves);
@@ -163,7 +168,9 @@ itUnless(sandboxed || noPosixShell)(
     });
     expect(disk.roots[0].known.freeable).toBe(report.totals.safe.bytes);
     expect(
-      collectGaps(disk, { threshold: 1 }).some((g) => binary.startsWith(g.path))
+      collectGaps(disk, { threshold: 1 }).some((g) =>
+        canonicalItemPath(binary).startsWith(g.path)
+      )
     ).toBe(false);
     env.openPaths = async () => new Set([binary]);
     expect(await preview(await run())).not.toContain(target);

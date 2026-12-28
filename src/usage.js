@@ -753,7 +753,7 @@ function usageRoots(options, drives, platform) {
   return options.allDrives && drives.length
     ? drives.map((drive) => drive.path)
     : (options.roots?.length ? options.roots : defaultRoots(platform)).map(
-        (root) => path.resolve(root)
+        (root) => canonicalItemPath(path.resolve(root), platform)
       );
 }
 
