@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.0
+
+### Minor Changes
+
+- 854129f: Discover idle Firefox startup caches on macOS, verified Electron partition and Package Registry Manager browser cache leaves, and Cargo outputs in immediate cached source checkouts.
+
 ## 0.40.0
 
 ### Minor Changes
