@@ -388,6 +388,7 @@ export const OTHER_RULES = [
       '~/snap/firefox/common/.cache/mozilla/firefox/*/cache2',
       '~/snap/firefox/common/.cache/mozilla/firefox/*/startupCache',
       '~/Library/Caches/Firefox/Profiles/*/cache2',
+      '~/Library/Caches/Firefox/Profiles/*/startupCache',
       '{LOCALAPPDATA}/Mozilla/Firefox/Profiles/*/cache2',
     ],
     busy: ['firefox', 'Firefox'],

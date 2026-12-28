@@ -801,6 +801,31 @@ export async function scan(input = {}) {
   }
 }
 
+// An explicit project root can rediscover a fixed profile leaf. Keep one
+// action and report just the residual state beside separately measured caches.
+function profileAccounting(items, path) {
+  const seen = new Set();
+  const states = items.filter(
+    (item) => item.rule === 'package-registry-manager-state'
+  );
+  return items.filter((item) => {
+    if (!item.checks?.profilePaths) {
+      return true;
+    }
+    const key = JSON.stringify([item.env, item.path]);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    for (const state of states) {
+      if (item.env === state.env && isWithin(item.path, state.path, path)) {
+        state.bytes = Math.max(0, state.bytes - item.bytes);
+      }
+    }
+    return true;
+  });
+}
+
 async function scanScoped(input) {
   const options = resolveOptions(input);
   const env = input.env ?? new LocalEnv();
@@ -845,12 +870,13 @@ async function scanScoped(input) {
           dockerSection(env, options, errors)
         );
   blockMountedHostItems(hostItems, docker?.bindMounts ?? [], env.path);
-  const items = filterItems(
+  let items = filterItems(
     [...hostItems, ...(docker?.items ?? [])],
     options,
     docker?.daemons ?? [],
     env.path
   );
+  items = profileAccounting(items, env.path);
   const shared = sharedItems(hostItems, options, env.path);
   const environments = [envDescriptor(env, options)];
   for (const inner of docker?.environments ?? []) {

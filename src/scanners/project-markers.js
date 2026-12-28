@@ -1,3 +1,5 @@
+import { cachedSource, validCachedCargo } from './cached-cargo.js';
+import { restrictedProfile, verifiedProfile } from './profile-caches.js';
 import { CACHE_LEAVES, ROOT_CACHES } from '../rules/apps.js';
 
 const has = (entries, name, type) =>
@@ -10,6 +12,9 @@ function profile(entries) {
 }
 
 async function chromium(env, candidate) {
+  if (restrictedProfile(candidate.path)) {
+    return verifiedProfile(env, candidate.path);
+  }
   const { name, parent, siblings } = candidate;
   if (CACHE_LEAVES.includes(`Service Worker/${name}`)) {
     return (
@@ -212,6 +217,12 @@ export const MARKED_RULES = [
 }));
 
 export async function changedProjectMarkers(env, item) {
+  if (item.ecosystem === 'rust' && item.project && cachedSource(item.project)) {
+    return !(await validCachedCargo(env, item.project));
+  }
+  if (item.checks?.profilePaths) {
+    return !(await verifiedProfile(env, item.path));
+  }
   const rule = MARKED_RULES.find((entry) => entry.id === item.rule);
   if (!rule) {
     return false;

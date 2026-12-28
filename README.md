@@ -212,6 +212,20 @@ Package Registry Manager profiles and caches, and GitKraken CLI data as
 `app-state`. These entries have no cleanup action. Existing checks for
 individual orphaned OpenCode snapshots still apply.
 
+On macOS, Firefox `startupCache` joins `cache2`. Electron `Partitions/*`
+and Package Registry Manager's embedded Chromium profiles qualify only
+for `Cache` and `Code Cache` cleanup. A profile needs a regular
+`Preferences` file or a `Local Storage` directory. Chromium's matching
+Application Support profile also counts. Cookies, databases, offline
+storage and service workers stay in place. The report separates these
+cache bytes from persistent state.
+
+Home scans check `~/.cache/*/src/Cargo.toml` and `src/target` directly
+without walking the rest of `.cache`. The usual Cargo build markers, Git
+and activity checks apply. For a deeper checkout use
+`dss scan /path/to/checkout --only-root`. Run a fresh scan before
+`dss gaps ~/.cache` so the usage report sees the new coverage.
+
 VS Code extensions left behind after the editor is uninstalled are a
 moderate-tier leftover that needs `--remove-vscode-extensions`; the check
 runs again before deletion and keeps the tree if VS Code reappears.

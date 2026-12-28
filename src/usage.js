@@ -298,6 +298,8 @@ export function scanItems(
           other !== item &&
           other.drive === item.drive &&
           other.path !== item.path &&
+          // This state already excludes individually measured browser leaves.
+          other.rule !== 'package-registry-manager-state' &&
           isWithin(item.path, other.path, path.posix)
       )
   );
@@ -751,7 +753,7 @@ function usageRoots(options, drives, platform) {
   return options.allDrives && drives.length
     ? drives.map((drive) => drive.path)
     : (options.roots?.length ? options.roots : defaultRoots(platform)).map(
-        (root) => path.resolve(root)
+        (root) => canonicalItemPath(path.resolve(root), platform)
       );
 }
 

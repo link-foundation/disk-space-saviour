@@ -756,6 +756,7 @@ export class LivenessProbe {
       this.agentSessionUsage(all) ??
       this.runningTool(checks.busy, checks.cwd, item) ??
       this.appUsage(all) ??
+      (checks.profilePaths ? this.openInside(checks.profilePaths) : null) ??
       this.processUsage(checks.perPath ? [] : all, checks) ??
       this.executableUsage(checks.executables) ??
       this.uncertainUsage(all, checks)
