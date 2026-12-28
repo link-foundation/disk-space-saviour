@@ -593,7 +593,10 @@ export class Cleaner {
 
   async #safetyBlocker(ctx, item, type) {
     await ctx.liveness.refresh(true);
-    await ctx.liveness.resolve(item.paths);
+    await ctx.liveness.resolve([
+      ...item.paths,
+      ...(item.checks?.profilePaths ?? []),
+    ]);
     await ctx.liveness.resolveExecutables(item.checks?.executables);
     const busy = ctx.liveness.busyReason(item);
     if (busy) {

@@ -298,6 +298,8 @@ export function scanItems(
           other !== item &&
           other.drive === item.drive &&
           other.path !== item.path &&
+          // This state already excludes individually measured browser leaves.
+          other.rule !== 'package-registry-manager-state' &&
           isWithin(item.path, other.path, path.posix)
       )
   );

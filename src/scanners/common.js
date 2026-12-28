@@ -26,7 +26,10 @@ export async function listMany(env, dirs) {
  * @returns {string|null}
  */
 export async function scanTimeBusy(context, item) {
-  await resolvePaths(context, item.paths);
+  await resolvePaths(context, [
+    ...item.paths,
+    ...(item.checks?.profilePaths ?? []),
+  ]);
   await context.liveness?.resolveExecutables(item.checks?.executables);
   return context.liveness ? context.liveness.busyReason(item) : null;
 }

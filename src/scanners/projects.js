@@ -1,3 +1,5 @@
+import { cachedCargo, cachedSource, validCachedCargo } from './cached-cargo.js';
+import { profileChecks } from './profile-caches.js';
 import { MARKED_RULES } from './project-markers.js';
 import { performance } from 'node:perf_hooks';
 
@@ -133,6 +135,13 @@ async function matchRules(env, found, rules) {
   });
   for (const match of matches) {
     if (
+      match.rule?.id === 'cargo-target' &&
+      cachedSource(match.candidate.parent) &&
+      !(await validCachedCargo(env, match.candidate.parent))
+    ) {
+      match.rule = null;
+    }
+    if (
       match.rule?.validate &&
       !(await match.rule.validate(env, match.candidate))
     ) {
@@ -169,6 +178,15 @@ async function rootCandidates(env, roots) {
   return candidates;
 }
 
+async function cachedMatches(env, roots, rules, options, maxDepth) {
+  const cargo = rules.filter((rule) => rule.id === 'cargo-target');
+  if (cargo.length && options.homes?.length) {
+    const candidates = await cachedCargo(env, roots, options.homes, maxDepth);
+    return matchRules(env, candidates, cargo);
+  }
+  return [];
+}
+
 async function indexedMatches(env, roots, globs, maxDepth, rules) {
   const candidates = (await env.indexedDirs?.(roots, globs, maxDepth)) ?? [];
   return matchRules(env, candidates, rules);
@@ -194,8 +212,11 @@ export async function findProjectDirs(env, roots, options = {}) {
     matches.push(match);
     return match;
   };
+  const cached = await cachedMatches(env, roots, rules, options, maxDepth);
   const indexed = await indexedMatches(env, roots, globs, maxDepth, rules);
-  await options.onMatches?.(indexed.map(accept).filter(Boolean));
+  await options.onMatches?.(
+    [...cached, ...indexed].map(accept).filter(Boolean)
+  );
   if (options.includeRoots) {
     const self = await matchRules(env, await rootCandidates(env, roots), rules);
     const accepted = self.map(accept).filter(Boolean);
@@ -268,6 +289,10 @@ async function projectItem(context, { candidate, rule, orphaned }, usage) {
   const project = rule.parentName
     ? env.path.dirname(candidate.parent)
     : candidate.parent;
+  const profile =
+    rule.id === 'project-chromium-cache'
+      ? profileChecks(env.path, candidate.path)
+      : null;
   const item = makeItem(env, {
     rule: rule.id,
     kind: rule.kind,
@@ -280,7 +305,12 @@ async function projectItem(context, { candidate, rule, orphaned }, usage) {
     project,
     lockfiles: rule.lockfiles ?? null,
     ...projectTier(rule),
-    checks: { busy: rule.busy ?? [], cwd: project, mtime: true },
+    checks: {
+      busy: rule.busy ?? [],
+      cwd: profile ? null : project,
+      mtime: true,
+      ...profile,
+    },
   });
   if (orphaned) {
     block(item, orphaned);
@@ -401,6 +431,7 @@ export async function scanProjects(context, { rules = DEFAULT_RULES } = {}) {
   try {
     await findProjectDirs(env, options.roots, {
       rules,
+      homes: options.homes,
       maxDepth: options.maxDepth,
       includeRoots: options.includeRoots,
       onMatches: async (matches) => {

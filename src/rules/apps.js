@@ -77,7 +77,11 @@ export const APP_RULES = [
       '~/Library/Application Support/*',
       '~/.config/*',
       '{APPDATA}/*',
-    ].flatMap((root) => CACHE_LEAVES.map((leaf) => `${root}/${leaf}`)),
+    ].flatMap((root) => [
+      ...CACHE_LEAVES.map((leaf) => `${root}/${leaf}`),
+      `${root}/Partitions/*/Cache`,
+      `${root}/Partitions/*/Code Cache`,
+    ]),
     markers: ['Local Storage', 'Preferences'],
     busy: ['electron', 'Electron'],
   },

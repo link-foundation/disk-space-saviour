@@ -1,3 +1,8 @@
+import {
+  profileChecks,
+  restrictedProfile,
+  verifiedProfile,
+} from './profile-caches.js';
 import { checkSignal, scanItems } from '../env/scope.js';
 /**
  * Global per-user caches (ecosystem download and compilation caches, IDE and
@@ -325,12 +330,28 @@ const GIT_RECHECKS = {
   clone: { type: 'clone' },
 };
 
-async function buildItem(context, rule, base, group, homes) {
-  const { env } = context;
-  const paths = group.map((entry) => entry.path);
+function activityChecks(env, rule, paths) {
+  const profile = profileChecks(env.path, paths[0]);
   const appRoot = rule.markers
     ? env.path.dirname(paths[0].replace(/[/\\]Service Worker[/\\].*$/, ''))
     : null;
+  return {
+    busy: [
+      ...(rule.busy ?? []),
+      ...(appRoot ? [env.path.basename(appRoot)] : []),
+    ],
+    cwd: rule.scope === 'tmp' ? paths[0] : null,
+    mtime: requiresMtime(rule),
+    // A PATH entry inside the path only counts as use unless the rule
+    // opts out (a manager keeps its own bin directory on PATH).
+    searchPath: rule.searchPathBusy !== false,
+    ...profile,
+  };
+}
+
+async function buildItem(context, rule, base, group, homes) {
+  const { env } = context;
+  const paths = group.map((entry) => entry.path);
   const { action, blocker } = await nativeAction(context, rule, base, paths);
   const scope = rule.scope ?? 'home';
   const item = makeItem(env, {
@@ -357,17 +378,7 @@ async function buildItem(context, rule, base, group, homes) {
           ? { type: 'vscode-leftover' }
           : GIT_RECHECKS[rule.git],
     action: action ?? { type: 'none' },
-    checks: {
-      busy: [
-        ...(rule.busy ?? []),
-        ...(appRoot ? [env.path.basename(appRoot)] : []),
-      ],
-      cwd: scope === 'tmp' ? paths[0] : null,
-      mtime: rule.mtime ?? (scope === 'tmp' || Boolean(rule.minAge)),
-      // A PATH entry inside the path only counts as use unless the rule
-      // opts out (a manager keeps its own bin directory on PATH).
-      searchPath: rule.searchPathBusy !== false,
-    },
+    checks: activityChecks(env, rule, paths),
   });
   block(item, blocker);
   if (rule.appClone) {
@@ -398,8 +409,7 @@ async function describeAppClone(context, rule, item, homes) {
     'APFS clone may share its disk blocks; exclusive allocation is unverified';
 }
 
-async function addBlockers(context, rule, item) {
-  const { env, git } = context;
+async function checkPermissions(env, rule, item) {
   if (rule.scope === 'system' && !(await env.isRoot())) {
     block(item, 'system location, run as root to clean it');
   }
@@ -417,6 +427,11 @@ async function addBlockers(context, rule, item) {
       }
     }
   }
+}
+
+async function addBlockers(context, rule, item) {
+  const { env, git } = context;
+  await checkPermissions(env, rule, item);
   if (rule.git) {
     for (const target of item.paths) {
       for (const reason of rule.git === 'clone'
@@ -516,8 +531,19 @@ export async function scanGlobal(
       seen.add(target);
     }
     const paths = olderVersions(env, rule, accepted, stats);
-    if (paths.length > 0) {
+    if (!paths.length) {
+      continue;
+    }
+    // Only the new profile leaves need recursive timestamps.
+    const profiles = paths.filter((target) => profileChecks(env.path, target));
+    if (!profiles.length) {
       found.push({ rule, base, paths });
+    } else {
+      found.push({ rule: { ...rule, mtime: true }, base, paths: profiles });
+      const other = paths.filter((target) => !profileChecks(env.path, target));
+      if (other.length) {
+        found.push({ rule, base, paths: other });
+      }
     }
   }
   await timed(context.timings, 'global:resolve', () =>
@@ -620,6 +646,17 @@ async function acceptedPath(env, rule, target, stats, seen = new Set()) {
     /(?:mcp|profile|userdata|user-data)/i.test(name)
   ) {
     return false;
+  }
+  return acceptedProfile(env, rule, target);
+}
+
+async function acceptedProfile(env, rule, target) {
+  if (
+    rule.id === 'package-registry-manager-browser-caches' ||
+    (rule.id === 'electron-profile-caches' && restrictedProfile(target)) ||
+    profileChecks(env.path, target)
+  ) {
+    return verifiedProfile(env, target);
   }
   if (!rule.markers) {
     return true;

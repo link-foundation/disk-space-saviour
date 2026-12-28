@@ -24,6 +24,17 @@ export const AGENT_STORAGE_RULES = [
     '~/.local/share/opencode/log',
     '~/.local/share/opencode/snapshot',
   ]),
+  {
+    id: 'package-registry-manager-browser-caches',
+    ecosystem: 'apps',
+    description: 'Package Registry Manager Chromium HTTP and code caches',
+    paths: ['Default', 'Profile *'].flatMap((profile) =>
+      ['Cache', 'Code Cache'].map(
+        (leaf) =>
+          `~/Library/Caches/package-registry-manager/browser-profile*/${profile}/${leaf}`
+      )
+    ),
+  },
   state(
     'package-registry-manager-state',
     'Package Registry Manager profile and cache',
