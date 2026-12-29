@@ -291,7 +291,9 @@ jobs:
   # Fast-fail: slow test matrix only runs after fast checks pass (hive-mind principle #5)
   test:
     name: Test (${{ matrix.runtime }} on ${{ matrix.os }}, shard ${{ matrix.shard }})
-    runs-on: ${{ matrix.os }}
+    # Only the first automatic recovery attempt tries the other macOS pool.
+    # Keep matrix identities (and test shards) stable across reruns.
+    runs-on: ${{ matrix.os == 'macos-15-intel' && github.run_attempt == '2' && github.triggering_actor == 'github-actions[bot]' && 'macos-15' || matrix.os }}
     # The job timeout is a backstop for the per-shard execution budget.
     timeout-minutes: 15
     concurrency:

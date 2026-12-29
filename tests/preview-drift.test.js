@@ -87,3 +87,50 @@ describe('preview container', () => {
     }
   );
 });
+
+itUnless(sandboxed, noPosixShell)(
+  'rejects metadata-only packages and incomplete macOS builds',
+  () => {
+    const packaging = readFileSync('.github/workflows/example-app.yml', 'utf8')
+      .replaceAll('\r\n', '\n')
+      .split('      - name: Package Electron app\n')[1]
+      .split('        run: |\n')[1]
+      .split('\n        env:')[0];
+    const dir = mkdtempSync(join(tmpdir(), 'desktop-'));
+    const output = join(dir, 'examples/universal-app/out');
+    function verify(os) {
+      return spawnSync(
+        'bash',
+        [
+          '-ec',
+          `bun() { return 0; }
+      sleep() { return 0; }
+      ${packaging}`,
+        ],
+        { cwd: dir, env: { ...process.env, RUNNER_OS: os } }
+      ).status;
+    }
+    function archive(osDir, path) {
+      const folder = join(output, osDir, path);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, 'app.asar'), 'app');
+    }
+    try {
+      mkdirSync(output, { recursive: true });
+      writeFileSync(join(output, 'builder-debug.yml'), 'metadata');
+      expect(verify('Linux')).toBe(1);
+      archive('linux-unpacked', 'resources');
+      expect(verify('Linux')).toBe(0);
+      expect(verify('Windows')).toBe(1);
+      archive('win-unpacked', 'resources');
+      expect(verify('Windows')).toBe(0);
+      const resources = 'Universal Example App.app/Contents/Resources';
+      archive('mac', resources);
+      expect(verify('macOS')).toBe(1);
+      archive('mac-arm64', resources);
+      expect(verify('macOS')).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);

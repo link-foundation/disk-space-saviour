@@ -461,6 +461,18 @@ describe('workflow reliability policy', () => {
 });
 
 describe('macOS runner policy', () => {
+  it('tries the alternate macOS pool only on the first bot rerun', () => {
+    const app = readWorkflow('.github/workflows/example-app.yml');
+    for (const job of [
+      getJobBlock(app, 'desktop-package'),
+      getJobBlock(app, 'ios-build'),
+      getJobBlock(readWorkflow('.github/workflows/release.yml'), 'test'),
+    ]) {
+      expect(job).toContain(
+        "github.run_attempt == '2' && github.triggering_actor == 'github-actions[bot]' && 'macos-15' ||"
+      );
+    }
+  });
   it('runs the Bun test matrix on the explicit Intel macOS image', () => {
     const testJob = getJobBlock(
       readWorkflow('.github/workflows/release.yml'),
@@ -484,7 +496,7 @@ describe('macOS runner policy', () => {
       'ios-build'
     );
 
-    expect(iosBuildJob).toContain('runs-on: macos-15-intel');
+    expect(iosBuildJob).toContain("|| 'macos-15-intel'");
     expect(iosBuildJob).toContain('mobile:ios:build');
   });
 

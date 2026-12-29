@@ -179,7 +179,9 @@ jobs:
 
   desktop-package:
     name: Package desktop app (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Only the first automatic recovery attempt tries the other macOS pool.
+    # Keep matrix identities (and test shards) stable across reruns.
+    runs-on: ${{ matrix.os == 'macos-15-intel' && github.run_attempt == '2' && github.triggering_actor == 'github-actions[bot]' && 'macos-15' || matrix.os }}
     timeout-minutes: 20
     concurrency:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-desktop-package-${{ matrix.os }}
@@ -305,7 +307,7 @@ jobs:
   ios-build:
     name: Build iOS app
     if: github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_IOS_BUILD == 'true'
-    runs-on: macos-15-intel
+    runs-on: ${{ github.run_attempt == '2' && github.triggering_actor == 'github-actions[bot]' && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 30
     concurrency:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-ios-build
@@ -545,6 +547,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           REQUIRED_SUCCESS_JOBS: >-
             preview-tools web-build desktop-package ${{ github.event_name == 'push' && 'preview-regen pages-deploy' || '' }}
+            ${{ github.event_name == 'workflow_dispatch' && 'preview-regen' || '' }}
             ${{ github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_ANDROID_BUILD == 'true' && 'android-build' || '' }}
             ${{ github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_IOS_BUILD == 'true' && 'ios-build' || '' }}
           GH_TOKEN: ${{ github.token }}
