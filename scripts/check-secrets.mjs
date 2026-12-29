@@ -3,6 +3,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
@@ -158,11 +159,14 @@ export function scanCompressed(
 }
 
 function runScanner(args, input) {
-  const result = spawnSync('secretlint', args, {
+  // Pass tracked names as literal arguments, including on Windows. Invoking
+  // a .cmd shim would let the shell interpret metacharacters in a filename.
+  const require = createRequire(import.meta.url);
+  const manifest = require.resolve('secretlint/package.json');
+  const cli = resolve(manifest, '..', require(manifest).bin);
+  const result = spawnSync(process.execPath, [cli, ...args], {
     input,
     stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'],
-    // The package script supplies the pinned scanner with its built-in preset.
-    shell: process.platform === 'win32',
   });
   if (result.error) {
     throw result.error;
