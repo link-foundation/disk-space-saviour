@@ -1,3 +1,4 @@
+import { isPreviewPath } from './preview-paths.mjs';
 import { runCommand, runStrict } from './run-command.mjs';
 
 const DEFAULT_METADATA_PATHS = [
@@ -58,18 +59,28 @@ export async function previewOnlyAdvance(strict, base, head) {
   const { stdout } = await strict([
     'diff',
     '--no-renames',
-    '--name-only',
+    '--raw',
     '-z',
     base,
     head,
   ]);
-  const files = stdout.split('\0').filter(Boolean);
-  return (
-    files.length > 0 &&
-    files.every((file) =>
-      /^docs\/screenshots\/example-app\/example-app-[\w-]+\.png$/.test(file)
-    )
-  );
+  // With renames disabled, each NUL-delimited pair is a header and a path.
+  // Accept regular files only, never deletions, links or mode changes.
+  const fields = stdout.split('\0');
+  if (fields.pop() !== '' || !fields.length || fields.length % 2 !== 0) {
+    return false;
+  }
+  for (let index = 0; index < fields.length; index += 2) {
+    if (
+      !/^:(?:100644|000000) 100644 [a-f0-9]+ [a-f0-9]+ [AM]$/.test(
+        fields[index]
+      ) ||
+      !isPreviewPath(fields[index + 1])
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Prove that the new commit only changes version metadata. */
