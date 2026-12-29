@@ -25,6 +25,8 @@ jobs:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
     concurrency:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-codeql-${{ matrix.language }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
@@ -51,16 +53,50 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           config-file: ./.github/codeql/codeql-config.yml
+          trap-caching: false
 
       - name: Autobuild
         uses: github/codeql-action/autobuild@v4
 
+      - name: Prepare interpreter logs
+        run: mkdir "$RUNNER_TEMP/interpreter"
+
       - name: Analyze
+        id: analyze
+        env:
+          CODEQL_ACTION_EXTRA_OPTIONS: >-
+            {"database":{"interpret-results":["--logdir=${{ runner.temp }}/interpreter"]}}
         uses: github/codeql-action/analyze@v4
+        with:
+          output: codeql-results
+
+      - name: Require clean CodeQL results
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p codeql-results
+          cp -R "$RUNNER_TEMP/interpreter" codeql-results/
+          node scripts/check-codeql-results.mjs codeql-results
+
+      - name: Verify stored CodeQL analysis
+        # Fork tokens cannot read repository code scanning analyses.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SARIF_ID: ${{ steps.analyze.outputs.sarif-id }}
+        run: node scripts/check-stored-analysis.mjs
+
+      - name: Preserve CodeQL reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-results-${{ matrix.language }}
+          retention-days: 7
+          path: codeql-results
+          if-no-files-found: error
 
   dependency-review:
     name: Dependency Review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -79,17 +115,37 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      # The review needs the repository's dependency graph setting; without
-      # it the action fails every pull request whatever it changes. The
-      # probe skips the review with a warning in that case only.
+      - name: Require access to dependency comparisons on main
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          REQUIRE_DEPENDENCY_GRAPH: '1'
+        run: bash scripts/check-dependency-graph.sh
+
       - name: Check that the dependency graph is enabled
         id: dependency-graph
+        if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash scripts/check-dependency-graph.sh
+
+      - uses: actions/setup-node@v6
+        if: steps.dependency-graph.outputs.available == 'false'
+        with:
+          node-version: 24
+
+      - name: Audit both locks when the compare API is unavailable
+        if: steps.dependency-graph.outputs.available == 'false'
+        run: |
+          npm audit --package-lock-only --audit-level=high
+          cd examples/universal-app
+          npm audit --package-lock-only --audit-level=high
 
       - name: Review dependency changes
         if: steps.dependency-graph.outputs.available == 'true'
@@ -166,7 +222,7 @@ jobs:
       - name: Fail the run when a required job was cancelled or failed
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-          REQUIRED_SUCCESS_JOBS: codeql npm-audit ${{ github.event_name == 'pull_request' && 'dependency-review' || '' }}
+          REQUIRED_SUCCESS_JOBS: codeql npm-audit ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'dependency-review' || '' }}
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

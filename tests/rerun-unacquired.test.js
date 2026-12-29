@@ -413,7 +413,7 @@ it('replays the Intel packaging cancellation and dependent failure from issue 10
     ['162075301841', annotations],
     ['162084164486', [{ message: 'Failing jobs: desktop-package' }]],
   ]) {
-    routes[annotationRoute.replace('/42/', '/' + id + '/')] = values;
+    routes[annotationRoute.replace('/42/', `/${id}/`)] = values;
   }
   const { result, calls } = await decide(routes);
   expect(result.unacquired).toEqual(['Package desktop app (macos-15-intel)']);

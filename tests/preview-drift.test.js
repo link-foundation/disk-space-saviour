@@ -17,7 +17,7 @@ const job = readFileSync('.github/workflows/example-app.yml', 'utf8')
   .split('\n  pipeline-status:')[0];
 function runStep(name, cwd, env = {}) {
   const run = job
-    .split('      - name: ' + name + '\n')[1]
+    .split(`      - name: ${name}\n`)[1]
     .split('        run: |\n')[1]
     .split(/\n(?= {6}\S)/)[0];
   const shell = job.includes('defaults:\n      run:\n        shell: bash')
