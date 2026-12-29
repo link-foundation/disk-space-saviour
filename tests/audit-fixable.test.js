@@ -10,6 +10,7 @@ import {
   fixedVersion,
   installedVersions,
   nonBlockingSummary,
+  registryList,
 } from '../scripts/audit-fixable.mjs';
 
 const advisory = (name, range, severity = 'high') => ({
@@ -143,4 +144,21 @@ describe('audit-fixable', () => {
     expect(nonBlockingSummary({ metadata: { vulnerabilities: {} } })).toBe('');
     expect(nonBlockingSummary({})).toBe('');
   });
+});
+
+it('distinguishes a range with no release from an unavailable registry', () => {
+  expect(
+    registryList({
+      error: { code: 'E404', summary: 'No match found for version >9' },
+    })
+  ).toEqual([]);
+  expect(registryList('1.2.3')).toEqual(['1.2.3']);
+  for (const reply of [
+    null,
+    {},
+    { error: { code: 'E503' } },
+    { error: { code: 'E404', summary: 'Package missing' } },
+  ]) {
+    expect(() => registryList(reply)).toThrow();
+  }
 });

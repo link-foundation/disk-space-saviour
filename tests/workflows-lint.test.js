@@ -148,9 +148,7 @@ describe('shell blocks under shellcheck', () => {
   // SC2046: an array passes one argument per digest explicitly, so the list
   // does not depend on word splitting a command substitution.
   it('builds the manifest digest list as an array', () => {
-    expect(releaseWorkflow).toContain(
-      'mapfile -t digests < <(printf "${IMAGE}@sha256:%s\\n" *)'
-    );
+    expect(releaseWorkflow).toContain('digests+=("$IMAGE@$digest")');
     expect(releaseWorkflow).toContain('"${digests[@]}"');
     expect(releaseWorkflow).not.toContain('$(printf "${IMAGE}@sha256:%s " *)');
   });
@@ -262,15 +260,16 @@ describe('reproducible workflow tooling and runner policy', () => {
     expect(workflowsWorkflow).toContain('zizmorcore/zizmor-action@v0.6.4');
     expect(['1.30.0', '1.30.1']).toContain(version);
   });
-  it('pins both secretlint packages to the same exact version', () => {
+  it('pins secretlint with its built-in preset and scans compressed evidence', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
     const cli = pkg.devDependencies.secretlint;
     const preset =
       pkg.devDependencies['@secretlint/secretlint-rule-preset-recommend'];
     expect(releaseWorkflow).toContain('bun run check:secrets');
     expect(cli).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(cli).toBe('13.0.7');
-    expect(preset).toBe(cli);
+    expect(cli).toBe('15.3.0');
+    expect(preset).toBe(undefined);
+    expect(pkg.scripts['check:secrets']).toContain('scripts/check-secrets.mjs');
   });
   it('pins every hosted OS image in every workflow', () => {
     for (const file of activeWorkflows) {

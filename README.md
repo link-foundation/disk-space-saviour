@@ -844,34 +844,36 @@ The release workflow uses [Changesets](https://github.com/changesets/changesets)
 
 #### Manual Releases
 
-Two manual release modes are available via GitHub Actions:
+Choose a mode in the **Checks and release** workflow.
 
-- **Instant release**: Immediately bump version and publish
-- **Changeset PR**: Create a PR with changeset for review
+- **checks** validates the full selected revision without publishing. Choose the intended branch when dispatching.
+- **instant** bumps the version and publishes immediately.
+- **changeset-pr** opens a PR with a changeset for review.
 
 ### CI/CD Pipeline
 
-The GitHub Actions workflow (`.github/workflows/release.yml`) implements a fast-fail pipeline:
+The release workflow compares the synthetic PR merge with its first parent or the
+complete push range on main. When the comparison is unavailable it checks the
+whole tree. Relevant fast checks run before the Bun test matrix.
 
-**Fast checks** (~7-30s each, run first for fastest feedback):
+1. Check JavaScript syntax across tracked sources, scripts and examples.
+2. Run ESLint, Prettier, jscpd and secretlint, including compressed evidence.
+3. Enforce the 1,500-line limit and validate required documentation.
+4. Reject manual version changes and require one new changeset for code PRs.
+5. Test with Bun on Linux, Windows and macOS. Two shards cover the macOS suite.
+   Docker build and Docker-in-Docker jobs exercise container behavior.
 
-1. **Test compilation**: Syntax-checks all `.mjs` files with `node --check`
-2. **Lint, format & secrets scan**: ESLint, Prettier, jscpd, and [secretlint](https://github.com/secretlint/secretlint) for credential leak detection
-3. **File line limits**: Enforces the 1500-line limit on JavaScript (`.js`, `.mjs`, `.cjs`) and Markdown (`.md`) files plus `release.yml`
-4. **Changeset check**: Validates PR has exactly one changeset (added by that PR)
-5. **Version check**: Blocks manual version changes in `package.json`
-6. **Documentation validation**: Checks required doc files (doc line limits are enforced by the file line limits check)
+Separate workflows check Markdown and HTML links, audit both dependency trees,
+inspect CodeQL results, lint workflows and shell scripts, and build the example.
+Each workflow reports failures, unexpected skips and unexplained cancellations.
+If GitHub never assigned a hosted runner, a default-branch workflow can request
+up to two retries. The first automatic retry uses the alternate macOS pool.
+See [CI timeout budgets](docs/CI-TIMEOUT-BUDGETS.md) for the safeguards.
 
-**Slow checks** (only run after all fast checks pass):
-
-7. **Test matrix**: 3 runtimes × 3 OS = 9 test combinations
-8. **Broken link checks**: Validates all links in Markdown/HTML files (separate workflow)
-
-**Release** (on merge to main):
-
-9. **Changeset merge**: Combines multiple pending changesets at release time
-10. **Release**: Automated versioning and npm publishing
-11. **Optional Docker publish**: Publishes Docker Hub `latest` and npm-version tags after the npm package is visible
+On main, the release job combines pending changesets and publishes the validated
+package with its version metadata. It checks the npm tarball size before upload
+and smoke-tests the published package. Optional Docker publishing builds native
+images and verifies both platforms in the published tags.
 
 #### Reasonable Timeouts
 
@@ -910,14 +912,10 @@ This design decouples PR validation from the need to pull changes from the defau
 ### Deploying the example app
 
 The `example-app.yml` workflow deploys the universal example app to GitHub
-Pages on every push to `main`. Before the first run on `main` in a new
-repository created from this template, open **Settings → Pages** and set
-**Source = GitHub Actions**. This is a one-time manual step and cannot be
-configured from a workflow because the Pages source defaults to
-_Deploy from a branch_. Without it, the `pages-deploy` job fails on
-`actions/deploy-pages` with `Get Pages site failed` /
-`Failed to create deployment`. After flipping the source, the workflow
-provisions the Pages site on its first run.
+Pages on matching pushes to `main`. In **Settings → Pages**, choose
+**GitHub Actions** as the source. The web job checks that setting on main
+before uploading. The deployment script sends the artifact ID and Pages OIDC
+token to GitHub and waits for the deployment to succeed.
 
 ### Auto-regenerated preview screenshots
 
@@ -925,7 +923,7 @@ The same `example-app.yml` workflow contains a `preview-regen` job that boots
 the built example app in a headless Chromium via
 [`browser-commander`](https://www.npmjs.com/package/browser-commander) +
 Playwright and writes fresh screenshots to
-`docs/screenshots/example-app/example-app-{locale}-{theme}.png` on every
+`docs/screenshots/example-app/example-app-{locale}-{theme}.png` on each matching
 push to `main` (and on `workflow_dispatch`). Any drift is committed back to
 `main` so README/site images never go stale between releases. Screenshot-only
 pushes do not match this workflow's path filter, while a protected-branch

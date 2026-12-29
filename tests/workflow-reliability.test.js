@@ -2,7 +2,11 @@ import { describe, it, expect } from 'test-anywhere';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const WORKFLOW_DIRECTORY = '.github/workflows';
-const SUPPORTED_CONCURRENCY_KEYS = new Set(['group', 'cancel-in-progress']);
+const SUPPORTED_CONCURRENCY_KEYS = new Set([
+  'group',
+  'cancel-in-progress',
+  'queue',
+]);
 
 function readWorkflow(filePath) {
   return readFileSync(filePath, 'utf8').replaceAll('\r\n', '\n');
@@ -130,7 +134,7 @@ function expectOrdered(text, markers) {
 
 function expectMainWriterConcurrency(jobBlock) {
   expect(jobBlock).toContain(
-    '    concurrency:\n      group: main-writer-${{ github.repository }}-main\n      cancel-in-progress: false'
+    '    concurrency:\n      group: main-writer-${{ github.repository }}-main\n      cancel-in-progress: false\n      queue: max'
   );
 }
 
@@ -138,10 +142,10 @@ function expectCancellableCheckConcurrency(
   jobBlock,
   jobName,
   matrixSuffix = '',
-  cancelInProgress = 'true'
+  cancelInProgress = "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
 ) {
   expect(jobBlock).toContain(
-    `    concurrency:\n      group: check-\${{ github.workflow }}-\${{ github.ref }}-${jobName}${matrixSuffix}\n      cancel-in-progress: ${cancelInProgress}`
+    `    concurrency:\n      group: check-\${{ github.workflow }}-\${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-${jobName}${matrixSuffix}\n      cancel-in-progress: ${cancelInProgress}`
   );
 }
 
@@ -187,11 +191,13 @@ describe('workflow concurrency policy', () => {
       '    concurrency:',
       '      group: main-writer',
       '      cancel-in-progress: false',
-      '      queue: max',
+      '      unsupported: max',
       '    steps: []',
     ].join('\n');
 
-    expect(getUnsupportedConcurrencyKeys(invalidWorkflow)).toEqual(['queue']);
+    expect(getUnsupportedConcurrencyKeys(invalidWorkflow)).toEqual([
+      'unsupported',
+    ]);
   });
 
   it('uses only keys supported by GitHub Actions', () => {
@@ -241,14 +247,14 @@ describe('workflow concurrency policy', () => {
         getJobBlock(releaseWorkflow, jobName),
         jobName,
         '',
-        "${{ github.ref != 'refs/heads/main' }}"
+        "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
       );
     }
     expectCancellableCheckConcurrency(
       getJobBlock(releaseWorkflow, 'test'),
       'test',
       '-${{ matrix.runtime }}-${{ matrix.os }}-${{ matrix.shard }}',
-      "${{ github.ref != 'refs/heads/main' }}"
+      "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
     );
 
     for (const jobName of ['web-build', 'android-build', 'ios-build']) {
@@ -455,6 +461,18 @@ describe('workflow reliability policy', () => {
 });
 
 describe('macOS runner policy', () => {
+  it('tries the alternate macOS pool only on the first bot rerun', () => {
+    const app = readWorkflow('.github/workflows/example-app.yml');
+    for (const job of [
+      getJobBlock(app, 'desktop-package'),
+      getJobBlock(app, 'ios-build'),
+      getJobBlock(readWorkflow('.github/workflows/release.yml'), 'test'),
+    ]) {
+      expect(job).toContain(
+        "github.run_attempt == '2' && github.triggering_actor == 'github-actions[bot]' && 'macos-15' ||"
+      );
+    }
+  });
   it('runs the Bun test matrix on the explicit Intel macOS image', () => {
     const testJob = getJobBlock(
       readWorkflow('.github/workflows/release.yml'),
@@ -478,7 +496,7 @@ describe('macOS runner policy', () => {
       'ios-build'
     );
 
-    expect(iosBuildJob).toContain('runs-on: macos-15-intel');
+    expect(iosBuildJob).toContain("|| 'macos-15-intel'");
     expect(iosBuildJob).toContain('mobile:ios:build');
   });
 
@@ -561,6 +579,25 @@ describe('manual release quality gates', () => {
     context.needs.test = { result: testResult };
     return context;
   }
+
+  it('can dispatch all checks without publishing or opening a PR', () => {
+    const workflow = readWorkflow('.github/workflows/release.yml');
+    const context = getManualReleaseContext({ releaseMode: 'checks' });
+    context.needs['detect-changes'].outputs['any-code-changed'] = 'true';
+    expect(workflow).toContain('          - checks');
+    expect(getJobBlock(workflow, 'detect-changes')).toContain(
+      "inputs.release_mode == 'checks'"
+    );
+    for (const name of ['test', 'lint', 'instant-release', 'changeset-pr']) {
+      const condition = getMultilineIfExpression(getJobBlock(workflow, name));
+      expect(evaluateWorkflowIf(condition, context)).toBe(
+        ['test', 'lint'].includes(name)
+      );
+    }
+    expect(getJobBlock(workflow, 'pipeline-status')).toContain(
+      "inputs.release_mode == 'checks' && 'detect-changes test-compilation lint test dind docker-build check-file-line-limits validate-docs'"
+    );
+  });
 
   it('runs lint and tests before an instant manual release', () => {
     const workflow = readWorkflow('.github/workflows/release.yml');

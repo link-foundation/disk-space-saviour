@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
-# Decide whether the dependency review can run for a pull request.
-#
-# actions/dependency-review-action reads the dependency graph compare API and
-# fails with "Dependency review is not supported on this repository" when that
-# API answers 403 because the repository has the dependency graph turned off.
-# That is a repository setting, not a defect in the pull request, so this
-# probe calls the same API first and writes available=true|false to
-# $GITHUB_OUTPUT. On false the job skips the review with a warning; the
-# npm-audit job still fails on high-severity advisories in every lock. Any
-# other answer (network error, 404, 5xx, rate limit) fails the job.
-#
+# A 403 cannot distinguish disabled dependency graph from missing access.
+# Pull requests fall back to strict lock audits. Main requires the setting.
+# Network errors, malformed results, rate limits and 5xx always fail.
+# REQUIRE_DEPENDENCY_GRAPH=1 requires a valid comparison.
 # Environment:
 #   GITHUB_TOKEN       token with contents: read
 #   REPOSITORY         owner/name
@@ -45,14 +38,19 @@ status="${response##*$'\n'}"
 body="${response%$'\n'*}"
 trace "HTTP ${status}: ${body:0:500}"
 
-if [ "${status}" = 200 ]; then
+if [ "${status}" = 200 ] && jq -e 'type == "array"' >/dev/null <<<"${body}"; then
   echo "Dependency graph is enabled for ${REPOSITORY}; running the dependency review."
   echo "available=true" >>"${output}"
   exit 0
 fi
 
 if [ "${status}" = 403 ] && ! grep -qi 'rate limit' <<<"${body}"; then
-  echo "::warning title=Dependency review skipped::The dependency graph is disabled for ${REPOSITORY} (HTTP 403), so the dependency review cannot run. Enable it at ${settings_url}; the npm-audit job still fails on high-severity advisories in every lock."
+  message="Dependency comparison denied (HTTP 403). Enable the dependency graph at ${settings_url} and grant contents:read to the workflow token."
+  if [ "${REQUIRE_DEPENDENCY_GRAPH:-0}" = 1 ]; then
+    echo "::error title=Dependency review unavailable::${message}"
+    exit 1
+  fi
+  echo "::notice title=Dependency review fallback::${message} Auditing both locks at high severity."
   echo "available=false" >>"${output}"
   exit 0
 fi

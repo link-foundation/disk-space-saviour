@@ -83,6 +83,9 @@ function runGate(needs, extraEnv = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      GH_TOKEN: '',
+      REQUIRED_SUCCESS_JOBS: '',
+      HEAD_REF: '',
       NEEDS_JSON: JSON.stringify(needs),
       ...extraEnv,
     },
@@ -118,7 +121,7 @@ describe('pipeline status gate', () => {
   it('does not cancel superseded jobs on main', () => {
     expect(workflow).not.toContain('      cancel-in-progress: true');
     expect(workflow).toContain(
-      "      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}"
+      "      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
     );
   });
 
@@ -263,6 +266,8 @@ describe('pipeline status supersede detection', () => {
           RUN_SHA: 'aaa111',
           BRANCH_HEAD_SHA: 'bbb222',
           WORKFLOW_FILE: '.github/workflows/links.yml',
+          GITHUB_EVENT_NAME: 'pull_request',
+          GITHUB_EVENT_PATH: 'tests/fixtures/synchronize.json',
         }
       );
 
@@ -303,6 +308,8 @@ describe('pipeline status supersede detection', () => {
         RUN_SHA: 'aaa111',
         BRANCH_HEAD_SHA: 'bbb222',
         WORKFLOW_FILE: '.github/workflows/release.yml',
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_EVENT_PATH: 'missing',
       });
 
       expect(result.status).toBe(1);
@@ -422,3 +429,16 @@ describe('effective job cancellation policy reader', () => {
     }
   );
 });
+
+itUnless(sandboxed, noPosixShell)(
+  'rejects missing or skipped required checks and empty evidence',
+  () => {
+    for (const needs of [
+      {},
+      { build: { result: 'skipped' } },
+      { other: { result: 'success' } },
+    ]) {
+      expect(runGate(needs, { REQUIRED_SUCCESS_JOBS: 'build' }).status).toBe(1);
+    }
+  }
+);

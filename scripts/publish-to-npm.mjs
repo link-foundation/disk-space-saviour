@@ -3,7 +3,7 @@
 /**
  * Publish to npm using OIDC trusted publishing
  * Usage: bun scripts/publish-to-npm.mjs [--should-pull] [--js-root <path>]
- *   should_pull: Optional flag to pull latest changes before publishing (for release job)
+ *   should_pull: Verify the release commit landed on main before publishing
  *
  * Configuration:
  * - CLI: --js-root <path> to explicitly set JavaScript root
@@ -18,6 +18,8 @@
  * configurable package root.
  */
 
+import { prepareReleasePublication } from './release-publication.mjs';
+import { checkNpmTarballSize } from './check-npm-tarball-size.mjs';
 import { appendFileSync } from 'fs';
 
 import { getJsRoot, needsCd, parseJsRootConfig } from './js-paths.mjs';
@@ -52,7 +54,7 @@ const config = makeConfig({
       .option('should-pull', {
         type: 'boolean',
         default: getenv('SHOULD_PULL', false),
-        describe: 'Pull latest changes before publishing',
+        describe: 'Verify that the validated release landed on main',
       })
       .option('js-root', {
         type: 'string',
@@ -229,9 +231,8 @@ async function runPublishCommand(shell, jsRoot, originalCwd) {
 
 async function main() {
   try {
-    if (shouldPull) {
-      // Pull the latest changes we just pushed
-      await $`git pull origin main`;
+    if (process.env.GITHUB_SHA || shouldPull) {
+      await prepareReleasePublication({ verifyRemote: shouldPull, jsRoot });
     }
 
     // Get current version
@@ -262,6 +263,8 @@ async function main() {
     console.log(
       `Version ${currentVersion} not found on npm, proceeding with publish...`
     );
+
+    checkNpmTarballSize({ cwd: jsRoot });
 
     // Publish to npm using OIDC trusted publishing with retry logic
     // Multi-layer failure detection guards against a publish command that

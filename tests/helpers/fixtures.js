@@ -75,7 +75,7 @@ export function writePackage(modules, name, bytes = 64 * 1024) {
 export function age(target, ageMs) {
   const when = new Date(Date.now() - ageMs);
   const visit = (current) => {
-    let entries = [];
+    let entries;
     try {
       entries = readdirSync(current, { withFileTypes: true });
     } catch {

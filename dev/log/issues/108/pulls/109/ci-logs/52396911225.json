@@ -1,0 +1,336 @@
+{
+  "jobs": [
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075301658",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "Regenerate Preview Images",
+      "runner_name": "GitHub Actions 1000458070",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Initialize containers"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install unzip for setup-bun"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install example app dependencies"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install browser automation dependencies"
+        },
+        {
+          "conclusion": "success",
+          "name": "Regenerate preview images"
+        },
+        {
+          "conclusion": "success",
+          "name": "Detect drift"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Commit drift back to main"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Upload screenshot failure artifacts"
+        },
+        {
+          "conclusion": "success",
+          "name": "Summarize regeneration result"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Stop containers"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075301726",
+      "conclusion": "success",
+      "labels": [
+        "windows-2025"
+      ],
+      "name": "Package desktop app (windows-2025)",
+      "runner_name": "GitHub Actions 1000458059",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Node.js"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install app dependencies"
+        },
+        {
+          "conclusion": "success",
+          "name": "Package Electron app"
+        },
+        {
+          "conclusion": "success",
+          "name": "Upload desktop package"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Setup Node.js"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075301841",
+      "conclusion": "cancelled",
+      "labels": [
+        "macos-15-intel"
+      ],
+      "name": "Package desktop app (macos-15-intel)",
+      "runner_name": "",
+      "steps": []
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075301937",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "Build web app",
+      "runner_name": "GitHub Actions 1000458093",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Configure GitHub Pages"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install app dependencies"
+        },
+        {
+          "conclusion": "success",
+          "name": "Build app"
+        },
+        {
+          "conclusion": "success",
+          "name": "Upload web build artifact"
+        },
+        {
+          "conclusion": "success",
+          "name": "Upload GitHub Pages artifact"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075301943",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "Package desktop app (ubuntu-24.04)",
+      "runner_name": "GitHub Actions 1000458089",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Node.js"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install app dependencies"
+        },
+        {
+          "conclusion": "success",
+          "name": "Package Electron app"
+        },
+        {
+          "conclusion": "success",
+          "name": "Upload desktop package"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Setup Node.js"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075303374",
+      "conclusion": "skipped",
+      "labels": [
+        "macos-15-intel"
+      ],
+      "name": "Build iOS app",
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162075303899",
+      "conclusion": "skipped",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "Build Android app",
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162076293523",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "Deploy GitHub Pages",
+      "runner_name": "GitHub Actions 1000458103",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Deploy Pages artifact"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "check_run_url": "https://api.github.com/repos/link-foundation/disk-space-saviour/check-runs/162084164486",
+      "conclusion": "failure",
+      "labels": [
+        "ubuntu-24.04"
+      ],
+      "name": "Pipeline Status",
+      "runner_name": "GitHub Actions 1000458322",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "failure",
+          "name": "Fail the run when a required job was cancelled or failed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Post Setup Bun (default runtime)"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v6"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    }
+  ]
+}

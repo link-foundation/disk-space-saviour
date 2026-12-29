@@ -20,6 +20,7 @@
  * supported through a configurable JavaScript package root.
  */
 
+import { captureVersionTree, syncVersionLock } from './version-lock.mjs';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
@@ -86,6 +87,7 @@ try {
 
   console.log(`\nBumping version (${bumpType})...`);
 
+  const validatedTree = captureVersionTree(jsRoot);
   // Get current version
   const packageJsonPath = getPackageJsonPath({ jsRoot });
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
@@ -147,19 +149,8 @@ try {
   writeFileSync(changelogPath, changelog, 'utf-8');
   console.log('✅ CHANGELOG.md updated');
 
-  // Synchronize the primary and compatibility lockfiles.
-  console.log('\nSynchronizing Bun and npm lockfiles...');
-
-  // Use --legacy-peer-deps to handle peer dependency conflicts
-  // --legacy-peer-deps keeps a peer-dependency conflict from failing the
-  // lockfile refresh with npm ERESOLVE.
-  // IMPORTANT: cd is a virtual command that calls process.chdir(), so we restore after
-  if (needsCd({ jsRoot })) {
-    await $`cd ${jsRoot} && bun install --lockfile-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --legacy-peer-deps`;
-    process.chdir(originalCwd);
-  } else {
-    await $`bun install --lockfile-only --ignore-scripts && npm install --package-lock-only --ignore-scripts --legacy-peer-deps`;
-  }
+  // bun.lock has no root version. Never resolve new dependencies at release time.
+  syncVersionLock(jsRoot, validatedTree);
 
   console.log('\n✅ Instant version bump complete');
   console.log(`Version: ${oldVersion} → ${newVersion}`);

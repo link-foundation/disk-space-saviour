@@ -5,7 +5,7 @@ on:
     branches:
       - main
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
   # Manual release support - consolidated here to work with npm trusted publishing
   # npm only allows ONE workflow file as trusted publisher, so all publishing
   # must go through this workflow (release.yml)
@@ -19,8 +19,10 @@ on:
         options:
           - instant
           - changeset-pr
+          - checks
       bump_type:
         description: 'Manual release type'
+        default: patch
         required: true
         type: choice
         options:
@@ -55,14 +57,10 @@ jobs:
     # Job-level permissions replace the workflow defaults for this job.
     permissions:
       contents: read
-      # The detector asks the Actions API whether the previous head of the
-      # branch already passed this workflow, so a docs-only push can trust
-      # its incremental range.
-      actions: read
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-detect-changes
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-    if: github.event_name != 'workflow_dispatch'
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-detect-changes
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+    if: github.event_name != 'workflow_dispatch' || inputs.release_mode == 'checks'
     outputs:
       js-changed: ${{ steps.changes.outputs.js-changed }}
       docs-changed: ${{ steps.changes.outputs.docs-changed }}
@@ -81,25 +79,22 @@ jobs:
       - name: Detect changes
         id: changes
         env:
-          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_BEFORE_SHA: ${{ github.event.before }}
           GITHUB_AFTER_SHA: ${{ github.event.after }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
         run: bun scripts/detect-code-changes.mjs
 
   # === FAST CHECKS - run before slow tests for fastest feedback ===
   # See: hive-mind CI/CD best practices principle #5 (fast-fail job ordering)
 
-  # Syntax check all .mjs files with node --check (~7s)
+  # Check all tracked JavaScript, including nested scripts and examples
   test-compilation:
     name: Test Compilation
     runs-on: ubuntu-24.04
     # Typical run: <10s. Tight cap fails fast on syntax-check hangs.
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-test-compilation
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-test-compilation
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
     if: |
       needs.detect-changes.outputs.js-changed == 'true'
@@ -113,7 +108,7 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - name: Check .mjs syntax
+      - name: Check JavaScript syntax
         run: bash scripts/check-mjs-syntax.sh
 
   # Enforce 1500-line limit on .mjs files and release.yml
@@ -123,8 +118,8 @@ jobs:
     # Typical run: <10s. This job only walks tracked files and counts lines.
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-check-file-line-limits
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-check-file-line-limits
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
     if: |
       needs.detect-changes.outputs.docs-changed == 'true' ||
@@ -160,8 +155,8 @@ jobs:
     # Typical run: ~6s. Read-only package.json diff inspection.
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-version-check
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-version-check
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v6
@@ -191,8 +186,8 @@ jobs:
     # Typical run: <30s including bun install. 10min covers cold runners.
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-changeset-check
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-changeset-check
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
     if: github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true'
     steps:
@@ -235,8 +230,8 @@ jobs:
     # and secretlint. 10min protects against a hung lint plugin.
     timeout-minutes: 10
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-lint
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-lint
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
     if: |
       !cancelled() &&
@@ -274,9 +269,12 @@ jobs:
         run: |
           trap 'git restore --source=HEAD --staged --worktree -- .' EXIT
           bun run changeset:version
+          node scripts/check-npm-tarball-size.mjs
           git status --short
 
       - name: Run ESLint
+        env:
+          LINT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bun run lint
 
       - name: Check formatting
@@ -288,18 +286,20 @@ jobs:
       - name: Check for secrets
         run: bun run check:secrets
 
-  # Test matrix: 3 runtimes (Node.js, Bun, Deno) x 3 OS (Ubuntu, macOS, Windows)
+  # Test matrix: Bun on 3 OSes (Ubuntu, macOS, Windows)
   # IMPORTANT: Tests must validate the ACTUAL merge result, not a stale merge preview.
   # See docs/case-studies/issue-23 for why this is critical.
   # Fast-fail: slow test matrix only runs after fast checks pass (hive-mind principle #5)
   test:
     name: Test (${{ matrix.runtime }} on ${{ matrix.os }}, shard ${{ matrix.shard }})
-    runs-on: ${{ matrix.os }}
+    # Only the first automatic recovery attempt tries the other macOS pool.
+    # Keep matrix identities (and test shards) stable across reruns.
+    runs-on: ${{ matrix.os == 'macos-15-intel' && github.run_attempt == '2' && github.triggering_actor == 'github-actions[bot]' && 'macos-15' || matrix.os }}
     # The job timeout is a backstop for the per-shard execution budget.
     timeout-minutes: 15
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-test-${{ matrix.runtime }}-${{ matrix.os }}-${{ matrix.shard }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-test-${{ matrix.runtime }}-${{ matrix.os }}-${{ matrix.shard }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs:
       [
         detect-changes,
@@ -385,10 +385,10 @@ jobs:
     # a cold, uncached build without allowing a 6h hang.
     timeout-minutes: 30
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-docker-build
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-docker-build
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
-    if: github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true'
+    if: (github.event_name == 'pull_request' || inputs.release_mode == 'checks') && needs.detect-changes.outputs.any-code-changed == 'true'
     permissions:
       contents: read
     env:
@@ -445,8 +445,8 @@ jobs:
     # Typical run: about 5 minutes (two nested daemons, five dss runs).
     timeout-minutes: 20
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-dind
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-dind
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
     if: needs.detect-changes.outputs.any-code-changed == 'true'
     permissions:
@@ -473,8 +473,8 @@ jobs:
     # Typical run: <10s. Pure shell checks over documentation files.
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-validate-docs
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-validate-docs
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
     if: |
       needs.detect-changes.outputs.docs-changed == 'true'
@@ -527,6 +527,14 @@ jobs:
         with:
           bun-version-file: .bun-version
 
+      # A different workflow can still be running when publish starts.
+      - name: Require clean lock audits before publishing
+        if: github.event_name == 'push' || inputs.release_mode == 'instant'
+        run: |
+          bun scripts/audit-fixable.mjs
+          cd examples/universal-app
+          bun ../../scripts/audit-fixable.mjs
+
       - name: Probe every release credential
         env:
           # Release mode (push to main, manual instant release) fails the run
@@ -567,6 +575,7 @@ jobs:
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false
+      queue: max
     # Use !cancelled() instead of always() so cancellation propagates correctly (hive-mind issue #1278)
     # This is needed because lint/test jobs have a transitive dependency on changeset-check
     if: |
@@ -638,12 +647,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun scripts/check-release-needed.mjs
 
-      - name: Merge multiple changesets
-        if: steps.check_changesets.outputs.has_changesets == 'true' && steps.check_changesets.outputs.changeset_count > 1
-        run: |
-          echo "Multiple changesets detected, merging..."
-          bun scripts/merge-changesets.mjs
-
       - name: Version packages and commit to main
         if: steps.check_changesets.outputs.has_changesets == 'true'
         id: version
@@ -663,6 +666,8 @@ jobs:
           steps.version.outputs.already_released == 'true' ||
           (steps.check_release.outputs.should_release == 'true' && steps.check_release.outputs.skip_bump == 'true')
         id: publish
+        env:
+          RELEASE_METADATA_PATHS: ${{ vars.RELEASE_METADATA_PATHS }}
         # npm trusted publishing (OIDC) only: no npm token is read. A brand-new
         # package's first version is published once with
         # package-registry-manager, which also attaches this workflow as its
@@ -727,6 +732,7 @@ jobs:
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false
+      queue: max
     # Permissions required for npm OIDC trusted publishing
     permissions:
       contents: write
@@ -782,6 +788,8 @@ jobs:
         # Run if version was committed OR if a previous attempt already committed (for re-runs)
         if: steps.version.outputs.version_committed == 'true' || steps.version.outputs.already_released == 'true'
         id: publish
+        env:
+          RELEASE_METADATA_PATHS: ${{ vars.RELEASE_METADATA_PATHS }}
         # npm trusted publishing (OIDC) only, as in the release job.
         run: bash scripts/run-with-budget-warning.sh 1200 "npm publish and registry verification" bun scripts/publish-to-npm.mjs
 
@@ -818,6 +826,7 @@ jobs:
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false
+      queue: max
     if: |
       !cancelled() &&
       needs.release-preflight.result == 'success' &&
@@ -913,15 +922,17 @@ jobs:
       - name: Export image digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
+          JOB_INDEX: ${{ strategy.job-index }}
         run: |
           mkdir -p /tmp/digests
-          touch "/tmp/digests/${DIGEST#sha256:}"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s\n' "$DIGEST" > "/tmp/digests/docker-digest-$JOB_INDEX"
 
       - name: Upload image digest
         uses: actions/upload-artifact@v7
         with:
-          name: docker-digest-${{ strategy.job-index }}
-          path: /tmp/digests/*
+          archive: false
+          path: /tmp/digests/docker-digest-${{ strategy.job-index }}
           if-no-files-found: error
           retention-days: 1
 
@@ -933,6 +944,7 @@ jobs:
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -958,10 +970,12 @@ jobs:
       - name: Download image digests
         uses: actions/download-artifact@v8
         env:
-          NODE_OPTIONS: --disable-warning=DEP0005
+          NODE_OPTIONS: --throw-deprecation
         with:
           path: /tmp/digests
           pattern: docker-digest-*
+          skip-decompress: true
+          digest-mismatch: error
           merge-multiple: true
 
       - name: Create multi-architecture manifest
@@ -970,11 +984,14 @@ jobs:
           IMAGE: ${{ needs.docker-publish-config.outputs.image }}
           VERSION: ${{ needs.docker-publish-config.outputs.version }}
         run: |
-          # One argument per digest. An array keeps the expansion explicit
-          # instead of relying on word splitting of a command substitution.
-          mapfile -t digests < <(printf "${IMAGE}@sha256:%s\n" *)
-          if [[ "${#digests[@]}" -ne 2 ]]; then
-            echo "Expected 2 platform digests, found ${#digests[@]}." >&2
+          digests=()
+          for file in docker-digest-*; do
+            digest="$(cat "$file")"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+            digests+=("$IMAGE@$digest")
+          done
+          if [[ "${#digests[@]}" -ne 2 || "${digests[0]}" == "${digests[1]}" ]]; then
+            echo "Expected two distinct platform digests." >&2
             exit 1
           fi
           docker buildx imagetools create \
@@ -1016,6 +1033,7 @@ jobs:
     concurrency:
       group: main-writer-${{ github.repository }}-main
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
     steps:
@@ -1090,8 +1108,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: check-${{ github.workflow }}-${{ github.ref }}-pipeline-status
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-pipeline-status
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     if: >-
       !cancelled()
     needs:
@@ -1112,6 +1130,10 @@ jobs:
       - instant-release
       - docker-publish
       - changeset-pr
+    permissions:
+      actions: read
+      checks: read
+      contents: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -1125,6 +1147,22 @@ jobs:
       - name: Fail the run when a required job was cancelled or failed
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
+          REQUIRED_SUCCESS_JOBS: >-
+            release-preflight
+            ${{ github.event_name != 'workflow_dispatch' && 'detect-changes' || 'lint' }}
+            ${{ github.event_name == 'pull_request' && 'version-check' || '' }}
+            ${{ needs.detect-changes.outputs.js-changed == 'true' && 'test-compilation' || '' }}
+            ${{ needs.detect-changes.outputs.docs-changed == 'true' && 'validate-docs lint check-file-line-limits' || '' }}
+            ${{ needs.detect-changes.outputs.any-code-changed == 'true' && 'lint test dind check-file-line-limits' || '' }}
+            ${{ github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true' && 'changeset-check docker-build' || '' }}
+            ${{ github.event_name == 'push' && needs.detect-changes.outputs.any-code-changed == 'true' && 'release' || '' }}
+            ${{ inputs.release_mode == 'checks' && 'detect-changes test-compilation lint test dind docker-build check-file-line-limits validate-docs' || '' }}
+            ${{ inputs.release_mode == 'instant' && 'test instant-release' || '' }}
+            ${{ inputs.release_mode == 'changeset-pr' && 'changeset-pr' || '' }}
+            ${{ (needs.release.outputs.published == 'true' || needs.instant-release.outputs.published == 'true') && 'docker-publish-config' || '' }}
+            ${{ needs.docker-publish-config.outputs.enabled == 'true' && 'docker-publish-build docker-publish' || '' }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
         run: bash scripts/check-pipeline-status.sh

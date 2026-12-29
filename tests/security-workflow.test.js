@@ -58,7 +58,7 @@ function listPackageLocks(directory = '.') {
  * given HTTP status and body, and return what the step would report.
  * @param {{status: string, body: string}} response
  */
-function runProbe({ status, body }) {
+function runProbe({ status, body, required = false }) {
   const dir = mkdtempSync(join(tmpdir(), 'dependency-graph-'));
   try {
     const stub = join(dir, 'curl');
@@ -80,6 +80,7 @@ function runProbe({ status, body }) {
         GITHUB_SERVER_URL: 'https://example.test',
         GITHUB_OUTPUT: output,
         REPOSITORY: 'acme/widget',
+        REQUIRE_DEPENDENCY_GRAPH: required ? '1' : '0',
         BASE_SHA: 'base123',
         HEAD_SHA: 'head456',
       },
@@ -109,7 +110,7 @@ describe('security workflow', () => {
 
     expect(codeql).toContain('    timeout-minutes: 30');
     expect(codeql).toContain(
-      '      group: check-${{ github.workflow }}-${{ github.ref }}-codeql-${{ matrix.language }}\n      cancel-in-progress: true'
+      "      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-codeql-${{ matrix.language }}\n      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
     );
     expect(codeql).toContain(
       '        language: [javascript-typescript, actions]'
@@ -131,7 +132,7 @@ describe('security workflow', () => {
     );
     expect(dependencyReview).toContain('    timeout-minutes: 10');
     expect(dependencyReview).toContain(
-      '      group: check-${{ github.workflow }}-${{ github.ref }}-dependency-review\n      cancel-in-progress: true'
+      "      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-dependency-review\n      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
     );
     expect(dependencyReview).toContain('      pull-requests: write');
     expect(dependencyReview).toContain(
@@ -213,7 +214,7 @@ describe('dependency graph probe', () => {
   );
 
   itUnless(sandboxed, noPosixShell)(
-    'skips the review with a warning when the dependency graph is disabled',
+    'requires fallback audits when access is denied',
     () => {
       const result = runProbe({
         status: '403',
@@ -222,8 +223,17 @@ describe('dependency graph probe', () => {
 
       expect(result.code).toBe(0);
       expect(result.output).toBe('available=false\n');
+      const job = getJobBlock('dependency-review');
+      expect(
+        job.match(/npm audit --package-lock-only --audit-level=high/g).length
+      ).toBe(2);
+      expect(job).toContain("REQUIRE_DEPENDENCY_GRAPH: '1'");
+      expect(runProbe({ status: '403', body: '{}', required: true }).code).toBe(
+        1
+      );
+      expect(runProbe({ status: '200', body: '{}' }).code).toBe(1);
       expect(result.stdout).toContain(
-        '::warning title=Dependency review skipped::'
+        '::notice title=Dependency review fallback::'
       );
       expect(result.stdout).toContain(
         'https://example.test/acme/widget/settings/security_analysis'

@@ -1,0 +1,4 @@
+notice	.github	16	Preview images are already up to date.
+failure	.github	1	The job was not acquired by Runner of type hosted even after multiple attempts
+failure	.github	40	Process completed with exit code 1.
+failure	.github	39	Failing jobs: desktop-package

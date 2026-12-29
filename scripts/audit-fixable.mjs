@@ -38,13 +38,30 @@ function npmJson(args) {
   }
 }
 
-// A range no version matches comes back as `{"error": ...}`.
-const asList = (value) =>
-  value === null || value.error ? [] : Array.isArray(value) ? value : [value];
+// npm reports an unmatched range as E404. A network failure or malformed
+// reply cannot establish that a vulnerability has no available fix.
+export function registryList(value) {
+  if (
+    value?.error?.code === 'E404' &&
+    /No match found for version/i.test(value.error.summary)
+  ) {
+    return [];
+  }
+  const versions = Array.isArray(value) ? value : [value];
+  if (
+    !versions.length ||
+    versions.some((version) => typeof version !== 'string' || !version.trim())
+  ) {
+    throw new Error('Cannot verify published versions from npm registry');
+  }
+  return versions;
+}
 
 /** `npm view <name>@<range> version --json`: the published versions in a range. */
 export function registryVersions(name, range) {
-  return asList(npmJson(['view', `${name}@${range}`, 'version', '--json']));
+  return registryList(
+    npmJson(['view', `${name}@${range}`, 'version', '--json'])
+  );
 }
 
 /**

@@ -1,0 +1,80 @@
+run	line	message
+52396911225	196	Failing jobs: desktop-package
+52396911225	197	Process completed with exit code 1.
+52396911225	259	(node:2115) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+52396911225	1772	fatal: detected dubious ownership in repository at '/__w/disk-space-saviour/disk-space-saviour'
+52396911225	1777	/__w/_temp/75b0cde1-35d2-4dd3-8ab2-90a986e0f56d.sh: 1: [[: not found
+52396911225	1792	/__w/_temp/36a1fbdf-e9b0-463a-981b-253a7645542c.sh: 1: [[: not found
+52396911232	184	Lower-severity advisories, not blocking: 1 moderate (run npm audit for details)
+52396911232	2105	Lower-severity advisories, not blocking: 9 moderate (run npm audit for details)
+52396911308	12326	1 moderate severity vulnerability
+52423658703	184	The dependency graph is disabled for link-foundation/disk-space-saviour (HTTP 403), so the dependency review cannot run. Enable it at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis; the npm-a
+52423658703	2144	Lower-severity advisories, not blocking: 1 moderate (run npm audit for details)
+52423658703	2359	Lower-severity advisories, not blocking: 9 moderate (run npm audit for details)
+52425942703	1624	Dependency comparison denied (HTTP 403). Enable the dependency graph at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis and grant contents:read to the workflow token. Auditing both locks at hi
+52425942747	6569	(GitHub error annotation)
+52425942747	6572	(fail) check-status-gate-covers-all-jobs.mjs shipped coverage > confirms every other shipped workflow is fully covered [97.37ms]
+52425942747	7145	(fail) check-status-gate-covers-all-jobs.mjs shipped coverage > confirms every other shipped workflow is fully covered [97.37ms]
+52425942747	7152	Process completed with exit code 1.
+52425942747	9896	(GitHub error annotation)
+52425942747	9899	(fail) check-status-gate-covers-all-jobs.mjs shipped coverage > confirms every other shipped workflow is fully covered [598.16ms]
+52425942747	10330	(fail) check-status-gate-covers-all-jobs.mjs shipped coverage > confirms every other shipped workflow is fully covered [598.16ms]
+52425942747	10336	Process completed with exit code 1.
+52425942747	12613	(GitHub error annotation)
+52425942747	12616	(fail) check-status-gate-covers-all-jobs.mjs shipped coverage > confirms every other shipped workflow is fully covered [182.54ms]
+52425942747	13284	(fail) check-status-gate-covers-all-jobs.mjs shipped coverage > confirms every other shipped workflow is fully covered [182.54ms]
+52425942747	13291	Process completed with exit code 1.
+52425942747	13578	Failing jobs: test
+52425942747	13579	Process completed with exit code 1.
+52427088148	185	Dependency comparison denied (HTTP 403). Enable the dependency graph at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis and grant contents:read to the workflow token. Auditing both locks at hi
+52427088173	517	release.yml:929: code injection via template expansion: may expand into attacker-controllable code
+52427088173	518	Process completed with exit code 11.
+52427088173	948	Failing jobs: zizmor
+52427088173	949	Process completed with exit code 1.
+52427088711	221	desktop-package. This run is no longer the head of issue-108-def33814accd, and these jobs cancel in progress.
+52428543743	186	Dependency comparison denied (HTTP 403). Enable the dependency graph at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis and grant contents:read to the workflow token. Auditing both locks at hi
+52428543869	5508	(GitHub error annotation)
+52428543869	5511	(fail) pull-request Docker build check > runs on pull requests with code changes [0.25ms]
+52428543869	5525	(GitHub error annotation)
+52428543869	5528	(fail) pull-request Docker build check > builds the image before any release job runs [0.33ms]
+52428543869	7678	(fail) pull-request Docker build check > runs on pull requests with code changes [0.25ms]
+52428543869	7679	(fail) pull-request Docker build check > builds the image before any release job runs [0.33ms]
+52428543869	7686	Process completed with exit code 1.
+52428543869	10139	(GitHub error annotation)
+52428543869	10142	(fail) pull-request Docker build check > runs on pull requests with code changes [0.55ms]
+52428543869	10156	(GitHub error annotation)
+52428543869	10159	(fail) pull-request Docker build check > builds the image before any release job runs [0.67ms]
+52428543869	12410	(fail) pull-request Docker build check > runs on pull requests with code changes [0.55ms]
+52428543869	12411	(fail) pull-request Docker build check > builds the image before any release job runs [0.67ms]
+52428543869	12418	Process completed with exit code 1.
+52428543869	12941	(GitHub error annotation)
+52428543869	12944	(fail) pull-request Docker build check > runs on pull requests with code changes [1.04ms]
+52428543869	12958	(GitHub error annotation)
+52428543869	12961	(fail) pull-request Docker build check > builds the image before any release job runs [0.84ms]
+52428543869	14082	(fail) pull-request Docker build check > runs on pull requests with code changes [1.04ms]
+52428543869	14083	(fail) pull-request Docker build check > builds the image before any release job runs [0.84ms]
+52428543869	14090	Process completed with exit code 1.
+52428543869	14368	Failing jobs: test
+52428543869	14369	Process completed with exit code 1.
+52430383256	5675	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [1.72ms]
+52430383256	6990	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [1.72ms]
+52430383256	6997	Process completed with exit code 1.
+52430383256	9420	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.46ms]
+52430383256	11502	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.46ms]
+52430383256	11509	Process completed with exit code 1.
+52430383256	12553	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.13ms]
+52430383256	14543	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.13ms]
+52430383256	14549	Process completed with exit code 1.
+52430383256	14826	Failing jobs: test
+52430383256	14827	Process completed with exit code 1.
+52430383759	6068	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.29ms]
+52430383759	8149	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.29ms]
+52430383759	8156	Process completed with exit code 1.
+52430383759	9108	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.16ms]
+52430383759	11193	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [0.16ms]
+52430383759	11200	Process completed with exit code 1.
+52430383759	13230	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [2.60ms]
+52430383759	14546	(fail) fixture environments > release-push-recovery.test.js hands fixtures blank variables, never deleted ones [2.60ms]
+52430383759	14552	Process completed with exit code 1.
+52430383759	14830	Failing jobs: test
+52430383759	14831	Process completed with exit code 1.
