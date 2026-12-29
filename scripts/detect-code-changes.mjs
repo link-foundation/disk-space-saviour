@@ -6,8 +6,8 @@
 // GitHub Actions workflow conditions.
 //
 // PRs compare the synthetic merge to its first parent, preserving cumulative
-// changes without relying on workflow history. Pushes use the full event
-// range and fall back to the tracked tree when the range is unavailable.
+// changes without relying on workflow history. For pushes the workflow widens
+// the event range to the last successful ancestor when one is available.
 //
 // The detector never skips incrementally from a previous run. A run's PR head
 // SHA does not name the synthetic merge it tested, and a base update can change

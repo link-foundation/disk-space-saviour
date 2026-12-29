@@ -56,12 +56,14 @@ jobs:
     timeout-minutes: 5
     # Job-level permissions replace the workflow defaults for this job.
     permissions:
+      actions: read
       contents: read
     concurrency:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-detect-changes
       cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     if: github.event_name != 'workflow_dispatch' || inputs.release_mode == 'checks'
     outputs:
+      compare-base: ${{ steps.base.outputs.compare-base }}
       js-changed: ${{ steps.changes.outputs.js-changed }}
       docs-changed: ${{ steps.changes.outputs.docs-changed }}
       any-code-changed: ${{ steps.changes.outputs.any-code-changed }}
@@ -76,10 +78,18 @@ jobs:
         with:
           bun-version-file: .bun-version
 
+      - name: Find the last successful push on main
+        if: github.event_name == 'push'
+        id: base
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/compare-base.mjs release.yml
+
       - name: Detect changes
         id: changes
         env:
-          GITHUB_BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_BEFORE_SHA: ${{ steps.base.outputs.compare-base || github.event.before }}
           GITHUB_AFTER_SHA: ${{ github.event.after }}
         run: bun scripts/detect-code-changes.mjs
 
@@ -274,7 +284,7 @@ jobs:
 
       - name: Run ESLint
         env:
-          LINT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+          LINT_BASE_REF: ${{ github.event.pull_request.base.sha || needs.detect-changes.outputs.compare-base || github.event.before }}
         run: bun run lint
 
       - name: Check formatting
