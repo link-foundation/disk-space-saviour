@@ -1,0 +1,27 @@
+At d22a817e26884b15314a2244057d44caa358c09f, release.yml gives the change detector only the previous tip for a push. If the previous code push failed or was never tested, the next documentation edit can skip the failing code checks. I reproduced this during https://github.com/link-foundation/disk-space-saviour/pull/111.
+
+Run from the template root in a disposable Git fixture.
+
+```sh
+template=$PWD
+cd "$(mktemp -d)"
+git init -q -b main
+git config user.name fixture
+git config user.email fixture@example.com
+echo '{}' > package.json
+git add package.json
+git commit -qm green
+echo 'broken(' > index.js
+echo 'broken(' > main.py
+git add .
+git commit -qm red
+echo docs > README.md
+git add .
+git commit -qm docs
+export GITHUB_EVENT_NAME=push GITHUB_BEFORE_SHA="$(git rev-parse HEAD^)" GITHUB_AFTER_SHA="$(git rev-parse HEAD)"
+python3 "$template/scripts/detect_code_changes.py"
+```
+
+Actual output includes docs-changed=true and any-code-changed=false. Expected code checks to run when the green commit is the last validated ancestor. Workaround: dispatch a full checks-only run on the latest revision or pass HEAD^^ as the resolved before SHA in this fixture.
+
+In the workflow query successful push runs on main for the same workflow with actions:read. Verify the returned commits are ancestors of the event base before widening the range, page through older results if necessary, and retain the entire push range if no successful ancestor is available. Pass the chosen base to every comparison step. Test a failed-code then docs-only push, reruns after newer successes, divergent history and unavailable API responses. See https://github.com/link-assistant/hive-mind/blob/main/docs/CI-CD-BEST-PRACTICES.md#diff-a-push-from-the-last-green-head.

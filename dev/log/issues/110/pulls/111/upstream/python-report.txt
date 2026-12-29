@@ -1,0 +1,11 @@
+I reproduced this again on d22a817e26884b15314a2244057d44caa358c09f while investigating https://github.com/link-foundation/disk-space-saviour/pull/111.
+
+```sh
+tmp=$(mktemp -d)
+printf '%s\n' '#!/bin/sh' 'echo "[{}]"' > "$tmp/gh"
+chmod +x "$tmp/gh"
+PATH="$tmp:$PATH" GITHUB_REPOSITORY=owner/repo GITHUB_OUTPUT="$tmp/out" GITHUB_SHA=head GITHUB_EVENT_NAME=pull_request bash scripts/check-dependency-graph.sh
+cat "$tmp/out"
+```
+
+The probe exits 0 with enabled=true and state=enabled. As a workaround, keep independent lock audits and use a separate required response check. The JavaScript template's jq -se validation checks exactly one array and every change record. Require added/removed, string manifest, ecosystem, name and version, and allow [] as a legitimate empty comparison. Include a mixed valid/invalid list and concatenated arrays in the tests. A live GitHub comparison for the downstream incident returned 215 changes, all compatible with those checks.

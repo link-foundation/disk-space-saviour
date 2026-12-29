@@ -1,0 +1,5 @@
+[dependency-graph] GET https://api.github.com/repos/link-foundation/disk-space-saviour/dependency-graph/compare/c2d46a27beec3aa1dc1e9130fa96c1c5f14411f0...f7f9eefd03bcad8ea7948e609dfd11c5db4319ab
+[dependency-graph] HTTP 200
+Dependency comparison available for link-foundation/disk-space-saviour.
+[dependency-graph] Validated 215 changes
+available=true
