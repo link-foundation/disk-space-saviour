@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "collectedAt": "2026-12-29T02:37:58.277Z",
+  "issueNumber": 108,
+  "prNumber": "109",
+  "branchName": "issue-108-def33814accd",
+  "tool": "codex",
+  "sessionId": "01a2bf5e-fb86-77e3-8f66-d320e85ea814",
+  "rawCommand": "/home/box/.nvm/versions/node/v26.15.1/bin/node /home/box/.bun/install/global/node_modules/@link-assistant/hive-mind/src/cli/solve.mjs https://github.com/link-foundation/disk-space-saviour/issues/108 --development-log --deep-analysis --auto-merge --think high --attach-logs --verbose --no-tool-check --disable-report-issue --language en",
+  "developmentLogDirectory": "./dev/log/issues/108/pulls/109",
+  "caseStudyDirectory": "./docs/case-studies/issue-108",
+  "artifacts": {
+    "solveLog": "./dev/log/issues/108/pulls/109/sessions/01a2bf5e-fb86-77e3-8f66-d320e85ea814/solve.log",
+    "solveLogRange": {
+      "startByte": 0,
+      "endByte": 2424582
+    },
+    "sessionFiles": [
+      "./dev/log/issues/108/pulls/109/sessions/01a2bf5e-fb86-77e3-8f66-d320e85ea814/codex-01a2bf5e-fb86-77e3-8f66-d320e85ea814.jsonl"
+    ]
+  }
+}
