@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.41.1
+
+### Patch Changes
+
+- Recover hosted runner allocation failures and verify preview, package, security and deployment results in CI.
+
+  Allow releases after generated preview updates and validate GitHub dependency comparisons.
+
 ## 0.41.0
 
 ### Minor Changes
