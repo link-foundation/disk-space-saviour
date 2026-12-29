@@ -185,6 +185,15 @@ jobs:
         working-directory: ${{ matrix.directory }}
         run: bun "$GITHUB_WORKSPACE/scripts/audit-fixable.mjs"
 
+      # Lock metadata can become stale without any repository change.
+      # Reserve the per-version registry sweep for scheduled or manual runs.
+      - name: Check for newly deprecated packages
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: ${{ matrix.directory }}
+        env:
+          DEPRECATED_FAIL: 'true'
+        run: node "$GITHUB_WORKSPACE/scripts/check-deprecated-packages.mjs" package-lock.json
+
   # Terminal status gate: runs even when the jobs above fail or are
   # cancelled, and turns a `timeout-minutes` kill (reported as cancelled)
   # into a red run. needs is derived and checked by the status-gate-coverage

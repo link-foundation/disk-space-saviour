@@ -23,6 +23,7 @@ on:
       - 'scripts/run-command.mjs'
       - 'scripts/release-metadata.mjs'
       - 'scripts/github-actions-log.mjs'
+      - 'scripts/check-desktop-compat.mjs'
       - 'scripts/check-pages.sh'
       - 'scripts/deploy-pages.mjs'
       - 'scripts/update-preview-images.mjs'
@@ -50,6 +51,7 @@ on:
       - 'scripts/run-command.mjs'
       - 'scripts/release-metadata.mjs'
       - 'scripts/github-actions-log.mjs'
+      - 'scripts/check-desktop-compat.mjs'
       - 'scripts/check-pages.sh'
       - 'scripts/deploy-pages.mjs'
       - 'scripts/update-preview-images.mjs'
@@ -211,6 +213,9 @@ jobs:
 
       - name: Install app dependencies
         run: bun install --cwd examples/universal-app --frozen-lockfile
+
+      - name: Check desktop packaging dependencies
+        run: node --pending-deprecation --throw-deprecation scripts/check-desktop-compat.mjs
 
       - name: Package Electron app
         shell: bash
