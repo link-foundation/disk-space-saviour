@@ -135,26 +135,17 @@ describe('release push attestation boundaries', () => {
     assert.equal(attempts, 1);
   });
   it('keeps diagnostics default-off and records only classification when enabled', async () => {
-    const original = process.env.CI_SCRIPTS_DEBUG;
-    try {
-      for (const enabled of ['0', '1']) {
-        process.env.CI_SCRIPTS_DEBUG = enabled;
-        const logs = [];
-        await pushWithRecovery({
-          runner: async () => ({ code: 0 }),
-          logger: { log: (line) => logs.push(line) },
-        });
-        assert.equal(
-          logs.some((line) => line.includes('[push] attempt=1 exit=0')),
-          enabled === '1'
-        );
-      }
-    } finally {
-      if (original === undefined) {
-        delete process.env.CI_SCRIPTS_DEBUG;
-      } else {
-        process.env.CI_SCRIPTS_DEBUG = original;
-      }
+    for (const enabled of [undefined, '0', '1']) {
+      const logs = [];
+      await pushWithRecovery({
+        env: { CI_SCRIPTS_DEBUG: enabled },
+        runner: async () => ({ code: 0 }),
+        logger: { log: (line) => logs.push(line) },
+      });
+      assert.equal(
+        logs.some((line) => line.includes('[push] attempt=1 exit=0')),
+        enabled === '1'
+      );
     }
   });
 });

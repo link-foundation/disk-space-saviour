@@ -87,6 +87,8 @@ function defaultLabel() {
  * @param {number} [options.mergeDelayMs]
  * @param {Function} [options.sleepFn]
  * @param {Console} [options.logger]
+ * @param {Record<string, string|undefined>} [options.env]
+ * @param {string} [options.releaseParent]
  * @returns {Promise<{pushed: true, via: 'direct'|'rebase'|'pull-request'}>}
  */
 export async function pushWithRecovery({
@@ -98,6 +100,7 @@ export async function pushWithRecovery({
   mergeDelayMs,
   sleepFn,
   logger = console,
+  env = process.env,
   releaseParent,
 }) {
   const pushArgs = ['push', remote, `HEAD:${branch}`];
@@ -115,7 +118,7 @@ export async function pushWithRecovery({
         });
       }
       const result = await runner('git', pushArgs, { logger });
-      if (process.env.CI_SCRIPTS_DEBUG === '1') {
+      if (env.CI_SCRIPTS_DEBUG === '1') {
         logger.log(
           `[push] attempt=${attempt} exit=${result.code} rules=${isBlockedByRepositoryRule(result)} transient=${isTransientPushFailure(result)} race=${isNonFastForward(result)}`
         );
