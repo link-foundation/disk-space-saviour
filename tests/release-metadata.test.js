@@ -33,6 +33,12 @@ describe('release metadata attestation', () => {
         git(cwd, 'commit', '-qm', 'validated');
         const parentSha = git(cwd, 'rev-parse', 'HEAD');
 
+        const previews = join(cwd, 'docs', 'screenshots', 'example-app');
+        mkdirSync(previews, { recursive: true });
+        writeFileSync(join(previews, 'example-app-en-light.png'), 'preview');
+        git(cwd, 'add', 'docs');
+        git(cwd, 'commit', '-qm', 'generated preview');
+
         git(cwd, 'rm', '-q', '.changeset/fix.md');
         writeFileSync(join(cwd, 'package.json'), '{"version":"1.0.1"}\n');
         git(cwd, 'add', '-A');

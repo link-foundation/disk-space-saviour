@@ -39,7 +39,7 @@ export class CommandFailedError extends Error {
  * Never throws on a non-zero exit code; it resolves with the code instead.
  * @param {string} command
  * @param {string[]} args
- * @param {{cwd?: string, env?: object, logger?: Console}} [options] - `env`
+ * @param {{cwd?: string, env?: object, logger?: Console, quiet?: boolean}} [options] - `env`
  *   contains overrides; unspecified variables inherit from the process.
  * @returns {Promise<{code: number, stdout: string, stderr: string}>}
  */
@@ -56,9 +56,12 @@ export function runCommand(command, args, options = {}) {
 
     let stdout = '';
     let stderr = '';
+    child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
-      process.stdout.write(chunk);
+      if (!options.quiet) {
+        process.stdout.write(chunk);
+      }
     });
     child.stderr.on('data', (chunk) => {
       stderr += chunk;
@@ -73,7 +76,7 @@ export function runCommand(command, args, options = {}) {
  * Run a command and throw a CommandFailedError when it exits non-zero.
  * @param {string} command
  * @param {string[]} args
- * @param {{runner?: Function, cwd?: string, env?: object, logger?: Console}} [options]
+ * @param {{runner?: Function, cwd?: string, env?: object, logger?: Console, quiet?: boolean}} [options]
  * @returns {Promise<{code: number, stdout: string, stderr: string}>}
  */
 export async function runStrict(command, args, options = {}) {

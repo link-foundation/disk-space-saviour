@@ -647,12 +647,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun scripts/check-release-needed.mjs
 
-      - name: Merge multiple changesets
-        if: steps.check_changesets.outputs.has_changesets == 'true' && steps.check_changesets.outputs.changeset_count > 1
-        run: |
-          echo "Multiple changesets detected, merging..."
-          bun scripts/merge-changesets.mjs
-
       - name: Version packages and commit to main
         if: steps.check_changesets.outputs.has_changesets == 'true'
         id: version
@@ -672,6 +666,8 @@ jobs:
           steps.version.outputs.already_released == 'true' ||
           (steps.check_release.outputs.should_release == 'true' && steps.check_release.outputs.skip_bump == 'true')
         id: publish
+        env:
+          RELEASE_METADATA_PATHS: ${{ vars.RELEASE_METADATA_PATHS }}
         # npm trusted publishing (OIDC) only: no npm token is read. A brand-new
         # package's first version is published once with
         # package-registry-manager, which also attaches this workflow as its
@@ -792,6 +788,8 @@ jobs:
         # Run if version was committed OR if a previous attempt already committed (for re-runs)
         if: steps.version.outputs.version_committed == 'true' || steps.version.outputs.already_released == 'true'
         id: publish
+        env:
+          RELEASE_METADATA_PATHS: ${{ vars.RELEASE_METADATA_PATHS }}
         # npm trusted publishing (OIDC) only, as in the release job.
         run: bash scripts/run-with-budget-warning.sh 1200 "npm publish and registry verification" bun scripts/publish-to-npm.mjs
 
