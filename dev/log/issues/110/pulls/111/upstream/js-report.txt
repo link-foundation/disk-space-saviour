@@ -1,0 +1,27 @@
+In 454b633e495d842b9911106d26b712f3a43e50f6, the example workflow and release share a writer queue. Preview generation can finish while tests run. When the queued release starts, the validated SHA is behind main. scripts/version-and-commit.mjs treats an advance as a possible version commit and scripts/release-metadata.mjs requires its immediate parent to be the validated SHA. Even a legitimate generated PNG breaks this sequence.
+
+The same ordering occurred in https://github.com/link-foundation/disk-space-saviour/actions/runs/52436487604. In that project the preview exception missed the fallback file. In this template I reproduced the rejection with a disposable repository from the template root.
+
+```sh
+helper="$PWD/scripts/release-metadata.mjs"
+dir=$(mktemp -d)
+cd "$dir"
+git init -q -b main
+git config user.name fixture
+git config user.email fixture@example.com
+echo '{}' > package.json
+git add package.json
+git commit -qm validated
+export GITHUB_SHA=$(git rev-parse HEAD)
+mkdir -p docs/screenshots/example-app
+echo png > docs/screenshots/example-app/example-app.png
+git add docs
+git commit -qm preview
+echo '{"version":"1.0.1"}' > package.json
+git commit -qam metadata
+HELPER="$helper" node --input-type=module -e 'const m = await import(process.env.HELPER); await m.assertReleaseMetadataOnly()'
+```
+
+The helper throws “differs from validated parent”. Pointing the check at the preview commit itself rejects the PNG as an unvalidated metadata change. Workaround: regenerate and commit previews before validation, or start a fresh validation of current main after the preview push.
+
+Share the generator's filename list including example-app.png. Before versioning, verify ancestry and the complete NUL-delimited diff with rename detection off, then fast-forward only when every change is a generated regular file. Apply the same validation to the actual release parent during push and publication. Keep rejecting unrelated source, dependency, permission and symlink changes. Test the five files together, the fallback alone and mixed changes. Downstream implementation in https://github.com/link-foundation/disk-space-saviour/pull/111.

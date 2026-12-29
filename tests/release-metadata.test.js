@@ -4,7 +4,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { assertReleaseMetadataOnly } from '../scripts/release-metadata.mjs';
+import {
+  assertReleaseMetadataOnly,
+  previewOnlyAdvance,
+} from '../scripts/release-metadata.mjs';
 import { runCommand } from '../scripts/run-command.mjs';
 import { itUnless, sandboxed } from './helpers/skip.js';
 
@@ -35,9 +38,24 @@ describe('release metadata attestation', () => {
 
         const previews = join(cwd, 'docs', 'screenshots', 'example-app');
         mkdirSync(previews, { recursive: true });
-        writeFileSync(join(previews, 'example-app-en-light.png'), 'preview');
+        for (const name of ['en-light', 'en-dark', 'ru-light', 'ru-dark']) {
+          writeFileSync(join(previews, `example-app-${name}.png`), 'preview');
+        }
+        writeFileSync(join(previews, 'example-app.png'), 'preview');
         git(cwd, 'add', 'docs');
         git(cwd, 'commit', '-qm', 'generated preview');
+
+        const strict = (args) => ({ stdout: git(cwd, ...args) });
+        const previewSha = git(cwd, 'rev-parse', 'HEAD');
+        expect(await previewOnlyAdvance(strict, parentSha, previewSha)).toBe(
+          true
+        );
+        expect(await previewOnlyAdvance(strict, previewSha, parentSha)).toBe(
+          false
+        );
+        writeFileSync(join(previews, 'example-app.png'), 'updated');
+        git(cwd, 'commit', '-qam', 'fallback only');
+        expect(await previewOnlyAdvance(strict, previewSha, 'HEAD')).toBe(true);
 
         git(cwd, 'rm', '-q', '.changeset/fix.md');
         writeFileSync(join(cwd, 'package.json'), '{"version":"1.0.1"}\n');
@@ -81,6 +99,19 @@ describe('release metadata attestation', () => {
           rejected = error;
         }
         expect(rejected?.message).toContain('M src.js');
+        expect(await previewOnlyAdvance(strict, parentSha, 'HEAD')).toBe(false);
+
+        const beforeDeletion = git(cwd, 'rev-parse', 'HEAD');
+        git(cwd, 'rm', '-q', 'docs/screenshots/example-app/example-app.png');
+        git(cwd, 'commit', '-qm', 'removed fallback');
+        expect(await previewOnlyAdvance(strict, beforeDeletion, 'HEAD')).toBe(
+          false
+        );
+        const sourceSha = git(cwd, 'rev-parse', 'HEAD');
+        writeFileSync(join(previews, 'example-app-other.png'), 'unrelated');
+        git(cwd, 'add', 'docs');
+        git(cwd, 'commit', '-qm', 'unrelated PNG');
+        expect(await previewOnlyAdvance(strict, sourceSha, 'HEAD')).toBe(false);
       } finally {
         rmSync(cwd, { recursive: true, force: true });
       }

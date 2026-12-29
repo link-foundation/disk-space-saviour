@@ -11,6 +11,7 @@ import {
   installedVersions,
   nonBlockingSummary,
   registryList,
+  requireAuditSummary,
 } from '../scripts/audit-fixable.mjs';
 
 const advisory = (name, range, severity = 'high') => ({
@@ -160,5 +161,61 @@ it('distinguishes a range with no release from an unavailable registry', () => {
     { error: { code: 'E404', summary: 'Package missing' } },
   ]) {
     expect(() => registryList(reply)).toThrow();
+  }
+});
+
+it('rejects incomplete audits and unresolved chains even with another valid advisory', () => {
+  const valid = { via: [advisory('braces', '<=3.0.3')] };
+  for (const report of [
+    { error: { code: 'E503' }, vulnerabilities: {} },
+    { vulnerabilities: [] },
+    { vulnerabilities: {}, metadata: { vulnerabilities: { total: 1 } } },
+    { vulnerabilities: { bad: { via: [] } } },
+    { vulnerabilities: { bad: { via: ['missing'] } } },
+    { vulnerabilities: { braces: valid, bad: { via: ['bad'] } } },
+    { vulnerabilities: { bad: { via: [{ severity: 'unknown' }] } } },
+    { vulnerabilities: { bad: { via: [{ severity: 'high' }] } } },
+  ]) {
+    expect(() => blockingAdvisories(report)).toThrow();
+  }
+  expect(blockingAdvisories({ vulnerabilities: {} })).toEqual([]);
+  expect(
+    blockingAdvisories({
+      vulnerabilities: {
+        braces: valid,
+        a: { via: ['b'] },
+        b: { via: ['a', 'braces'] },
+      },
+    }).length
+  ).toBe(1);
+});
+
+it('fails when a blocking advisory has no installed version to check', () => {
+  const report = {
+    vulnerabilities: { missing: { via: [advisory('missing', '<2')] } },
+  };
+  expect(() => classify(report, lock, () => [])).toThrow();
+});
+
+it('checks the npm severity summary before classifying an audit', () => {
+  const counts = {
+    info: 0,
+    low: 0,
+    moderate: 0,
+    high: 1,
+    critical: 0,
+    total: 1,
+  };
+  const report = {
+    metadata: { vulnerabilities: counts },
+    vulnerabilities: {
+      braces: { severity: 'high', via: [advisory('braces', '<3')] },
+    },
+  };
+  requireAuditSummary(report);
+  expect(() => requireAuditSummary({ vulnerabilities: {} })).toThrow();
+  for (const severity of ['unknown', 'low']) {
+    report.vulnerabilities.braces.severity = severity;
+    expect(() => requireAuditSummary(report)).toThrow();
   }
 });

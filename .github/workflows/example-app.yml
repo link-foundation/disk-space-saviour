@@ -27,6 +27,7 @@ on:
       - 'scripts/check-pages.sh'
       - 'scripts/deploy-pages.mjs'
       - 'scripts/update-preview-images.mjs'
+      - 'scripts/preview-paths.mjs'
       - '.github/workflows/example-app.yml'
   push:
     branches:
@@ -55,6 +56,7 @@ on:
       - 'scripts/check-pages.sh'
       - 'scripts/deploy-pages.mjs'
       - 'scripts/update-preview-images.mjs'
+      - 'scripts/preview-paths.mjs'
       - '.github/workflows/example-app.yml'
   workflow_dispatch:
 

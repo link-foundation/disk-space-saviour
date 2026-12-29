@@ -1,8 +1,4 @@
-/**
- * Tests for create-github-release.mjs CLI behavior.
- * Reproduces issue #49: failed gh api calls must not be reported as success.
- * Reproduces issue #52: release names should be human-readable titles.
- */
+// Release creation requires a successful API response and a readable title.
 
 import { describe, it, expect } from 'test-anywhere';
 import { spawnSync } from 'node:child_process';
@@ -198,7 +194,7 @@ function getUtf8ByteLength(value) {
 }
 
 describe('create-github-release release note extraction', () => {
-  it('extracts notes for an exact version header instead of a prefix match', () => {
+  it('extracts notes only for the exact version header', () => {
     const changelog = `# Changelog
 
 ## 1.2.3

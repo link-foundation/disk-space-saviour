@@ -1,0 +1,3 @@
+$ git merge-base f7f9eefd03bcad8ea7948e609dfd11c5db4319ab d4f62eb2e2b1dd45071abe219f11042e56a67fcd
+$ git diff --no-renames --raw -z f7f9eefd03bcad8ea7948e609dfd11c5db4319ab d4f62eb2e2b1dd45071abe219f11042e56a67fcd
+{ valid: true }

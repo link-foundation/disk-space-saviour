@@ -59,6 +59,11 @@ function toList(value) {
     .filter(Boolean);
 }
 
+function optionalList(value) {
+  const entries = toList(value);
+  return entries.length > 0 ? entries : null;
+}
+
 /**
  * Normalizes user options. `olderThan` is an alias of `staleAge`.
  * @param {object} [input]
@@ -85,12 +90,10 @@ export function resolveOptions(input = {}) {
   if (jobs !== null && (!Number.isInteger(jobs) || jobs < 1)) {
     throw new Error('jobs must be an integer of at least 1');
   }
-  const roots = toList(merged.roots);
-  const containerRoots = toList(merged.containerRoots);
   return {
     ...merged,
-    roots: roots.length > 0 ? roots : null,
-    containerRoots: containerRoots.length > 0 ? containerRoots : null,
+    roots: optionalList(merged.roots),
+    containerRoots: optionalList(merged.containerRoots),
     maxDepth: Number(merged.maxDepth),
     dockerDepth: Number(merged.dockerDepth),
     staleAgeMs: toMs(staleAge),

@@ -1,7 +1,4 @@
-/**
- * Tests for --tag-prefix support in create-github-release.mjs and format-github-release.mjs
- * Reproduces issue #38: tag names should be configurable for multi-language repos
- */
+// Multi-language repositories can configure their release tag prefix.
 
 import { describe, it, expect } from 'test-anywhere';
 

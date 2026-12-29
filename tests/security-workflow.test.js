@@ -214,6 +214,35 @@ describe('dependency graph probe', () => {
   );
 
   itUnless(sandboxed, noPosixShell)(
+    'requires a single valid dependency comparison on both event paths',
+    () => {
+      const change = {
+        change_type: 'added',
+        manifest: 'package-lock.json',
+        ecosystem: 'npm',
+        name: 'fixture',
+        version: '1.0.0',
+      };
+      for (const required of [true, false]) {
+        const probe = (body) => runProbe({ status: '200', body, required });
+        expect(probe(JSON.stringify([change])).code).toBe(0);
+        for (const body of [
+          '[{}]',
+          '[]\n[]',
+          '[null]',
+          JSON.stringify([change, { ...change, change_type: 'other' }]),
+        ]) {
+          expect(probe(body).code).toBe(1);
+        }
+        expect(
+          runProbe({ status: '403', body: '<html>Forbidden</html>', required })
+            .code
+        ).toBe(1);
+      }
+    }
+  );
+
+  itUnless(sandboxed, noPosixShell)(
     'requires fallback audits when access is denied',
     () => {
       const result = runProbe({
@@ -228,8 +257,15 @@ describe('dependency graph probe', () => {
         job.match(/npm audit --package-lock-only --audit-level=high/g).length
       ).toBe(2);
       expect(job).toContain("REQUIRE_DEPENDENCY_GRAPH: '1'");
-      expect(runProbe({ status: '403', body: '{}', required: true }).code).toBe(
-        1
+      const main = runProbe({
+        status: '403',
+        body: '{"message":"Forbidden"}',
+        required: true,
+      });
+      expect(main.code).toBe(1);
+      expect(main.output).toBe('');
+      expect(main.stdout).toContain(
+        'gh api --method PUT repos/acme/widget/vulnerability-alerts'
       );
       expect(runProbe({ status: '200', body: '{}' }).code).toBe(1);
       expect(result.stdout).toContain(

@@ -31,28 +31,22 @@ import { fileURLToPath } from 'node:url';
 
 import { makeBrowserCommander } from 'browser-commander';
 import { chromium } from 'playwright';
+import {
+  fallbackImage,
+  previewDirectory,
+  previewTiles,
+} from './preview-paths.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 const exampleAppRoot = path.resolve(repoRoot, 'examples', 'universal-app');
 const exampleAppDistDir = path.resolve(exampleAppRoot, 'dist');
-const screenshotsDir = path.resolve(
-  repoRoot,
-  'docs',
-  'screenshots',
-  'example-app'
-);
+const screenshotsDir = path.resolve(repoRoot, previewDirectory);
 
 const VERBOSE =
   process.env.PREVIEW_VERBOSE === '1' || process.env.PREVIEW_VERBOSE === 'true';
 
 const VIEWPORT = { width: 1280, height: 800 };
-
-const LOCALES = [
-  { locale: 'en', contextLocale: 'en-US' },
-  { locale: 'ru', contextLocale: 'ru-RU' },
-];
-const THEMES = ['light', 'dark'];
 
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
@@ -200,7 +194,14 @@ async function reportPng(label, filePath) {
   }
 }
 
-async function captureTile({ browser, locale, theme, contextLocale, url }) {
+async function captureTile({
+  browser,
+  locale,
+  theme,
+  contextLocale,
+  filename,
+  url,
+}) {
   log(`capturing preview tile: locale=${locale} theme=${theme}`);
 
   const context = await browser.newContext({
@@ -267,10 +268,7 @@ async function captureTile({ browser, locale, theme, contextLocale, url }) {
       verbose(`probe(${locale}/${theme}): ${JSON.stringify(probe)}`);
     }
 
-    const outFile = path.resolve(
-      screenshotsDir,
-      `example-app-${locale}-${theme}.png`
-    );
+    const outFile = path.resolve(screenshotsDir, filename);
     await mkdir(screenshotsDir, { recursive: true });
     await page.screenshot({
       path: outFile,
@@ -306,19 +304,11 @@ async function main() {
   });
 
   try {
-    for (const { locale, contextLocale } of LOCALES) {
-      for (const theme of THEMES) {
-        await captureTile({
-          browser,
-          locale,
-          theme,
-          contextLocale,
-          url: server.url,
-        });
-      }
+    for (const tile of previewTiles) {
+      await captureTile({ browser, ...tile, url: server.url });
     }
 
-    const fallback = path.resolve(screenshotsDir, 'example-app.png');
+    const fallback = path.resolve(screenshotsDir, fallbackImage);
     const fallbackSource = path.resolve(
       screenshotsDir,
       'example-app-en-light.png'

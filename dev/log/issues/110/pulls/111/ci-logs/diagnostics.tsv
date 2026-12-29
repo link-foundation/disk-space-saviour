@@ -1,0 +1,12 @@
+52436487541	323	Check Links	UNKNOWN STEP	2026-12-29T02:53:04.0931482Z ##[notice]Summary report available at: https://github.com/link-foundation/disk-space-saviour/actions/runs/52436487541#summary-162208739378
+52436487587	2541	Regenerate Preview Images	UNKNOWN STEP	2026-12-29T02:57:19.7300557Z ##[notice]Regenerated preview images were committed to main.
+52436487604	2769	Lint and Format Check	UNKNOWN STEP	2026-12-29T02:56:36.2336763Z 10 warning(s) on unchanged lines were not reported. Run LINT_ALL_WARNINGS=1 bun run lint to see them.
+52436487604	13924	Release	UNKNOWN STEP	2026-12-29T03:05:45.8661541Z Error: Remote main changed after validation; rerun CI on current main.
+52436487604	13926	Release	UNKNOWN STEP	2026-12-29T03:05:45.8718667Z ##[error]Process completed with exit code 1.
+52436487604	14211	Pipeline Status	UNKNOWN STEP	2026-12-29T03:06:02.7206011Z ##[error]Failing jobs: release
+52436487604	14212	Pipeline Status	UNKNOWN STEP	2026-12-29T03:06:03.3841858Z ##[error]Process completed with exit code 1.
+52436487606	174	Dependency Review	UNKNOWN STEP	2026-12-29T02:52:54.7141280Z ##[error]Dependency comparison denied (HTTP 403). Enable the dependency graph at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis and grant contents:read to the workflow token.
+52436487606	175	Dependency Review	UNKNOWN STEP	2026-12-29T02:52:54.7152394Z ##[error]Process completed with exit code 1.
+52436487606	5032	Pipeline Status	UNKNOWN STEP	2026-12-29T02:57:13.6318221Z ##[error]Failing jobs: dependency-review
+52436487606	5033	Pipeline Status	UNKNOWN STEP	2026-12-29T02:57:14.1135437Z ##[error]Process completed with exit code 1.
+52485135815	185	Dependency Review	Check that the dependency graph is enabled	2026-12-29T08:51:30.1555143Z ##[notice]Dependency comparison denied (HTTP 403). Enable the dependency graph at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis and grant contents:read to the workflow token. Auditing both locks at high severity.

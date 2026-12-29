@@ -1,0 +1,9 @@
+162214522341	failure		Process completed with exit code 1.
+162214522341	failure	Pipeline failed	Failing jobs: release
+162213072543	failure		Process completed with exit code 1.
+162210569894	failure		Process completed with exit code 1.
+162210569894	failure	Pipeline failed	Failing jobs: dependency-review
+162210267825	notice		Regenerated preview images were committed to main.
+162208739781	failure		Process completed with exit code 1.
+162208739781	failure	Dependency review unavailable	Dependency comparison denied (HTTP 403). Enable the dependency graph at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis and grant contents:read to the workflow token.
+162208739378	notice		Summary report available at: https://github.com/link-foundation/disk-space-saviour/actions/runs/52436487541#summary-162208739378
