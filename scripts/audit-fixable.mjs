@@ -125,9 +125,11 @@ function validateAudit(report) {
   return Object.values(entries);
 }
 
+const SEVERITIES = ['info', 'low', 'moderate', 'high', 'critical'];
+
 function validateAdvisory(via) {
   if (
-    !['info', 'low', 'moderate', 'high', 'critical'].includes(via?.severity) ||
+    !SEVERITIES.includes(via?.severity) ||
     ![via.name, via.title, via.range].every(
       (value) => typeof value === 'string' && value.trim()
     ) ||
@@ -225,12 +227,31 @@ function describe(advisory) {
   return `${advisory.name}@${advisory.installed.join(', ')} (${advisory.severity}, ${advisory.range}): ${advisory.title} ${advisory.url || advisory.source}`;
 }
 
+// The CLI consumes complete npm reports. Reject partial success responses
+// before applying the advisory policy to the lock.
+export function requireAuditSummary(report) {
+  const counts = report?.metadata?.vulnerabilities;
+  if (!Number.isInteger(counts?.total) || counts.total < 0) {
+    throw new Error('npm audit produced no advisory total');
+  }
+  const entries = auditEntries(report);
+  const actual = new Map(SEVERITIES.map((severity) => [severity, 0]));
+  for (const entry of Object.values(entries)) {
+    if (!actual.has(entry?.severity)) {
+      throw new Error('npm audit produced an invalid package severity');
+    }
+    actual.set(entry.severity, actual.get(entry.severity) + 1);
+  }
+  for (const [severity, count] of actual) {
+    if (counts[severity] !== count) {
+      throw new Error('npm audit severity totals disagree with the report');
+    }
+  }
+}
+
 function main() {
   const report = npmJson(['audit', '--package-lock-only', '--json']);
-  if (!report?.vulnerabilities) {
-    console.error('npm audit produced no report');
-    process.exit(1);
-  }
+  requireAuditSummary(report);
   const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
   const { fixable, unfixable } = classify(report, lock);
   for (const advisory of unfixable) {

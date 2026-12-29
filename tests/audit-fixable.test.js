@@ -11,6 +11,7 @@ import {
   installedVersions,
   nonBlockingSummary,
   registryList,
+  requireAuditSummary,
 } from '../scripts/audit-fixable.mjs';
 
 const advisory = (name, range, severity = 'high') => ({
@@ -194,4 +195,27 @@ it('fails when a blocking advisory has no installed version to check', () => {
     vulnerabilities: { missing: { via: [advisory('missing', '<2')] } },
   };
   expect(() => classify(report, lock, () => [])).toThrow();
+});
+
+it('checks the npm severity summary before classifying an audit', () => {
+  const counts = {
+    info: 0,
+    low: 0,
+    moderate: 0,
+    high: 1,
+    critical: 0,
+    total: 1,
+  };
+  const report = {
+    metadata: { vulnerabilities: counts },
+    vulnerabilities: {
+      braces: { severity: 'high', via: [advisory('braces', '<3')] },
+    },
+  };
+  requireAuditSummary(report);
+  expect(() => requireAuditSummary({ vulnerabilities: {} })).toThrow();
+  for (const severity of ['unknown', 'low']) {
+    report.vulnerabilities.braces.severity = severity;
+    expect(() => requireAuditSummary(report)).toThrow();
+  }
 });
