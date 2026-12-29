@@ -162,3 +162,36 @@ it('distinguishes a range with no release from an unavailable registry', () => {
     expect(() => registryList(reply)).toThrow();
   }
 });
+
+it('rejects incomplete audits and unresolved chains even with another valid advisory', () => {
+  const valid = { via: [advisory('braces', '<=3.0.3')] };
+  for (const report of [
+    { error: { code: 'E503' }, vulnerabilities: {} },
+    { vulnerabilities: [] },
+    { vulnerabilities: {}, metadata: { vulnerabilities: { total: 1 } } },
+    { vulnerabilities: { bad: { via: [] } } },
+    { vulnerabilities: { bad: { via: ['missing'] } } },
+    { vulnerabilities: { braces: valid, bad: { via: ['bad'] } } },
+    { vulnerabilities: { bad: { via: [{ severity: 'unknown' }] } } },
+    { vulnerabilities: { bad: { via: [{ severity: 'high' }] } } },
+  ]) {
+    expect(() => blockingAdvisories(report)).toThrow();
+  }
+  expect(blockingAdvisories({ vulnerabilities: {} })).toEqual([]);
+  expect(
+    blockingAdvisories({
+      vulnerabilities: {
+        braces: valid,
+        a: { via: ['b'] },
+        b: { via: ['a', 'braces'] },
+      },
+    }).length
+  ).toBe(1);
+});
+
+it('fails when a blocking advisory has no installed version to check', () => {
+  const report = {
+    vulnerabilities: { missing: { via: [advisory('missing', '<2')] } },
+  };
+  expect(() => classify(report, lock, () => [])).toThrow();
+});

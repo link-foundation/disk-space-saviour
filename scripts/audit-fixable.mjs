@@ -75,13 +75,81 @@ export function compareVersions(left, right) {
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
-/** Blocking advisories of an `npm audit --json` report, one per advisory URL. */
+function auditEntries(report) {
+  const entries = report?.vulnerabilities;
+  if (
+    report?.error ||
+    !entries ||
+    typeof entries !== 'object' ||
+    Array.isArray(entries)
+  ) {
+    throw new Error('npm audit produced no valid vulnerabilities map');
+  }
+  const total = report.metadata?.vulnerabilities?.total;
+  if (total !== undefined && total !== Object.keys(entries).length) {
+    throw new Error('npm audit totals disagree with the vulnerabilities map');
+  }
+  return entries;
+}
+
+// npm's string references can form cycles. Walk backwards from concrete
+// advisories so every package must lead to evidence, in linear time.
+function validateAudit(report) {
+  const entries = auditEntries(report);
+  const dependents = new Map();
+  const resolved = new Set();
+  for (const [name, entry] of Object.entries(entries)) {
+    if (!Array.isArray(entry?.via) || !entry.via.length) {
+      throw new Error('npm audit vulnerability has no advisory evidence');
+    }
+    for (const via of entry.via) {
+      if (typeof via === 'string' && Object.hasOwn(entries, via)) {
+        if (!dependents.has(via)) {
+          dependents.set(via, []);
+        }
+        dependents.get(via).push(name);
+      } else {
+        validateAdvisory(via);
+        resolved.add(name);
+      }
+    }
+  }
+  for (const name of resolved) {
+    for (const dependent of dependents.get(name) ?? []) {
+      resolved.add(dependent);
+    }
+  }
+  if (resolved.size !== Object.keys(entries).length) {
+    throw new Error('npm audit contains unresolved advisory references');
+  }
+  return Object.values(entries);
+}
+
+function validateAdvisory(via) {
+  if (
+    !['info', 'low', 'moderate', 'high', 'critical'].includes(via?.severity) ||
+    ![via.name, via.title, via.range].every(
+      (value) => typeof value === 'string' && value.trim()
+    ) ||
+    !(
+      (typeof via.url === 'string' && via.url.startsWith('https://')) ||
+      Number.isInteger(via.source)
+    )
+  ) {
+    throw new Error('npm audit vulnerability has invalid advisory evidence');
+  }
+}
+
+/** Blocking advisories of an npm audit report, one per advisory and package. */
 export function blockingAdvisories(report) {
   const advisories = new Map();
-  for (const vulnerability of Object.values(report.vulnerabilities ?? {})) {
+  for (const vulnerability of validateAudit(report)) {
     for (const via of vulnerability.via) {
       if (typeof via === 'object' && BLOCKING.has(via.severity)) {
-        advisories.set(via.url, via);
+        advisories.set(
+          JSON.stringify([via.name, via.url || via.source, via.range]),
+          via
+        );
       }
     }
   }
@@ -144,6 +212,9 @@ export function classify(report, lock, versionsIn = registryVersions) {
   const unfixable = [];
   for (const advisory of blockingAdvisories(report)) {
     const installed = installedVersions(lock, advisory.name);
+    if (!installed.length || installed.some((version) => !version)) {
+      throw new Error('Cannot verify installed versions for npm advisory');
+    }
     const fix = fixedVersion(advisory, installed, versionsIn);
     (fix ? fixable : unfixable).push({ ...advisory, installed, fix });
   }
@@ -151,7 +222,7 @@ export function classify(report, lock, versionsIn = registryVersions) {
 }
 
 function describe(advisory) {
-  return `${advisory.name}@${advisory.installed.join(', ')} (${advisory.severity}, ${advisory.range}): ${advisory.title} ${advisory.url}`;
+  return `${advisory.name}@${advisory.installed.join(', ')} (${advisory.severity}, ${advisory.range}): ${advisory.title} ${advisory.url || advisory.source}`;
 }
 
 function main() {
