@@ -2,7 +2,11 @@ import { describe, it, expect } from 'test-anywhere';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const WORKFLOW_DIRECTORY = '.github/workflows';
-const SUPPORTED_CONCURRENCY_KEYS = new Set(['group', 'cancel-in-progress']);
+const SUPPORTED_CONCURRENCY_KEYS = new Set([
+  'group',
+  'cancel-in-progress',
+  'queue',
+]);
 
 function readWorkflow(filePath) {
   return readFileSync(filePath, 'utf8').replaceAll('\r\n', '\n');
@@ -130,7 +134,7 @@ function expectOrdered(text, markers) {
 
 function expectMainWriterConcurrency(jobBlock) {
   expect(jobBlock).toContain(
-    '    concurrency:\n      group: main-writer-${{ github.repository }}-main\n      cancel-in-progress: false'
+    '    concurrency:\n      group: main-writer-${{ github.repository }}-main\n      cancel-in-progress: false\n      queue: max'
   );
 }
 
@@ -138,10 +142,10 @@ function expectCancellableCheckConcurrency(
   jobBlock,
   jobName,
   matrixSuffix = '',
-  cancelInProgress = 'true'
+  cancelInProgress = "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
 ) {
   expect(jobBlock).toContain(
-    `    concurrency:\n      group: check-\${{ github.workflow }}-\${{ github.ref }}-${jobName}${matrixSuffix}\n      cancel-in-progress: ${cancelInProgress}`
+    `    concurrency:\n      group: check-\${{ github.workflow }}-\${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-${jobName}${matrixSuffix}\n      cancel-in-progress: ${cancelInProgress}`
   );
 }
 
@@ -187,11 +191,13 @@ describe('workflow concurrency policy', () => {
       '    concurrency:',
       '      group: main-writer',
       '      cancel-in-progress: false',
-      '      queue: max',
+      '      unsupported: max',
       '    steps: []',
     ].join('\n');
 
-    expect(getUnsupportedConcurrencyKeys(invalidWorkflow)).toEqual(['queue']);
+    expect(getUnsupportedConcurrencyKeys(invalidWorkflow)).toEqual([
+      'unsupported',
+    ]);
   });
 
   it('uses only keys supported by GitHub Actions', () => {
@@ -241,14 +247,14 @@ describe('workflow concurrency policy', () => {
         getJobBlock(releaseWorkflow, jobName),
         jobName,
         '',
-        "${{ github.ref != 'refs/heads/main' }}"
+        "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
       );
     }
     expectCancellableCheckConcurrency(
       getJobBlock(releaseWorkflow, 'test'),
       'test',
       '-${{ matrix.runtime }}-${{ matrix.os }}-${{ matrix.shard }}',
-      "${{ github.ref != 'refs/heads/main' }}"
+      "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
     );
 
     for (const jobName of ['web-build', 'android-build', 'ios-build']) {
