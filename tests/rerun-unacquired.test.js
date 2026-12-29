@@ -162,6 +162,17 @@ describe('unacquired job detection', () => {
     expect(calls.length).toBe(2);
   });
 
+  it('rejects inconsistent job counts in partial responses', async () => {
+    await assert.rejects(
+      listJobs(async () => ({ total_count: 0, jobs: [notAcquired] }), {
+        repository: REPO,
+        runId: 100,
+        attempt: 1,
+      }),
+      /Incomplete jobs response/
+    );
+  });
+
   it('reports the unacquired jobs of an injected jobs response', async () => {
     const names = await reportUnacquired({
       JOBS_JSON: JSON.stringify({ jobs: [passed, notAcquired, gate] }),

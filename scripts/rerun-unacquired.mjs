@@ -146,6 +146,7 @@ export async function listJobs(request, { repository, runId, attempt }) {
     if (
       !Array.isArray(batch) ||
       !Number.isSafeInteger(body.total_count) ||
+      jobs.length + batch.length > body.total_count ||
       (batch.length === 0 && jobs.length !== body.total_count)
     ) {
       throw new Error('Incomplete jobs response');

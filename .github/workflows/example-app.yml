@@ -23,6 +23,7 @@ on:
       - 'scripts/run-command.mjs'
       - 'scripts/release-metadata.mjs'
       - 'scripts/github-actions-log.mjs'
+      - 'scripts/check-pages.sh'
       - 'scripts/deploy-pages.mjs'
       - 'scripts/update-preview-images.mjs'
       - '.github/workflows/example-app.yml'
@@ -49,6 +50,7 @@ on:
       - 'scripts/run-command.mjs'
       - 'scripts/release-metadata.mjs'
       - 'scripts/github-actions-log.mjs'
+      - 'scripts/check-pages.sh'
       - 'scripts/deploy-pages.mjs'
       - 'scripts/update-preview-images.mjs'
       - '.github/workflows/example-app.yml'
@@ -87,6 +89,14 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+
+      - name: Check Pages configuration
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PAGES_MODE: require
+        run: bash scripts/check-pages.sh
 
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -533,7 +543,10 @@ jobs:
       - name: Fail the run when a required job was cancelled or failed
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-          REQUIRED_SUCCESS_JOBS: preview-tools web-build desktop-package ${{ github.event_name == 'push' && 'preview-regen pages-deploy' || '' }}
+          REQUIRED_SUCCESS_JOBS: >-
+            preview-tools web-build desktop-package ${{ github.event_name == 'push' && 'preview-regen pages-deploy' || '' }}
+            ${{ github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_ANDROID_BUILD == 'true' && 'android-build' || '' }}
+            ${{ github.event_name == 'workflow_dispatch' && vars.EXAMPLE_APP_ENABLE_IOS_BUILD == 'true' && 'ios-build' || '' }}
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
