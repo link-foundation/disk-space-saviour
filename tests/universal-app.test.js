@@ -88,7 +88,11 @@ describe('universal React example app', () => {
     expect(workflow).toContain('bun run example:desktop:package');
     expect(workflow).toContain('actions/configure-pages@v6');
     expect(workflow).toContain('actions/upload-pages-artifact');
-    expect(workflow).toContain('actions/deploy-pages');
+    expect(workflow).toContain(
+      'node --throw-deprecation scripts/deploy-pages.mjs'
+    );
+    expect(workflow).toContain('steps.pages-artifact.outputs.artifact_id');
+    expect(workflow).not.toContain('uses: actions/deploy-pages');
     expect(workflow).toContain('EXAMPLE_APP_ENABLE_ANDROID_BUILD');
     expect(workflow).toContain('EXAMPLE_APP_ENABLE_IOS_BUILD');
   });
