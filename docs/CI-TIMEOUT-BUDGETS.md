@@ -7,9 +7,10 @@
 GitHub reports a job killed by `timeout-minutes` as **cancelled**, not
 **failed**. `scripts/check-pipeline-status.sh` turns an unexplained cancellation
 into an error. It excuses a cancellation only when the tested commit is no
-longer the branch head _and_ that specific job has a literal
-`cancel-in-progress: true`; `false`, inherited defaults, expressions, and
-unreadable workflow configuration all fail closed. Before this per-job check,
+longer the branch head _and_ that job permits cancellation. The reader
+recognizes literal `true` and the workflow's exact PR synchronization expression
+on a matching event. Other expressions, missing settings and unreadable
+configuration fail closed. Before this per-job check,
 a moved pull request branch could make a genuine suite timeout look like a
 harmless superseded run. Even on `main`, the resulting error could not say which
 deadline was blown, because no step owned a deadline.
@@ -128,3 +129,18 @@ neither of which was involved in the original failure.
 
 `link-assistant/formal-ai` PR #1018 (`scripts/run-with-budget-warning.sh`, the
 `MAX_BUDGET_SHARE_PERCENT` invariant, and the incident reconstruction).
+
+## Hosted runner acquisition
+
+A job can expire in GitHub's queue before any step or timeout starts. The
+status job names unassigned runners and stays red. Once installed on the
+default branch, `rerun-unacquired.yml` examines the completed attempt and
+requests **Re-run failed jobs** only for confirmed acquisition failures.
+It skips mixed failures and outdated runs. It uses the trusted workflow code,
+never a checkout of the failed PR. Attempts two and three are the limit.
+On the first automated retry the macOS jobs can use the other hosted pool.
+Manual retries retain Intel. Desktop packaging still builds both architectures.
+
+Inspect the job's runner, steps and annotations before a manual retry.
+Set `PIPELINE_STATUS_VERBOSE=1` to trace status decisions. Longer step budgets
+cannot help jobs that never reached a runner.

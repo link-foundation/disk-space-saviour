@@ -86,34 +86,24 @@ The workflow implements several critical features from hive-mind issues #1274 an
 
 #### Concurrency Control
 
-```yaml
-# Read-only job: newer work on the same ref supersedes stale work.
-concurrency:
-  group: check-${{ github.workflow }}-${{ github.ref }}-lint
-  cancel-in-progress: true
+Read-only jobs group PR synchronization events by ref, main pushes by SHA
+and other events by run ID. Include the workflow, job and matrix values so
+independent jobs run in parallel. Only a newer synchronization can cancel
+stale checks. Marking a draft ready starts a separate check of that revision.
+Use the `checks` dispatch mode for a complete validation without a release.
 
-# Write/deploy job: all repository writers use one protected queue.
+Release, Docker publication, Pages, changeset PR and preview writers share a
+[GitHub Actions queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+Keep concurrency at job level. Workflow cancellation would interrupt writers.
+The default single pending slot could discard a queued writer. The following
+configuration retains up to 100 pending jobs. Order depends on queue arrival.
+
+```yaml
 concurrency:
   group: main-writer-${{ github.repository }}-main
   cancel-in-progress: false
+  queue: max
 ```
-
-Concurrency is configured at job level rather than workflow level. This
-separation ensures:
-
-- **Read-only jobs**: New pushes cancel stale checks on both pull requests and `main`, reducing runner load.
-- **Dependent writers**: A cancelled prerequisite prevents its release or deploy job from starting.
-- **Active writers**: Release, Docker, Pages, changeset-PR, and generated-preview jobs all share one non-cancelling queue, so a newer workflow cannot interrupt a write already in progress.
-- **Matrix checks**: Runtime and operating-system values are part of the group, preserving parallel matrix execution while cancelling only the matching stale entry.
-
-Do not apply cancellable concurrency at workflow level when a workflow contains
-write jobs: cancelling the workflow would also terminate a publisher that has
-already started. Likewise, do not use one shared group for every read-only job,
-because unrelated checks would cancel each other instead of running in
-parallel. GitHub Actions concurrency blocks support only `group` and
-`cancel-in-progress`; options such as `queue` are invalid. With
-`cancel-in-progress: false`, GitHub preserves the running job and manages one
-pending job for the group.
 
 See [DETAILED-COMPARISON.md](./case-studies/issue-25/DETAILED-COMPARISON.md) for the full analysis of best practices from both repositories.
 
@@ -124,8 +114,11 @@ Every job that writes to `main` pushes through
 before it reacts:
 
 - **Lost race** (`! [rejected] main -> main (non-fast-forward)`) — another main
-  writer pushed first. The helper rebases onto the new remote head and pushes
-  again.
+  writer pushed first. The helper can rebase generated previews. A release
+  stops on a source race and requires checks on the new revision. A preview-only
+  advance before versioning is safe because those PNGs are outside the package.
+- **Transient server failure** — retry the same commit up to three attempts.
+  Authentication failures stop immediately.
 - **Repository rule violation** (`GH013: Repository rule violations found`,
   `Changes must be made through a pull request`, or the legacy `GH006`) — the
   branch refuses direct pushes. No rebase can satisfy a rule, so the helper
@@ -196,7 +189,8 @@ This is enforced by `scripts/check-file-line-limits.sh`. Case-study and generate
 Automated scanning for accidental credential leaks using [secretlint](https://github.com/secretlint/secretlint):
 
 - Runs in the lint job to catch secrets before code reaches review
-- Configured via `.secretlintrc.json` with recommended rules
+- Uses the pinned scanner and its recommended rules in `.secretlintrc.json`
+- Scans the Git inventory including bounded gzip and tar content without extracting archive paths
 - Prevents API tokens, passwords, and private keys from being committed
 
 ### 12. Documentation Validation
@@ -290,7 +284,7 @@ proves its claim or says why it could not:
   including Docker-in-Docker, and refuse to run after a failed or cancelled
   one.
 - **Pin what can change under you.** Runner images (`ubuntu-24.04`,
-  `macos-15`, `windows-2025`) and workflow tools (secretlint, zizmor) are
+  `macos-15-intel`, `macos-15`, `windows-2025`) and workflow tools (secretlint, zizmor) are
   pinned, so a new default image cannot turn a green branch red.
 - **Keep every lockfile in step.** `deno.lock` must record the same ranges as
   `package.json` (`tests/deno-lock.test.js`); a stale lock makes Deno
@@ -304,6 +298,20 @@ proves its claim or says why it could not:
 - **Give tools inputs that cannot be empty.** lychee walks the checkout by
   extension; a glob whose matches are all excluded makes it warn on every
   run.
+
+### Release and security evidence
+
+The release jobs audit both locks on the revision being published. Versioning
+updates only the manifest version and npm lock root versions. Bun stores no
+root version here. The publish step verifies the commit and tracked workspace,
+so fetching main cannot add untested code to the package.
+
+Security checks local SARIF, interpreter logs and the stored analysis when
+the token has access. Scheduled and manual runs check registry deprecations.
+If GitHub denies a dependency comparison on a PR, both npm locks must pass
+a high-severity audit. Main reports the required repository setting and token
+access as an error. See **Settings → Advanced Security → Dependency graph**
+and check the workflow token has `contents: read`.
 
 ## Quality Enforcement Strategy
 
