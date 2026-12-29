@@ -39,7 +39,9 @@ describe('push comparison base', () => {
       async () => ({
         workflow_runs: [{ head_sha: before }, { head_sha: ancestor }],
       }),
-      async () => ({ workflow_runs: [{ head_sha: unrelated }] }),
+      async () => ({
+        workflow_runs: [{ head_sha: [before] }, { head_sha: unrelated }],
+      }),
       async () => {
         throw new Error('unavailable');
       },

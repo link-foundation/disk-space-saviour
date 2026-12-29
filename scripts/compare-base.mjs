@@ -3,7 +3,8 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { githubApi } from './github-api.mjs';
 
-const isCommit = (sha) => /^(?!0+$)[a-f0-9]{40}$/.test(sha);
+const isCommit = (sha) =>
+  typeof sha === 'string' && /^(?!0+$)[a-f0-9]{40}$/.test(sha);
 
 function ancestorOf(sha, head) {
   return (
