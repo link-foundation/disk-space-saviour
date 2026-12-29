@@ -1,0 +1,42 @@
+[
+  {
+    "conclusion": "failure",
+    "createdAt": "2026-12-29T01:41:32Z",
+    "databaseId": 52427088173,
+    "headSha": "24ddb93c3d1d372e6411574f417709b93e6ac8a5",
+    "status": "completed",
+    "workflowName": "Workflows"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-29T01:41:32Z",
+    "databaseId": 52427088148,
+    "headSha": "24ddb93c3d1d372e6411574f417709b93e6ac8a5",
+    "status": "completed",
+    "workflowName": "Security"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-29T01:41:32Z",
+    "databaseId": 52427088145,
+    "headSha": "24ddb93c3d1d372e6411574f417709b93e6ac8a5",
+    "status": "completed",
+    "workflowName": "Broken Link Checker"
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-29T01:41:32Z",
+    "databaseId": 52427088668,
+    "headSha": "24ddb93c3d1d372e6411574f417709b93e6ac8a5",
+    "status": "completed",
+    "workflowName": "Checks and release"
+  },
+  {
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-29T01:41:32Z",
+    "databaseId": 52427088711,
+    "headSha": "24ddb93c3d1d372e6411574f417709b93e6ac8a5",
+    "status": "completed",
+    "workflowName": "Example app"
+  }
+]

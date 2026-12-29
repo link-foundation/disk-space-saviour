@@ -1,0 +1,3 @@
+warning	.github	13	The dependency graph is disabled for link-foundation/disk-space-saviour (HTTP 403), so the dependency review cannot run. Enable it at https://github.com/link-foundation/disk-space-saviour/settings/security_analysis; the npm-audit job still fails on high-severity advisories in every lock.
+notice	.github	9	Lower-severity advisories, not blocking: 1 moderate (run npm audit for details)
+notice	.github	9	Lower-severity advisories, not blocking: 9 moderate (run npm audit for details)

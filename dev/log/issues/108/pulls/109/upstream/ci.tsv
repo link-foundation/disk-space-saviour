@@ -1,0 +1,242 @@
+path	family	c2d46a2	6d5127a	js-454b633	python-d22a817
+.bun-version	config or other	e516bb9d963a	e516bb9d963a	-	-
+.gitattributes	config or other	-	-	9aea61732aff	502d0bdda2d0
+.github/actionlint.yaml	config or other	-	-	-	50cbd7f6fbd5
+.github/actions/artifact-transport/README.md	action	-	-	5601c59469b1	-
+.github/actions/artifact-transport/action.yml	action	-	-	ba9ee3a31b65	-
+.github/actions/artifact-transport/extract.mjs	action	-	-	0005a511b93a	-
+.github/actions/artifact-transport/index.mjs	action	-	-	2148b67ecd28	-
+.github/actions/artifact-transport/package-lock.json	action	-	-	4fc4a363870d	-
+.github/actions/artifact-transport/package.json	action	-	-	833504de1b5f	-
+.github/actions/artifact-transport/run/action.yml	action	-	-	d55d40f052ac	-
+.github/actions/artifact-transport/search.mjs	action	-	-	c1f89f520349	-
+.github/actions/artifact/action.yml	action	-	-	-	751d7bc086ec
+.github/actions/artifact/dist/835.index.mjs	action	-	-	-	d783d92e3403
+.github/actions/artifact/dist/extract.py	action	-	-	-	052276102f87
+.github/actions/artifact/dist/index.mjs	action	-	-	-	07caa539ec87
+.github/actions/artifact/dist/licenses.txt	action	-	-	-	9803562fda9d
+.github/actions/artifact/extract.py	action	-	-	-	052276102f87
+.github/actions/artifact/files.mjs	action	-	-	-	36b3d4877bf3
+.github/actions/artifact/index.mjs	action	-	-	-	3cde637ae112
+.github/actions/artifact/package-lock.json	action	-	-	-	d09ce99e58b6
+.github/actions/artifact/package.json	action	-	-	-	c3603d1410e1
+.github/actions/artifact/transport.mjs	action	-	-	-	5e47adf2bd41
+.github/actions/deploy-pages/action.yml	action	-	-	-	f7239e878f7c
+.github/actions/deploy-pages/deploy.mjs	action	-	-	-	fd69f386f578
+.github/actions/deploy-pages/index.mjs	action	-	-	-	b30584a42cc4
+.github/actions/publish-dockerhub/action.yml	action	ae70008cca3c	ae70008cca3c	ae70008cca3c	-
+.github/actions/root-cache/action.yml	action	-	-	28cc27e892f3	-
+.github/actions/setup-buildx-resilient/action.yml	action	375a1f7e951b	375a1f7e951b	375a1f7e951b	-
+.github/actions/setup-bun/action.yml	action	-	-	b2531fdfd0a8	-
+.github/codeql/accepted-findings.json	config or other	-	fe51488c7066	fe51488c7066	-
+.github/codeql/codeql-config.yml	config or other	05148d34fea0	05148d34fea0	f306e386d6cd	d6f1641feb27
+.github/dependabot.yml	config or other	-	-	41facdf4fdea	aa679723c7c8
+.github/workflows/dependabot-health.yml	workflow	-	-	-	94513c961f2f
+.github/workflows/dependency-audit.yml	workflow	-	-	-	126510a2d750
+.github/workflows/docs.yml	workflow	-	-	-	d6b1d772ac43
+.github/workflows/example-app.yml	workflow	3990482eda1d	556c2ea28304	ed740c1e4d43	-
+.github/workflows/javascript-first-example.yml	workflow	-	-	55654392e125	-
+.github/workflows/javascript-first-gate.yml	workflow	-	-	b8b8ed2943a6	-
+.github/workflows/links.yml	workflow	85e6e363a70d	9b3310ed1068	1911679045fb	54b256267665
+.github/workflows/npm-lock-audit.yml	workflow	-	-	b4b9b7eb1890	-
+.github/workflows/release.yml	workflow	68ac86054c28	14544e59dc40	6c7a2ec48b24	7f17c7e0bd80
+.github/workflows/rerun-unacquired.yml	workflow	-	85a2171fdee5	7ff86b39290c	be21dc4d16b8
+.github/workflows/security.yml	workflow	110d2e95096b	49ea3d1512f0	54aebcfd2de2	3521015fe20a
+.github/workflows/workflows.yml	workflow	52e67a2fc856	f9adb959c887	559b2e58829b	2bce8bbd659a
+.github/zizmor.yml	config or other	62ffd9c79634	62ffd9c79634	a1c9c8aea4a4	2c65dd94fe8a
+.gitignore	config or other	d6a4d9047490	d6a4d9047490	d6a4d9047490	5ce6805f6ba8
+.husky/pre-commit	config or other	665b318daf0c	7fbfec969d7d	6a28abfe71fd	-
+.jscpd.json	config or other	57e922466267	57e922466267	1c8e8c675bee	-
+.lycheeignore	config or other	2920aaf1df82	2920aaf1df82	6285ad244b6c	5ca7e16e0acb
+.nvmrc	config or other	-	-	-	a2e8115a72f5
+.pre-commit-config.yaml	config or other	-	-	-	662e58111166
+.prettierignore	config or other	a6f317f77f5a	a6f317f77f5a	7fff56c1e5f5	-
+.prettierrc	config or other	3171de5af7f7	3171de5af7f7	3171de5af7f7	-
+.python-version	config or other	-	-	-	861845e450f5
+.ruff.toml	config or other	-	-	-	1f0296c281b4
+.secretlintrc.json	config or other	7a1a5df3c28e	7a1a5df3c28e	7a1a5df3c28e	7a1a5df3c28e
+AGENTS.md	config or other	-	-	c5b848254ff0	-
+CHANGELOG.md	config or other	2c920d5cc2b6	2c920d5cc2b6	3a2951a62457	a13b610c807c
+CONTRIBUTING.md	config or other	-	-	-	d7d8a56e18f2
+LICENSE	config or other	fdddb29aa445	fdddb29aa445	fdddb29aa445	fdddb29aa445
+README.md	config or other	1d3769724c8a	b1639cf2ca9c	2bde01540b87	87ed00074503
+bun.lock	config or other	54de69036bb9	a3357de62695	-	-
+bunfig.toml	config or other	c37b859df8aa	c37b859df8aa	4f929f20712c	-
+changelog.d/142-ci-reliability.md	config or other	-	-	-	99a44647bb1a
+changelog.d/200.md	config or other	-	-	-	7f0f7df8883f
+changelog.d/20251218_133759_drakonard_issue_1_3b50e2f12be6.md	config or other	-	-	-	2f15a7060700
+changelog.d/20260509_204000_issue_6_release_metadata.md	config or other	-	-	-	22529c0c2dc8
+changelog.d/20260515_000000_issue_8_docs_pages.md	config or other	-	-	-	104f47ee8977
+changelog.d/20260529_222900_issue_9_preview_regeneration.md	config or other	-	-	-	66dad5bf7079
+changelog.d/20260604_170000_issue_16_release_notes_limit.md	config or other	-	-	-	2438cac19cff
+changelog.d/20260609_000000_issue_18_manual_release_skip.md	config or other	-	-	-	0d191776bd0f
+changelog.d/20260614_000000_issue_20_published_package_smoke_test.md	config or other	-	-	-	ce4a31fb9478
+changelog.d/20260614_issue_21_python_monorepo_releases.md	config or other	-	-	-	3d7194828c95
+changelog.d/20260628_issue_24_file_size_warnings.md	config or other	-	-	-	2c90ffff600e
+changelog.d/20260703_issue_26_docs_pages_opt_in.md	config or other	-	-	-	d4c9aa529ade
+changelog.d/20260703_issue_27_codecov_token_gate.md	config or other	-	-	-	63970f30de4e
+changelog.d/20260703_issue_28_git_default_branch_env.md	config or other	-	-	-	f10872a2c071
+changelog.d/20260722_issue_32_node24_actions.md	config or other	-	-	-	3f74910802fa
+changelog.d/20260722_issue_33_release_permissions.md	config or other	-	-	-	fdc6355b4b83
+changelog.d/20260722_issue_34_codecov_v7_input.md	config or other	-	-	-	70101a186164
+changelog.d/20260722_issue_35_ci_release_guards.md	config or other	-	-	-	9b59f84e5b47
+changelog.d/20260727_issue_40_change_detection.md	config or other	-	-	-	008980f0998a
+changelog.d/20260801_issue_42_workflow_hardening.md	config or other	-	-	-	db0c729b825d
+changelog.d/20260802_issue_44_mypy_python_39.md	config or other	-	-	-	9a0d9f1c33e8
+changelog.d/20260802_issue_45_changelog_check.md	config or other	-	-	-	f2ab9dad39ca
+changelog.d/20260809_issue_48_security_scanning.md	config or other	-	-	-	789c32280d7d
+changelog.d/20260809_issue_49_broken_links.md	config or other	-	-	-	5304cf4eb587
+changelog.d/20260809_issue_50_pipeline_timeout_status.md	config or other	-	-	-	cf1554197627
+changelog.d/20260812_issue_54_archived_broken_links.md	config or other	-	-	-	6f314b459f31
+changelog.d/20260812_issue_55_multi_arch_docker.md	config or other	-	-	-	184a45ae3619
+changelog.d/20260816_issue_58_dependency_audit.md	config or other	-	-	-	cce3886aef42
+changelog.d/20260820_issue_60_step_execution_budgets.md	config or other	-	-	-	22231ec70758
+changelog.d/20260828_issue_62_workflow_lint.md	config or other	-	-	-	5c2c3dbeea42
+changelog.d/20260903_issue_64_workflow_audit.md	config or other	-	-	-	9109d33768e4
+changelog.d/20260909_issue_66_pipeline_hardening.md	config or other	-	-	-	6c3197e5dd1e
+changelog.d/20260915_issue_83_pipeline_false_negatives.md	config or other	-	-	-	9ea3d537dcf1
+changelog.d/20260927_issue_85_86_release_changelog_artifact.md	config or other	-	-	-	7f8db4718d40
+changelog.d/20261005_issue_91_ci_links.md	config or other	-	-	-	7fd2cd7cb862
+changelog.d/20261007_issue_100_fragment_replacements.md	config or other	-	-	-	be7755586213
+changelog.d/20261007_issue_93_changelog_validation.md	config or other	-	-	-	3584f0d2c77f
+changelog.d/20261007_issue_98_ci_release_recovery.md	config or other	-	-	-	b89c4e8eefa8
+changelog.d/20261010_issue_102_zizmor_reproduction.md	config or other	-	-	-	e33712904d9b
+changelog.d/20261024_pipeline_safeguards.md	config or other	-	-	-	9065b24bc6f4
+changelog.d/20261029_issue_126_ci_evidence.md	config or other	-	-	-	e45a48b09b7d
+changelog.d/20261101_issue_128_archiver_glob.md	config or other	-	-	-	4c941b8eaa05
+changelog.d/20261102_issue_133_ci_reliability.md	config or other	-	-	-	7a4990c908b5
+changelog.d/20261106_issue_136_release_integrity.md	config or other	-	-	-	37e4c97a2293
+changelog.d/20261106_issue_137_sarif_notifications.md	config or other	-	-	-	e88f1aa5e7d6
+changelog.d/20261113_issue_147_ci_gates.md	config or other	-	-	-	643384eef6d0
+changelog.d/20261114_issue_149_dependabot_health.md	config or other	-	-	-	39a60512db0f
+changelog.d/20261114_issue_151_dependencies.md	config or other	-	-	-	4be90a4190a0
+changelog.d/20261120_issue_161_pipeline_reliability.md	config or other	-	-	-	1e4d304eec63
+changelog.d/20261121_issue_163_pages_artifact_retry.md	config or other	-	-	-	bf8bccfdb922
+changelog.d/20261121_issue_165_scriv_fragment_selection.md	config or other	-	-	-	3c154a72c385
+changelog.d/20261121_issue_166_javascript_change_detection.md	config or other	-	-	-	9c9326b0b6f4
+changelog.d/20261202_issue_183_ci_and_link_reliability.md	config or other	-	-	-	b5b100f6ae0d
+changelog.d/20261204_issue_190_ci_dependency_and_security.md	config or other	-	-	-	9622a45d568c
+changelog.d/README.md	config or other	-	-	-	b32bbca3a4d9
+changelog.d/fragment_template.md.j2	config or other	-	-	-	62d6e5b08fe7
+deno.json	config or other	b7776f0ce8b5	b7776f0ce8b5	115c1b9b64e4	-
+deno.lock	config or other	4c9040659e93	b41e3d54b7eb	fc6a712e77aa	-
+eslint-rules/no-changelog-comments.js	config or other	9dc728dcb49f	9dc728dcb49f	9dc728dcb49f	-
+eslint.config.js	config or other	b77afdd243f9	b77afdd243f9	195debf0fa23	-
+lychee.toml	config or other	-	-	-	0f63f77179b7
+package-lock.json	config or other	01c337f3f598	556be27cf07e	e9d69b7e5b19	-
+package.json	config or other	6d8723f9d1d0	93f8d4653c6e	cf9bb92812e6	-
+pyproject.toml	config or other	-	-	-	ddfc6cebdf69
+scripts/artifact-files.mjs	script	-	-	a28fa87fe9fe	-
+scripts/artifact-transport.mjs	script	-	-	e4d14c3d2b9f	-
+scripts/audit-fixable.mjs	script	9dbb96806f26	33cf41d74429	-	-
+scripts/audit-npm-locks.sh	script	-	-	-	dd8411a6e2a3
+scripts/audit_dependencies.py	script	-	-	-	5b45eeeba209
+scripts/bootstrap-dependencies.mjs	script	76406d821b34	76406d821b34	790bcacdab36	-
+scripts/bump_version.py	script	-	-	-	2c115dd7fac0
+scripts/changeset-version.mjs	script	b7c9587b8fda	91592d427f7d	a07876423c4b	-
+scripts/check-artifact-archive.mjs	script	-	-	ac5f5a80bc87	-
+scripts/check-changesets.mjs	script	95dda16f0491	95dda16f0491	30c0025a9dc7	-
+scripts/check-ci-workflows.mjs	script	4ce8dc3810b1	4ce8dc3810b1	2f4926339bf1	-
+scripts/check-codeql-results.mjs	script	-	58b4538ae86a	58b4538ae86a	-
+scripts/check-dependency-graph.sh	script	b37db5d520c3	fa3f051cb991	176bf0936193	2c955fa111d3
+scripts/check-deprecated-packages.mjs	script	-	d7f138f9b90c	d7f138f9b90c	afbcd414181a
+scripts/check-desktop-compat.mjs	script	-	aa3871190604	aa3871190604	-
+scripts/check-docker-build.mjs	script	59f39e0d4efd	59f39e0d4efd	3a84cba25c6f	-
+scripts/check-docker-publish.mjs	script	e2793f140c23	e2793f140c23	e2793f140c23	-
+scripts/check-file-line-limits.sh	script	0979d27f20d0	0979d27f20d0	2945a3394628	-
+scripts/check-javascript-syntax.mjs	script	-	50bcc5761f05	50bcc5761f05	-
+scripts/check-links.sh	script	-	-	-	d6657f5539fc
+scripts/check-mjs-syntax.sh	script	8982bb1b0890	7af8da0283cb	7af8da0283cb	-
+scripts/check-npm-tarball-size.mjs	script	-	0e7a0b1d7b7a	0e7a0b1d7b7a	-
+scripts/check-package-manager.mjs	script	2696c38e7552	2696c38e7552	426d26b0e8f0	-
+scripts/check-pages.sh	script	-	f3fa3c34810c	37890814ddce	-
+scripts/check-pipeline-status.sh	script	7f261632d0f4	74f8ff514380	5cae1e77d0cd	24f5c9ca9137
+scripts/check-preview-tools.sh	script	-	801efa9013f5	801efa9013f5	-
+scripts/check-release-needed.mjs	script	e74343fce4eb	e74343fce4eb	4e3e6c7d4562	-
+scripts/check-required-docs.sh	script	b099b07d23da	b099b07d23da	b099b07d23da	c00bc9959ff5
+scripts/check-secrets.mjs	script	-	e1b598428f7f	1fb4867d6ad3	-
+scripts/check-staged-formatting.mjs	script	ccd4fe9d3e99	ccd4fe9d3e99	d22ff2c0a49a	-
+scripts/check-status-gate-covers-all-jobs.mjs	script	44f6669427c6	44f6669427c6	b57d8afd3ec8	-
+scripts/check-stored-analysis.mjs	script	-	d467dc0775d8	d467dc0775d8	-
+scripts/check-tool-freshness.mjs	script	-	-	53add197a3bd	-
+scripts/check-version.mjs	script	3a9bd1e18381	3a9bd1e18381	3a9bd1e18381	-
+scripts/check-web-archive.mjs	script	54a992a6fc02	54a992a6fc02	44a64a847314	-
+scripts/check_codeql_results.py	script	-	-	-	80df26f9f362
+scripts/check_dependabot_health.py	script	-	-	-	718329d3a6da
+scripts/check_dist_size.py	script	-	-	-	631b3beb5038
+scripts/check_file_size.py	script	-	-	-	04e0300c73d1
+scripts/check_release.py	script	-	-	-	949646b9c8c7
+scripts/check_web_archive.py	script	-	-	-	a3714d3695d2
+scripts/check_zizmor_compatibility.py	script	-	-	-	6bea9d4be34b
+scripts/create-github-release.mjs	script	747bcc93abc9	747bcc93abc9	1c0e1beae5c7	-
+scripts/create-manual-changeset.mjs	script	93361285c919	93361285c919	5a80b4049598	-
+scripts/create_github_release.py	script	-	-	-	ce34f5f05d60
+scripts/create_manual_changeset.py	script	-	-	-	6481fdc1356d
+scripts/debug-print.mjs	script	2b4be9fa3330	2b4be9fa3330	53b2764cce14	-
+scripts/deploy-pages.mjs	script	-	b2b46fbaed02	b2b46fbaed02	-
+scripts/detect-code-changes.mjs	script	0ab2f6a5fc64	3774eed11d32	69068489ee04	-
+scripts/detect_code_changes.py	script	-	-	-	a3161b59ba89
+scripts/format-github-release.mjs	script	8e4dc84c923c	8e4dc84c923c	b2f191d4d094	-
+scripts/format-release-notes-helpers.mjs	script	6f930bbb9e48	6f930bbb9e48	215442cc3fe5	-
+scripts/format-release-notes.mjs	script	c5844c8b2d83	c5844c8b2d83	8fbf2ff1d623	-
+scripts/format_release_notes.py	script	-	-	-	58e0d8d1e0aa
+scripts/github-actions-log.mjs	script	d90597feb62e	d90597feb62e	d90597feb62e	-
+scripts/github-api-evidence.mjs	script	-	-	780d48ab9998	-
+scripts/github-api.mjs	script	-	b6114d2af061	24ca7a9cb1fa	-
+scripts/github-release-state.mjs	script	d5d4ba0bb523	d5d4ba0bb523	c16fa2b462e2	-
+scripts/github_cli.py	script	-	-	-	abcb242d3ce7
+scripts/install-git-hooks.mjs	script	b38d59385b68	b38d59385b68	9614f1825188	-
+scripts/install-lychee.sh	script	-	-	c6d6e394cc6b	f9ddafb9c020
+scripts/install-python-dependencies.sh	script	-	-	-	07663630b4ca
+scripts/instant-version-bump.mjs	script	7a9a6e7bb906	93bd11f0382e	c37488560db5	-
+scripts/js-paths.mjs	script	2f2534516b91	2f2534516b91	0f124c98d313	-
+scripts/land-via-pull-request.mjs	script	f48a67b9a981	f48a67b9a981	8f63a4c9ac0d	-
+scripts/lint-changed-files.mjs	script	-	-	2505bfe1dbfd	-
+scripts/lint-changed-lines.mjs	script	8b925d08bea2	8b925d08bea2	-	-
+scripts/lint.mjs	script	7127903f44a1	7127903f44a1	c49007bf08fd	-
+scripts/lychee-report.mjs	script	-	-	f6faf06b8537	-
+scripts/lychee_report.py	script	-	-	-	0bf4bfd14aa2
+scripts/markdown-lines.mjs	script	-	-	cdb51517aee0	-
+scripts/merge-changesets.mjs	script	6c40c4347c6d	6c40c4347c6d	d6d6c0295c8c	-
+scripts/npm-audit-report.mjs	script	-	-	839d33a07af5	-
+scripts/npm-registry.mjs	script	3f0664c2ea6c	3f0664c2ea6c	990eb3a4ff49	-
+scripts/package-info.mjs	script	93d5aa84ebf9	93d5aa84ebf9	2fc44bd2cb2e	-
+scripts/pr-comparison.mjs	script	52309c80ec8f	52309c80ec8f	ecf5a8d60f4f	-
+scripts/preflight-credentials.sh	script	9086c28e2129	9086c28e2129	d923c430e153	1c6e07f43a92
+scripts/publish-failure-classifier.mjs	script	b28f622d3280	b28f622d3280	6a96601c6cd7	-
+scripts/publish-output.mjs	script	902b6eae924f	902b6eae924f	-	-
+scripts/publish-retry.mjs	script	8bd0fe3f4111	8bd0fe3f4111	7001e0aa3c54	-
+scripts/publish-to-npm.mjs	script	eb61ec80e9fb	f881c0792955	bc7bcf0a40e1	-
+scripts/publish_to_pypi.py	script	-	-	-	99bcfa5b588a
+scripts/push-failure-classifier.mjs	script	024470413d8d	aeb7705c5001	aeb7705c5001	-
+scripts/push-main-with-rebase-retry.mjs	script	ca96e4f69892	b1efdd6acaff	d2d85712ad0e	-
+scripts/read-job-cancel-in-progress.sh	script	bbc3598cb470	ca5b4915df3f	ca5b4915df3f	57b69179f152
+scripts/read_manifest.py	script	-	-	-	56b599b780fe
+scripts/recheck-broken-links.mjs	script	58a77696032f	58a77696032f	eb12af567457	-
+scripts/recheck_broken_links.py	script	-	-	-	27e6c69359d4
+scripts/release-metadata.mjs	script	dda48a4e2f56	40a1baecafe0	927d3a605bcb	-
+scripts/release-naming.mjs	script	50cbac339b5c	50cbac339b5c	50cbac339b5c	-
+scripts/release-publication.mjs	script	-	65d3cbb3f9ec	cdbfb2efd881	-
+scripts/release_naming.py	script	-	-	-	e5f7625d5cf4
+scripts/rerun-unacquired.mjs	script	-	ad98f1dee68c	beb63ce32735	-
+scripts/rerun_unacquired.py	script	-	-	-	30fe8a6b9a23
+scripts/retry-install.sh	script	-	-	0ba40ade618b	-
+scripts/retry-npm.sh	script	-	-	-	114fe2548ffb
+scripts/run-command.mjs	script	d5655d90f8d7	4800354b7ac4	4fac0033e700	-
+scripts/run-with-budget-warning.sh	script	e52a91ce31fa	e52a91ce31fa	97c351b000ef	bc5164961fe1
+scripts/sanitize-npm-userconfig.mjs	script	b344a25c1c54	b344a25c1c54	b344a25c1c54	-
+scripts/security-scope.mjs	script	-	-	fbbc469e7fc8	-
+scripts/setup-npm.mjs	script	7a05bc43805c	7a05bc43805c	46f971574926	-
+scripts/setup-preview-gh.sh	script	-	a7ca5d08f1e5	a7ca5d08f1e5	-
+scripts/simulate-fresh-merge.sh	script	c6c9220100f9	c6c9220100f9	c6c9220100f9	a592d8ced31c
+scripts/smoke-test-package.mjs	script	d10ceebdc5eb	d10ceebdc5eb	653fef06bd54	-
+scripts/smoke_test_published_package.py	script	-	-	-	5ffa28fd21f8
+scripts/update-preview-images.mjs	script	79b0f3b13c25	79b0f3b13c25	04924dcb41b4	-
+scripts/use-module.mjs	script	f2938d77eda8	f2938d77eda8	096b9472c8fb	-
+scripts/validate-changeset.mjs	script	89720e914611	89720e914611	1f235f3e20e2	-
+scripts/validate_changeset.py	script	-	-	-	8dc52a168570
+scripts/version-and-commit.mjs	script	bb38dd0da31c	85234176bd51	e027ea9c4e29	-
+scripts/version-lock.mjs	script	-	7d0eac3a8759	7d0eac3a8759	-
+scripts/version_and_commit.py	script	-	-	-	9e98c183598d
+scripts/wait-for-npm.mjs	script	3fd7e21db67e	3fd7e21db67e	93dd99612b4d	-
+uv.lock	config or other	-	-	-	6002ac2d290c
