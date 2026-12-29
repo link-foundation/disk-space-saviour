@@ -56,10 +56,6 @@ jobs:
     # Job-level permissions replace the workflow defaults for this job.
     permissions:
       contents: read
-      # The detector asks the Actions API whether the previous head of the
-      # branch already passed this workflow, so a docs-only push can trust
-      # its incremental range.
-      actions: read
     concurrency:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-detect-changes
       cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
@@ -82,17 +78,14 @@ jobs:
       - name: Detect changes
         id: changes
         env:
-          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_BEFORE_SHA: ${{ github.event.before }}
           GITHUB_AFTER_SHA: ${{ github.event.after }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
         run: bun scripts/detect-code-changes.mjs
 
   # === FAST CHECKS - run before slow tests for fastest feedback ===
   # See: hive-mind CI/CD best practices principle #5 (fast-fail job ordering)
 
-  # Syntax check all .mjs files with node --check (~7s)
+  # Check all tracked JavaScript, including nested scripts and examples
   test-compilation:
     name: Test Compilation
     runs-on: ubuntu-24.04
@@ -114,7 +107,7 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      - name: Check .mjs syntax
+      - name: Check JavaScript syntax
         run: bash scripts/check-mjs-syntax.sh
 
   # Enforce 1500-line limit on .mjs files and release.yml
@@ -275,9 +268,12 @@ jobs:
         run: |
           trap 'git restore --source=HEAD --staged --worktree -- .' EXIT
           bun run changeset:version
+          node scripts/check-npm-tarball-size.mjs
           git status --short
 
       - name: Run ESLint
+        env:
+          LINT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bun run lint
 
       - name: Check formatting
@@ -527,6 +523,14 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+
+      # A different workflow can still be running when publish starts.
+      - name: Require clean lock audits before publishing
+        if: github.event_name == 'push' || inputs.release_mode == 'instant'
+        run: |
+          bun scripts/audit-fixable.mjs
+          cd examples/universal-app
+          bun ../../scripts/audit-fixable.mjs
 
       - name: Probe every release credential
         env:
@@ -919,13 +923,14 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           mkdir -p /tmp/digests
-          touch "/tmp/digests/${DIGEST#sha256:}"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s\n' "$DIGEST" > "/tmp/digests/docker-digest-${{ strategy.job-index }}"
 
       - name: Upload image digest
         uses: actions/upload-artifact@v7
         with:
-          name: docker-digest-${{ strategy.job-index }}
-          path: /tmp/digests/*
+          archive: false
+          path: /tmp/digests/docker-digest-${{ strategy.job-index }}
           if-no-files-found: error
           retention-days: 1
 
@@ -963,10 +968,12 @@ jobs:
       - name: Download image digests
         uses: actions/download-artifact@v8
         env:
-          NODE_OPTIONS: --disable-warning=DEP0005
+          NODE_OPTIONS: --throw-deprecation
         with:
           path: /tmp/digests
           pattern: docker-digest-*
+          skip-decompress: true
+          digest-mismatch: error
           merge-multiple: true
 
       - name: Create multi-architecture manifest
@@ -975,11 +982,14 @@ jobs:
           IMAGE: ${{ needs.docker-publish-config.outputs.image }}
           VERSION: ${{ needs.docker-publish-config.outputs.version }}
         run: |
-          # One argument per digest. An array keeps the expansion explicit
-          # instead of relying on word splitting of a command substitution.
-          mapfile -t digests < <(printf "${IMAGE}@sha256:%s\n" *)
-          if [[ "${#digests[@]}" -ne 2 ]]; then
-            echo "Expected 2 platform digests, found ${#digests[@]}." >&2
+          digests=()
+          for file in docker-digest-*; do
+            digest="$(cat "$file")"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+            digests+=("$IMAGE@$digest")
+          done
+          if [[ "${#digests[@]}" -ne 2 || "${digests[0]}" == "${digests[1]}" ]]; then
+            echo "Expected two distinct platform digests." >&2
             exit 1
           fi
           docker buildx imagetools create \
@@ -1135,7 +1145,19 @@ jobs:
       - name: Fail the run when a required job was cancelled or failed
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-          REQUIRED_SUCCESS_JOBS: release-preflight ${{ github.event_name != 'workflow_dispatch' && 'detect-changes' || '' }} ${{ needs.detect-changes.outputs.any-code-changed == 'true' && 'lint test dind check-file-line-limits' || '' }}
+          REQUIRED_SUCCESS_JOBS: >-
+            release-preflight
+            ${{ github.event_name != 'workflow_dispatch' && 'detect-changes' || 'lint' }}
+            ${{ github.event_name == 'pull_request' && 'version-check' || '' }}
+            ${{ needs.detect-changes.outputs.js-changed == 'true' && 'test-compilation' || '' }}
+            ${{ needs.detect-changes.outputs.docs-changed == 'true' && 'validate-docs lint check-file-line-limits' || '' }}
+            ${{ needs.detect-changes.outputs.any-code-changed == 'true' && 'lint test dind check-file-line-limits' || '' }}
+            ${{ github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true' && 'changeset-check docker-build' || '' }}
+            ${{ github.event_name == 'push' && needs.detect-changes.outputs.any-code-changed == 'true' && 'release' || '' }}
+            ${{ inputs.release_mode == 'instant' && 'test instant-release' || '' }}
+            ${{ inputs.release_mode == 'changeset-pr' && 'changeset-pr' || '' }}
+            ${{ (needs.release.outputs.published == 'true' || needs.instant-release.outputs.published == 'true') && 'docker-publish-config' || '' }}
+            ${{ needs.docker-publish-config.outputs.enabled == 'true' && 'docker-publish-build docker-publish' || '' }}
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
           RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

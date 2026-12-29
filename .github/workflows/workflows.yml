@@ -8,6 +8,8 @@ on:
     # and the status jobs run the scripts below, so editing any of them
     # without this filter would skip the very checks that cover it.
     paths:
+      - '**/*.sh'
+      - '.husky/**'
       - 'scripts/rerun-unacquired.mjs'
       - 'scripts/github-api.mjs'
       - 'scripts/read-job-cancel-in-progress.sh'
@@ -21,6 +23,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - '**/*.sh'
+      - '.husky/**'
       - 'scripts/rerun-unacquired.mjs'
       - 'scripts/github-api.mjs'
       - 'scripts/read-job-cancel-in-progress.sh'
@@ -78,6 +82,12 @@ jobs:
           # GitHub supports queue: max for non-cancelling groups. The
           # pinned actionlint predates that key. Tests verify its use.
           args: -color -ignore "unexpected key .queue. for .concurrency. section"
+
+      - name: ShellCheck tracked scripts and hooks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/shellcheck-venv"
+          "$RUNNER_TEMP/shellcheck-venv/bin/pip" install --quiet --disable-pip-version-check shellcheck-py==0.11.0.1
+          git ls-files -z '*.sh' '.husky/*' | xargs -0 "$RUNNER_TEMP/shellcheck-venv/bin/shellcheck"
 
   # The terminal status job of release.yml keys branch protection; its
   # needs list is hand-maintained, so a job left out of it could fail while

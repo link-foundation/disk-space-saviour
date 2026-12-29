@@ -18,6 +18,7 @@
  * configurable package root.
  */
 
+import { checkNpmTarballSize } from './check-npm-tarball-size.mjs';
 import { appendFileSync } from 'fs';
 
 import { getJsRoot, needsCd, parseJsRootConfig } from './js-paths.mjs';
@@ -262,6 +263,8 @@ async function main() {
     console.log(
       `Version ${currentVersion} not found on npm, proceeding with publish...`
     );
+
+    checkNpmTarballSize({ cwd: jsRoot });
 
     // Publish to npm using OIDC trusted publishing with retry logic
     // Multi-layer failure detection guards against a publish command that

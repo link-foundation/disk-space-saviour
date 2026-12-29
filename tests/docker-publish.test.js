@@ -140,7 +140,7 @@ describe('optional Docker Hub publishing workflow', () => {
     expect(releaseWorkflow).not.toContain('docker/setup-qemu-action');
   });
 
-  it('suppresses only DEP0005 warnings from download-artifact v8', () => {
+  it('transports raw digests without suppressing deprecations', () => {
     const downloadSteps = getActionSteps(
       releaseWorkflow,
       'actions/download-artifact@v8'
@@ -148,7 +148,13 @@ describe('optional Docker Hub publishing workflow', () => {
 
     expect(downloadSteps.length).toBeGreaterThan(0);
     for (const step of downloadSteps) {
-      expect(step).toContain('NODE_OPTIONS: --disable-warning=DEP0005');
+      expect(step).toContain('NODE_OPTIONS: --throw-deprecation');
+      expect(step).toContain('skip-decompress: true');
+      expect(step).toContain('digest-mismatch: error');
+      expect(releaseWorkflow).toContain('archive: false');
+      expect(releaseWorkflow).toContain(
+        'Expected two distinct platform digests.'
+      );
     }
   });
 });

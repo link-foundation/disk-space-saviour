@@ -148,9 +148,7 @@ describe('shell blocks under shellcheck', () => {
   // SC2046: an array passes one argument per digest explicitly, so the list
   // does not depend on word splitting a command substitution.
   it('builds the manifest digest list as an array', () => {
-    expect(releaseWorkflow).toContain(
-      'mapfile -t digests < <(printf "${IMAGE}@sha256:%s\\n" *)'
-    );
+    expect(releaseWorkflow).toContain('digests+=("$IMAGE@$digest")');
     expect(releaseWorkflow).toContain('"${digests[@]}"');
     expect(releaseWorkflow).not.toContain('$(printf "${IMAGE}@sha256:%s " *)');
   });
