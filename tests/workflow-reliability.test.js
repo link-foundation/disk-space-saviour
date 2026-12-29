@@ -580,6 +580,25 @@ describe('manual release quality gates', () => {
     return context;
   }
 
+  it('can dispatch all checks without publishing or opening a PR', () => {
+    const workflow = readWorkflow('.github/workflows/release.yml');
+    const context = getManualReleaseContext({ releaseMode: 'checks' });
+    context.needs['detect-changes'].outputs['any-code-changed'] = 'true';
+    expect(workflow).toContain('          - checks');
+    expect(getJobBlock(workflow, 'detect-changes')).toContain(
+      "inputs.release_mode == 'checks'"
+    );
+    for (const name of ['test', 'lint', 'instant-release', 'changeset-pr']) {
+      const condition = getMultilineIfExpression(getJobBlock(workflow, name));
+      expect(evaluateWorkflowIf(condition, context)).toBe(
+        ['test', 'lint'].includes(name)
+      );
+    }
+    expect(getJobBlock(workflow, 'pipeline-status')).toContain(
+      "inputs.release_mode == 'checks' && 'detect-changes test-compilation lint test dind docker-build check-file-line-limits validate-docs'"
+    );
+  });
+
   it('runs lint and tests before an instant manual release', () => {
     const workflow = readWorkflow('.github/workflows/release.yml');
     const lintJob = getJobBlock(workflow, 'lint');

@@ -19,6 +19,7 @@ on:
         options:
           - instant
           - changeset-pr
+          - checks
       bump_type:
         description: 'Manual release type'
         default: patch
@@ -59,7 +60,7 @@ jobs:
     concurrency:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-detect-changes
       cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' || inputs.release_mode == 'checks'
     outputs:
       js-changed: ${{ steps.changes.outputs.js-changed }}
       docs-changed: ${{ steps.changes.outputs.docs-changed }}
@@ -387,7 +388,7 @@ jobs:
       group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-docker-build
       cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     needs: [detect-changes]
-    if: github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true'
+    if: (github.event_name == 'pull_request' || inputs.release_mode == 'checks') && needs.detect-changes.outputs.any-code-changed == 'true'
     permissions:
       contents: read
     env:
@@ -1157,6 +1158,7 @@ jobs:
             ${{ needs.detect-changes.outputs.any-code-changed == 'true' && 'lint test dind check-file-line-limits' || '' }}
             ${{ github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true' && 'changeset-check docker-build' || '' }}
             ${{ github.event_name == 'push' && needs.detect-changes.outputs.any-code-changed == 'true' && 'release' || '' }}
+            ${{ inputs.release_mode == 'checks' && 'detect-changes test-compilation lint test dind docker-build check-file-line-limits validate-docs' || '' }}
             ${{ inputs.release_mode == 'instant' && 'test instant-release' || '' }}
             ${{ inputs.release_mode == 'changeset-pr' && 'changeset-pr' || '' }}
             ${{ (needs.release.outputs.published == 'true' || needs.instant-release.outputs.published == 'true') && 'docker-publish-config' || '' }}

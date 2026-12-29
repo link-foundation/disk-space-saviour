@@ -254,7 +254,7 @@ function getChangedRecords() {
     if (isSha(before) && isSha(after)) {
       range = [before, after];
     }
-  } else {
+  } else if (event !== 'workflow_dispatch') {
     range = ['HEAD^1', 'HEAD'];
   }
 

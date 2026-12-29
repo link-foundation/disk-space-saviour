@@ -128,6 +128,26 @@ function runDetectCodeChanges(root, eventName, range = {}) {
   };
 }
 
+describe('manual checks', () => {
+  itUnless(sandboxed)(
+    'checks the whole selected revision on manual dispatch',
+    () => {
+      const root = createChangeFixture('docs/guide.md', 'workflow_dispatch');
+      try {
+        const { outputs, result } = runDetectCodeChanges(
+          root,
+          'workflow_dispatch'
+        );
+        expect(result.status).toBe(0);
+        expect(outputs).toContain('docs-changed=true');
+        expect(outputs).toContain('any-code-changed=true');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
+});
+
 describe('detect-code-changes CLI', () => {
   itUnless(sandboxed)(
     'detects code introduced by a real merge commit pushed to main',
