@@ -24,11 +24,11 @@ function getWorkflowJob(workflow, jobName) {
 describe('pull-request Docker build check', () => {
   const dockerBuildJob = getWorkflowJob(releaseWorkflow, 'docker-build');
 
-  it('runs on pull requests with code changes', () => {
+  it('runs for code PRs and manual checks', () => {
     expect(dockerBuildJob).not.toBe('');
     expect(dockerBuildJob).toContain('needs: [detect-changes]');
     expect(dockerBuildJob).toContain(
-      "if: github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true'"
+      "if: (github.event_name == 'pull_request' || inputs.release_mode == 'checks') && needs.detect-changes.outputs.any-code-changed == 'true'"
     );
     expect(dockerBuildJob).toContain('timeout-minutes:');
   });
@@ -78,7 +78,7 @@ describe('pull-request Docker build check', () => {
     expect(publishConfigJob).toContain(
       'needs: [release, instant-release, release-preflight]'
     );
-    expect(dockerBuildJob).not.toContain('release');
+    expect(dockerBuildJob).not.toMatch(/needs[.:][^\n]*release/);
   });
 });
 
