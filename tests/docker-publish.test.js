@@ -152,6 +152,10 @@ describe('optional Docker Hub publishing workflow', () => {
       expect(step).toContain('skip-decompress: true');
       expect(step).toContain('digest-mismatch: error');
       expect(releaseWorkflow).toContain('archive: false');
+      expect(releaseWorkflow).toContain('JOB_INDEX: ${{ strategy.job-index }}');
+      expect(releaseWorkflow).toContain(
+        '"/tmp/digests/docker-digest-$JOB_INDEX"'
+      );
       expect(releaseWorkflow).toContain(
         'Expected two distinct platform digests.'
       );
