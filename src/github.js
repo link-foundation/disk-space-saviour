@@ -50,7 +50,7 @@ export async function searchIssues(executor, repo, query) {
       error: result.stderr.trim() || 'gh failed',
     };
   }
-  let issues = [];
+  let issues;
   try {
     issues = JSON.parse(result.stdout);
   } catch {

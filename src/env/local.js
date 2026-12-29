@@ -200,7 +200,7 @@ async function makeWritable(target) {
     return;
   }
   if (stats.isDirectory()) {
-    let names = [];
+    let names;
     try {
       names = await fsp.readdir(target);
     } catch {
@@ -627,10 +627,8 @@ export class LocalEnv {
     );
     while (queue.length > 0) {
       checkSignal(this.signal);
-      const current = queue;
-      queue = [];
       const children = await mapLimit(
-        current,
+        queue,
         this.jobs,
         async ([dir, depth, device]) => {
           if (visited.has(dir)) {

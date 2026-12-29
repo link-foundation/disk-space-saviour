@@ -289,7 +289,7 @@ export function buildGapReport(usageReport, options = {}) {
  * @returns {{home: string, user: string, host: string}}
  */
 export function hostIdentity() {
-  let user = '';
+  let user;
   try {
     user = os.userInfo().username ?? '';
   } catch {

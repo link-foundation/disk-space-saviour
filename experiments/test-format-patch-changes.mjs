@@ -16,12 +16,8 @@ const changesPattern =
   /### (Major|Minor|Patch) Changes\s*\n\s*-\s+(?:([a-f0-9]+):\s+)?(.+?)$/s;
 const changesMatch = testBody.match(changesPattern);
 
-let commitHash = null;
-let rawDescription = null;
-let changeType = null;
-
 if (changesMatch) {
-  [, changeType, commitHash, rawDescription] = changesMatch;
+  const [, changeType, commitHash, rawDescription] = changesMatch;
   console.log(`✅ Pattern matched successfully`);
   console.log(`   Change Type: ${changeType}`);
   console.log(`   Commit Hash: ${commitHash || 'none'}`);
@@ -31,11 +27,9 @@ if (changesMatch) {
   if (!commitHash && rawDescription) {
     const descWithHashMatch = rawDescription.match(/^([a-f0-9]+):\s+(.+)$/s);
     if (descWithHashMatch) {
-      [, commitHash, rawDescription] = descWithHashMatch;
-      console.log(`   Extracted Hash: ${commitHash}`);
-      console.log(
-        `   Cleaned Description: ${rawDescription.substring(0, 50)}...`
-      );
+      const [, hash, description] = descWithHashMatch;
+      console.log(`   Extracted Hash: ${hash}`);
+      console.log(`   Cleaned Description: ${description.substring(0, 50)}...`);
     }
   }
 } else {

@@ -14,12 +14,8 @@ const changesPattern =
   /### (Major|Minor|Patch) Changes\s*\n\s*-\s+(?:([a-f0-9]+):\s+)?(.+?)$/s;
 const changesMatch = testBody.match(changesPattern);
 
-let commitHash = null;
-let rawDescription = null;
-let changeType = null;
-
 if (changesMatch) {
-  [, changeType, commitHash, rawDescription] = changesMatch;
+  const [, changeType, commitHash, rawDescription] = changesMatch;
   console.log(`✅ Pattern matched successfully`);
   console.log(`   Change Type: ${changeType}`);
   console.log(`   Commit Hash: ${commitHash || 'none'}`);
