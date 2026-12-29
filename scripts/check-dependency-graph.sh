@@ -36,17 +36,30 @@ response="$(curl --silent --show-error --location --retry 3 \
   "${url}")" || response=$'\n000'
 status="${response##*$'\n'}"
 body="${response%$'\n'*}"
-trace "HTTP ${status}: ${body:0:500}"
+trace "HTTP ${status}"
 
-if [ "${status}" = 200 ] && jq -e 'type == "array"' >/dev/null <<<"${body}"; then
-  echo "Dependency graph is enabled for ${REPOSITORY}; running the dependency review."
+# An empty comparison is valid. An arbitrary array or several concatenated
+# responses must not satisfy the only comparison check on a push.
+if [ "${status}" = 200 ] && jq -se '
+  length == 1 and (.[0] | type == "array" and all(.[];
+    type == "object" and (.change_type == "added" or .change_type == "removed")
+    and ([.manifest, .ecosystem, .name, .version] | all(type == "string"))))
+' >/dev/null 2>&1 <<<"${body}"; then
+  echo "Dependency comparison available for ${REPOSITORY}."
+  if [ "${verbose}" = 1 ]; then
+    trace "Validated $(jq length <<<"${body}") changes"
+  fi
   echo "available=true" >>"${output}"
   exit 0
 fi
 
-if [ "${status}" = 403 ] && ! grep -qi 'rate limit' <<<"${body}"; then
+if [ "${status}" = 403 ] && jq -se '
+  length == 1 and (.[0].message | type == "string" and length > 0
+    and (test("rate limit"; "i") | not))
+' >/dev/null 2>&1 <<<"${body}"; then
   message="Dependency comparison denied (HTTP 403). Enable the dependency graph at ${settings_url} and grant contents:read to the workflow token."
   if [ "${REQUIRE_DEPENDENCY_GRAPH:-0}" = 1 ]; then
+    message+=" A repository admin can enable the graph and Dependabot alerts together with gh api --method PUT repos/${REPOSITORY}/vulnerability-alerts. Then re-run failed jobs."
     echo "::error title=Dependency review unavailable::${message}"
     exit 1
   fi
