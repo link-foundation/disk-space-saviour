@@ -1,8 +1,4 @@
-/**
- * Tests for deriving package identity from package.json.
- * Reproduces issue #42: release scripts must not use the template placeholder
- * package name after a repository changes package.json.
- */
+// Release scripts derive the package name and version from package.json.
 
 import { describe, it, expect } from 'test-anywhere';
 import {

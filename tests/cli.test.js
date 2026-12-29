@@ -185,7 +185,7 @@ describe('default output format', () => {
   });
 });
 
-describe('dss on real files', () => {
+describe('dss saved reports on real files', () => {
   itUnless(sandboxed)(
     'rescans a saved report before executing edited paths',
     async () => {
@@ -317,7 +317,9 @@ describe('dss on real files', () => {
       }
     }
   );
+});
 
+describe('dss on real files', () => {
   itUnless(sandboxed)(
     'scans, plans and cleans with an audit log for every run',
     async () => {

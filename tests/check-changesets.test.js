@@ -1,8 +1,4 @@
-/**
- * Tests for check-changesets.mjs CLI behavior.
- * Reproduces issue #86: stray Markdown docs in .changeset must not count as
- * pending release changesets.
- */
+// Only valid release fragments count as pending changesets.
 
 import { describe, expect } from 'test-anywhere';
 import { spawnSync } from 'node:child_process';
