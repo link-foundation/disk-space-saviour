@@ -1824,3 +1824,381 @@ remote:
 [2026-12-29T10:08:37.946Z] [INFO]    Solve resume mode:   "/home/box/.nvm/versions/node/v26.15.1/bin/node" "/home/box/.bun/install/global/node_modules/@link-assistant/hive-mind/src/cli/solve.mjs" "https://github.com/link-foundation/disk-space-saviour/issues/110" --resume "01a2c0ff-0f54-7153-8f70-38ea826b79a8" --tool "codex" --model "gpt-6.3-astra" --fallback-model "gpt-6.2-sol" --working-directory "/tmp/gh-issue-solver-1798534035654"
 [2026-12-29T10:08:37.946Z] [INFO] 
 [2026-12-29T10:08:37.948Z] [INFO] 🔍 Development log finalize: issue #110, PR #111, branch issue-110-ffd0d50f39f8, session 01a2c0ff-0f54-7153-8f70-38ea826b79a8, log slice from byte 0
+[2026-12-29T10:08:39.949Z] [INFO]   🔒 Sanitized 10 secrets:
+[2026-12-29T10:08:39.950Z] [INFO]       • Known tokens: 0
+[2026-12-29T10:08:39.951Z] [INFO]       • Secretlint: 0 detections
+[2026-12-29T10:08:39.952Z] [INFO]       • @link-foundation/sensitive-data-sanitizer: 0 detections
+[2026-12-29T10:08:39.952Z] [INFO]       • Hex tokens: 10
+[2026-12-29T10:08:52.679Z] [INFO]   🔒 Sanitized 45 secrets:
+[2026-12-29T10:08:52.680Z] [INFO]       • Known tokens: 0
+[2026-12-29T10:08:52.680Z] [INFO]       • Secretlint: 0 detections
+[2026-12-29T10:08:52.681Z] [INFO]       • @link-foundation/sensitive-data-sanitizer: 45 detections
+[2026-12-29T10:08:52.682Z] [INFO]       • Hex tokens: 0
+[2026-12-29T10:09:01.404Z] [INFO]   🔒 Sanitized 25 secrets:
+[2026-12-29T10:09:01.404Z] [INFO]       • Known tokens: 0
+[2026-12-29T10:09:01.405Z] [INFO]       • Secretlint: 0 detections
+[2026-12-29T10:09:01.406Z] [INFO]       • @link-foundation/sensitive-data-sanitizer: 10 detections
+[2026-12-29T10:09:01.406Z] [INFO]       • Hex tokens: 15
+[2026-12-29T10:09:05.751Z] [INFO]   🔒 Sanitized 24 secrets:
+[2026-12-29T10:09:05.752Z] [INFO]       • Known tokens: 0
+[2026-12-29T10:09:05.753Z] [INFO]       • Secretlint: 0 detections
+[2026-12-29T10:09:05.753Z] [INFO]       • @link-foundation/sensitive-data-sanitizer: 18 detections
+[2026-12-29T10:09:05.754Z] [INFO]       • Hex tokens: 6
+[2026-12-29T10:09:18.963Z] [INFO] 🧾 Development log artifacts written to dev/log/issues/110/pulls/111/sessions/01a2c0ff-0f54-7153-8f70-38ea826b79a8 (log bytes 0-1077374)
+[2026-12-29T10:09:18.963Z] [INFO] 🧾 Development log artifacts written to ./dev/log/issues/110/pulls/111
+[2026-12-29T10:09:19.035Z] [STDOUT] [issue-110-ffd0d50f39f8 3c9d389] Add development log for issue #110 PR #111
+ 3 files changed, 3058 insertions(+)
+ create mode 100644 dev/log/issues/110/pulls/111/sessions/01a2c0ff-0f54-7153-8f70-38ea826b79a8/codex-01a2c0ff-0f54-7153-8f70-38ea826b79a8.jsonl
+ create mode 100644 dev/log/issues/110/pulls/111/sessions/01a2c0ff-0f54-7153-8f70-38ea826b79a8/metadata.json
+ create mode 100644 dev/log/issues/110/pulls/111/sessions/01a2c0ff-0f54-7153-8f70-38ea826b79a8/solve.log
+[2026-12-29T10:09:19.036Z] [INFO] ✅ Development log committed
+[2026-12-29T10:09:29.241Z] [STDOUT] To https://github.com/link-foundation/disk-space-saviour.git
+   a266c12..3c9d389  issue-110-ffd0d50f39f8 -> issue-110-ffd0d50f39f8
+[2026-12-29T10:09:29.253Z] [INFO] ✅ Development log pushed
+[2026-12-29T10:09:29.259Z] [INFO] 🔍 Checking if AI created any comments during session (--auto-attach-solution-summary)...
+[2026-12-29T10:09:44.011Z] [INFO] 🔎 Checking comments by 'konard' after session start 2026-12-29T08:50:03.194Z (PR #111, issue #110)
+[2026-12-29T10:09:45.059Z] [INFO]    📨 PR conversation comments after session start by 'konard' (excluding tool-generated): 0
+[2026-12-29T10:09:46.930Z] [INFO]    📝 PR review (inline) comments after session start by 'konard': 0
+[2026-12-29T10:09:53.262Z] [INFO]    📝 PR reviews after session start by 'konard': 0
+[2026-12-29T10:09:54.364Z] [INFO]    📨 Issue comments after session start by 'konard' (excluding tool-generated): 0
+[2026-12-29T10:09:54.366Z] [INFO] 📝 No AI comments detected, attaching working session summary...
+[2026-12-29T10:10:14.428Z] [INFO] ✅ Working session summary attached to pr #111 (id=8181988504)
+[2026-12-29T10:10:14.432Z] [INFO] 
+[2026-12-29T10:10:14.432Z] [INFO] 🔍 Searching for created pull requests or comments...
+[2026-12-29T10:10:15.824Z] [INFO] 
+[2026-12-29T10:10:15.824Z] [INFO] 🔍 Checking for pull requests from branch issue-110-ffd0d50f39f8...
+[2026-12-29T10:10:16.952Z] [INFO]   ✅ Found pull request #111: "fix(ci): allow generated preview advances and verify dependency checks"
+[2026-12-29T10:10:33.150Z] [INFO]    🔍 PR #111 draft state: isDraft=false, state=OPEN
+[2026-12-29T10:10:33.154Z] [INFO] ✅ PR status: Already in ready for review
+[2026-12-29T10:10:33.155Z] [INFO] 
+[2026-12-29T10:10:33.155Z] [INFO] 📎 Uploading solution draft log to Pull Request...
+[2026-12-29T10:10:33.160Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"uploading-log","since":"2026-12-29T10:10:33.157Z","at":"2026-12-29T10:10:33.157Z"}
+[2026-12-29T10:10:33.162Z] [STDERR] [use-m] use('fs') joined an in-flight load (alias fs-v-latest)
+[2026-12-29T10:10:33.173Z] [INFO] 📈 Resource usage (log upload start, 1MB log):
+[2026-12-29T10:10:33.173Z] [INFO]    CPU load: 0.41 0.68 1.09 (12 CPUs)
+[2026-12-29T10:10:33.173Z] [INFO]    Memory: 4.5 GB available / 7.7 GB total (3.2 GB used)
+[2026-12-29T10:10:33.173Z] [INFO]    Process RSS: 192 MB, V8 heap: 62 MB used of 1.0 GB limit (6.0%)
+[2026-12-29T10:10:33.173Z] [INFO]    Disk (/): 359.4 GB available / 452.1 GB total (15.4% used)
+[2026-12-29T10:10:33.173Z] [INFO]    Container memory (cgroup v2): 293 MB used of 1.9 GB limit, peak 1.2 GB; processes killed by the OOM killer so far: 0
+[2026-12-29T10:10:33.173Z] [INFO] 📈 [RESOURCES] phase=log_upload_start ts=2026-12-29T10%3A10%3A33.169Z load1=0.41 load5=0.68 load15=1.09 cpuCount=12 memTotalBytes=8319238144 memAvailableBytes=4869124096 memUsedBytes=3450114048 processRssBytes=201502720 processHeapUsedBytes=65435048 processHeapTotalBytes=71933952 processExternalBytes=10392547 processHeapLimitBytes=1090256896 processHeapUsedPercent=6.001800881982222 diskPath=%2F diskTotalBytes=485473984512 diskAvailableBytes=385866678272 diskUsedBytes=74871349248 diskUsedPercent=15.422319555034637 mem=4.5%20GB%20available%20%2F%207.7%20GB%20total heap=62%20MB%20used%20of%201.0%20GB%20limit%20(6.0%25) disk=359.4%20GB%20available%20%2F%20452.1%20GB%20total cgroupVersion=2 cgroupMemLimitBytes=2079809536 cgroupMemCurrentBytes=306823168 cgroupMemPeakBytes=1235206144 cgroupOomEvents=0 cgroupOomKills=0
+[2026-12-29T10:10:33.178Z] [INFO]   🤖 Using result JSON modelUsage (1 models): gpt-6.3-astra
+[2026-12-29T10:10:43.193Z] [INFO]   🤖 Model info fetched for comment
+[2026-12-29T10:10:43.196Z] [INFO]   ⏭️  Log is 1MB — skipping inline comment construction, the log goes straight to gh-upload-log
+[2026-12-29T10:10:43.198Z] [INFO]   📁 Log file too large for inline comment (1MB), using gh-upload-log
+[2026-12-29T10:10:43.199Z] [INFO]   📎 Uploading log using gh-upload-log...
+[2026-12-29T10:10:44.518Z] [INFO]   🔍 Repository visibility: public, log upload will be public
+[2026-12-29T10:10:46.360Z] [INFO]   🔒 Sanitized 10 secrets:
+[2026-12-29T10:10:46.361Z] [INFO]       • Known tokens: 0
+[2026-12-29T10:10:46.361Z] [INFO]       • Secretlint: 0 detections
+[2026-12-29T10:10:46.362Z] [INFO]       • @link-foundation/sensitive-data-sanitizer: 0 detections
+[2026-12-29T10:10:46.362Z] [INFO]       • Hex tokens: 10
+[2026-12-29T10:10:47.693Z] [INFO]   🧼 Streamed sanitize: 1083738 bytes in 2 block(s)
+[2026-12-29T10:10:47.694Z] [INFO]   📤 Running: gh-upload-log /tmp/hive-mind-log-upload-oe1IuE/sanitized.log --public --description "Solution draft log for https://github.com/link-foundation/disk-space-saviour/pull/111" --verbose
+[2026-12-29T10:10:47.695Z] [STDERR] [use-m] use('child_process') loading (alias child_process-v-latest)
+[2026-12-29T10:10:47.696Z] [STDERR] [use-m] use('child_process') loaded in 0ms
+[2026-12-29T10:10:57.585Z] [INFO]   🔍 Fetching gist metadata for raw URL resolution (gistId=661a55c4d30e81ab727894c0578de294)
+[2026-12-29T10:10:58.803Z] [INFO]   📥 Gist metadata fetch completed (code=0)
+[2026-12-29T10:10:58.810Z] [INFO]   🧩 Gist metadata resolved owner=konard, commitSha=59f6c29bc4de257ca623935b7c4f85df8bdd8a23, fileName=tmp-hive-mind-log-upload-oe1IuE-sanitized.log.txt
+[2026-12-29T10:10:58.812Z] [INFO]   ✅ Upload successful: https://gist.github.com/konard/661a55c4d30e81ab727894c0578de294
+[2026-12-29T10:10:58.813Z] [INFO]   📊 Type: gist, Chunks: 1
+[2026-12-29T10:10:58.814Z] [INFO]   🔗 Raw URL: https://gist.githubusercontent.com/konard/661a55c4d30e81ab727894c0578de294/raw/59f6c29bc4de257ca623935b7c4f85df8bdd8a23/tmp-hive-mind-log-upload-oe1IuE-sanitized.log.txt
+[2026-12-29T10:10:58.847Z] [STDERR] [use-m] use('fs') joined an in-flight load (alias fs-v-latest)
+[2026-12-29T10:11:00.244Z] [INFO]   ✅ Solution draft log uploaded to Pull Request as public Gist (comment id=8182008011)
+[2026-12-29T10:11:00.245Z] [INFO]   🔗 Log URL: https://gist.githubusercontent.com/konard/661a55c4d30e81ab727894c0578de294/raw/59f6c29bc4de257ca623935b7c4f85df8bdd8a23/tmp-hive-mind-log-upload-oe1IuE-sanitized.log.txt
+[2026-12-29T10:11:00.246Z] [INFO]   📊 Log size: 1056KB
+[2026-12-29T10:11:00.251Z] [INFO] 📈 Resource usage (log upload end):
+[2026-12-29T10:11:00.251Z] [INFO]    CPU load: 0.44 0.66 1.07 (12 CPUs)
+[2026-12-29T10:11:00.251Z] [INFO]    Memory: 4.6 GB available / 7.7 GB total (3.2 GB used)
+[2026-12-29T10:11:00.251Z] [INFO]    Process RSS: 200 MB, V8 heap: 65 MB used of 1.0 GB limit (6.2%)
+[2026-12-29T10:11:00.251Z] [INFO]    Disk (/): 359.4 GB available / 452.1 GB total (15.4% used)
+[2026-12-29T10:11:00.251Z] [INFO]    Container memory (cgroup v2): 309 MB used of 1.9 GB limit, peak 1.2 GB; processes killed by the OOM killer so far: 0
+[2026-12-29T10:11:00.251Z] [INFO] 📈 [RESOURCES] phase=log_upload_end ts=2026-12-29T10%3A11%3A00.248Z load1=0.44 load5=0.66 load15=1.07 cpuCount=12 memTotalBytes=8319238144 memAvailableBytes=4897402880 memUsedBytes=3421835264 processRssBytes=209993728 processHeapUsedBytes=67888504 processHeapTotalBytes=72126464 processExternalBytes=6036326 processHeapLimitBytes=1090256896 processHeapUsedPercent=6.226835551242411 diskPath=%2F diskTotalBytes=485473984512 diskAvailableBytes=385859256320 diskUsedBytes=74878771200 diskUsedPercent=15.423848360333537 mem=4.6%20GB%20available%20%2F%207.7%20GB%20total heap=65%20MB%20used%20of%201.0%20GB%20limit%20(6.2%25) disk=359.4%20GB%20available%20%2F%20452.1%20GB%20total cgroupVersion=2 cgroupMemLimitBytes=2079809536 cgroupMemCurrentBytes=323674112 cgroupMemPeakBytes=1235206144 cgroupOomEvents=0 cgroupOomKills=0
+[2026-12-29T10:11:00.255Z] [INFO] 
+[2026-12-29T10:11:00.255Z] [INFO] 🎉 SUCCESS: A solution draft has been prepared as a pull request
+[2026-12-29T10:11:00.256Z] [INFO] 📍 URL: https://github.com/link-foundation/disk-space-saviour/pull/111
+[2026-12-29T10:11:00.257Z] [INFO] 📎 Solution draft log has been attached to the Pull Request
+[2026-12-29T10:11:00.258Z] [INFO] 
+[2026-12-29T10:11:00.258Z] [INFO] ✨ Please review the pull request for the proposed solution draft.
+[2026-12-29T10:11:00.259Z] [INFO] 
+[2026-12-29T10:11:00.259Z] [INFO] 🔄 Auto-merge mode enabled - will merge the pull request once CI passes and it is mergeable
+[2026-12-29T10:11:00.262Z] [INFO]    Completion restarts skipped: the requirements report is experimental and off by default (--requirements-report enables it)
+[2026-12-29T10:11:00.263Z] [INFO] 
+[2026-12-29T10:11:00.264Z] [INFO] 🔍 Auto-restart debug:
+[2026-12-29T10:11:00.265Z] [INFO]    argv.watch (user flag): false
+[2026-12-29T10:11:00.266Z] [INFO]    shouldRestart (auto-detected): false
+[2026-12-29T10:11:00.267Z] [INFO]    temporaryWatch (will be enabled): false
+[2026-12-29T10:11:00.267Z] [INFO]    prNumber: 111
+[2026-12-29T10:11:00.268Z] [INFO]    prBranch: null
+[2026-12-29T10:11:00.271Z] [INFO]    branchName: issue-110-ffd0d50f39f8
+[2026-12-29T10:11:00.272Z] [INFO]    isContinueMode: false
+[2026-12-29T10:11:00.273Z] [INFO] 
+[2026-12-29T10:11:00.274Z] [INFO] 📊 startWatchMode called with:
+[2026-12-29T10:11:00.274Z] [INFO]    argv.watch: false
+[2026-12-29T10:11:00.275Z] [INFO]    params.prNumber: 111
+[2026-12-29T10:11:00.275Z] [INFO]    Watch mode not enabled - exiting startWatchMode
+[2026-12-29T10:11:00.281Z] [STDOUT] Initial commit with task details
+
+Adding .gitkeep for PR creation (default mode).
+This file will be removed when the task is complete.
+
+Issue: https://github.com/link-foundation/disk-space-saviour/issues/110
+
+[2026-12-29T10:11:00.281Z] [INFO] 🔄 Cleanup:                  Reverting .gitkeep commit
+[2026-12-29T10:11:00.282Z] [INFO]    Using saved commit hash: 20d9553...
+[2026-12-29T10:11:02.065Z] [STDOUT] From https://github.com/link-foundation/disk-space-saviour
+ * branch            issue-110-ffd0d50f39f8 -> FETCH_HEAD
+[2026-12-29T10:11:02.075Z] [STDOUT] Already up to date.
+[2026-12-29T10:11:02.077Z] [INFO]    Synced local branch before cleanup
+[2026-12-29T10:11:02.085Z] [INFO]    .gitkeep changed after the initial auto-commit; leaving PR changes untouched
+[2026-12-29T10:11:03.254Z] [INFO]    🔍 PR #111 draft state: isDraft=false, state=OPEN
+[2026-12-29T10:11:03.255Z] [INFO]   ✅ PR status:              Already in ready for review
+[2026-12-29T10:11:03.258Z] [INFO] Auto-merge preflight monitoring active=false
+[2026-12-29T10:11:04.517Z] [VERBOSE] [VERBOSE] /merge: Merge permissions for link-foundation/disk-space-saviour: push=true, admin=true, maintain=true
+[2026-12-29T10:11:04.518Z] [VERBOSE] [VERBOSE] /merge: Can merge: true
+[2026-12-29T10:11:04.519Z] [INFO] Auto-merge monitoring active=true
+[2026-12-29T10:11:04.522Z] [INFO] 
+[2026-12-29T10:11:04.522Z] [INFO] 🔄 AUTO-RESTART-UNTIL-MERGEABLE MODE ACTIVE 
+[2026-12-29T10:11:04.523Z] [INFO]    Monitoring PR:          #111
+[2026-12-29T10:11:04.524Z] [INFO]    Mode:                   Auto-merge (will merge when ready)
+[2026-12-29T10:11:04.524Z] [INFO]    Checking interval:      120 seconds (minimum: 120s)
+[2026-12-29T10:11:04.525Z] [INFO]    Initial cooldown:       120 seconds
+[2026-12-29T10:11:04.525Z] [INFO]    Max restart iterations: 5
+[2026-12-29T10:11:04.526Z] [INFO]    Max limit resumes:      5
+[2026-12-29T10:11:04.526Z] [INFO]    Watch timeout:          24 hour(s)
+[2026-12-29T10:11:04.527Z] [INFO]    Wait for all repo actions: No (PR-scoped CI only)
+[2026-12-29T10:11:04.527Z] [INFO]    Stop conditions:        PR merged, PR closed, or becomes mergeable
+[2026-12-29T10:11:04.528Z] [INFO]    Restart triggers:       New comments and reviews, unresolved review threads, review bot findings, issue title/description edits, CI failures, merge conflicts
+[2026-12-29T10:11:04.534Z] [INFO]    Review bots:            chatgpt-codex-connector[bot], coderabbitai[bot], copilot-pull-request-reviewer[bot], gemini-code-assist[bot], sourcery-ai[bot], qodo-merge-pro[bot], cursor[bot], greptile-apps[bot] (wait up to 15 minute(s) for their review of the head commit)
+[2026-12-29T10:11:04.534Z] [INFO] 
+[2026-12-29T10:11:04.535Z] [INFO] Press Ctrl+C to stop watching manually
+[2026-12-29T10:11:04.535Z] [INFO] 
+[2026-12-29T10:11:04.536Z] [INFO] ⏳ Initial cooldown:         Waiting 120s before first check...
+[2026-12-29T10:11:04.537Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":0,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:11:04.536Z"}
+[2026-12-29T10:13:04.566Z] [INFO] ✅ Cooldown complete:        Starting monitoring loop
+[2026-12-29T10:13:04.573Z] [INFO] 
+[2026-12-29T10:13:04.583Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":1,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:13:04.581Z"}
+[2026-12-29T10:13:10.178Z] [INFO] 🔍 Check #1:                 2026-12-29T10:13:04.581Z
+[2026-12-29T10:13:13.951Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:13:13.975Z] [VERBOSE] [VERBOSE] /merge:   Total: 30, Passed: 20, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 3, Queued: 7
+[2026-12-29T10:13:13.981Z] [INFO] [VERBOSE] /merge: 10 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:13:13.981Z] [VERBOSE] [2026-12-29T10:13:13.981Z] [VERBOSE] /merge: 10 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:13:13.982Z] [INFO] [VERBOSE] /merge:   - Docker-in-Docker Integration: in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749683
+[2026-12-29T10:13:13.983Z] [VERBOSE] [2026-12-29T10:13:13.982Z] [VERBOSE] /merge:   - Docker-in-Docker Integration: in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749683
+[2026-12-29T10:13:13.984Z] [INFO] [VERBOSE] /merge:   - CodeQL (javascript-typescript): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893/job/162412439925
+[2026-12-29T10:13:13.985Z] [VERBOSE] [2026-12-29T10:13:13.985Z] [VERBOSE] /merge:   - CodeQL (javascript-typescript): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893/job/162412439925
+[2026-12-29T10:13:13.986Z] [INFO] [VERBOSE] /merge:   - Package desktop app (macos-15-intel): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162412439416
+[2026-12-29T10:13:13.986Z] [VERBOSE] [2026-12-29T10:13:13.986Z] [VERBOSE] /merge:   - Package desktop app (macos-15-intel): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162412439416
+[2026-12-29T10:13:13.987Z] [INFO] [VERBOSE] /merge:   - Pipeline Status: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008056/job/162414367762
+[2026-12-29T10:13:13.988Z] [VERBOSE] [2026-12-29T10:13:13.987Z] [VERBOSE] /merge:   - Pipeline Status: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008056/job/162414367762
+[2026-12-29T10:13:13.988Z] [INFO] [VERBOSE] /merge:   - Lint and Format Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:13:13.988Z] [VERBOSE] [2026-12-29T10:13:13.988Z] [VERBOSE] /merge:   - Lint and Format Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:13:13.989Z] [INFO] [VERBOSE] /merge:   - Test Compilation: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750016
+[2026-12-29T10:13:13.990Z] [VERBOSE] [2026-12-29T10:13:13.989Z] [VERBOSE] /merge:   - Test Compilation: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750016
+[2026-12-29T10:13:13.990Z] [INFO] [VERBOSE] /merge:   - Docker Image Build Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:13:13.991Z] [VERBOSE] [2026-12-29T10:13:13.990Z] [VERBOSE] /merge:   - Docker Image Build Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:13:13.991Z] [INFO] [VERBOSE] /merge:   - Check for Changesets: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749950
+[2026-12-29T10:13:13.992Z] [VERBOSE] [2026-12-29T10:13:13.991Z] [VERBOSE] /merge:   - Check for Changesets: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749950
+[2026-12-29T10:13:13.992Z] [INFO] [VERBOSE] /merge:   - Audit npm lock (.): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893/job/162412440072
+[2026-12-29T10:13:13.993Z] [VERBOSE] [2026-12-29T10:13:13.992Z] [VERBOSE] /merge:   - Audit npm lock (.): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893/job/162412440072
+[2026-12-29T10:13:13.993Z] [INFO] [VERBOSE] /merge:   - Build web app: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162412439750
+[2026-12-29T10:13:13.993Z] [VERBOSE] [2026-12-29T10:13:13.993Z] [VERBOSE] /merge:   - Build web app: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162412439750
+[2026-12-29T10:13:15.151Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:13:15.152Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":1,"blocker":"ci_pending","blockerLabel":"CI","detail":"CI/CD checks are still running or queued","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:13:15.152Z"}
+[2026-12-29T10:13:35.259Z] [INFO]   ⏳ Waiting for CI:         CI/CD checks are still running or queued
+[2026-12-29T10:13:35.261Z] [INFO]                            Docker-in-Docker Integration [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749683
+[2026-12-29T10:13:35.263Z] [INFO]                            CodeQL (javascript-typescript) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893/job/162412439925
+[2026-12-29T10:13:35.265Z] [INFO]                            Package desktop app (macos-15-intel) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162412439416
+[2026-12-29T10:13:35.267Z] [INFO]                            Pipeline Status [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008056/job/162414367762
+[2026-12-29T10:13:35.268Z] [INFO]                            Lint and Format Check [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:13:35.270Z] [INFO]                            Test Compilation [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750016
+[2026-12-29T10:13:35.272Z] [INFO]                            Docker Image Build Check [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:13:35.274Z] [INFO]                            Check for Changesets [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749950
+[2026-12-29T10:13:35.275Z] [INFO]                            Audit npm lock (.) [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893/job/162412440072
+[2026-12-29T10:13:35.276Z] [INFO]                            Build web app [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162412439750
+[2026-12-29T10:13:35.277Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:13:35.278Z] [INFO] 
+[2026-12-29T10:15:35.432Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":2,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:15:35.415Z"}
+[2026-12-29T10:15:41.826Z] [INFO] 🔍 Check #2:                 2026-12-29T10:15:35.413Z
+[2026-12-29T10:15:45.202Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:15:45.213Z] [VERBOSE] [VERBOSE] /merge:   Total: 33, Passed: 29, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 0, Queued: 4
+[2026-12-29T10:15:45.218Z] [INFO] [VERBOSE] /merge: 4 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:15:45.218Z] [VERBOSE] [2026-12-29T10:15:45.218Z] [VERBOSE] /merge: 4 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:15:45.219Z] [INFO] [VERBOSE] /merge:   - Pipeline Status: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162414754748
+[2026-12-29T10:15:45.219Z] [VERBOSE] [2026-12-29T10:15:45.219Z] [VERBOSE] /merge:   - Pipeline Status: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162414754748
+[2026-12-29T10:15:45.220Z] [INFO] [VERBOSE] /merge:   - Lint and Format Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:15:45.220Z] [VERBOSE] [2026-12-29T10:15:45.220Z] [VERBOSE] /merge:   - Lint and Format Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:15:45.221Z] [INFO] [VERBOSE] /merge:   - Docker Image Build Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:15:45.221Z] [VERBOSE] [2026-12-29T10:15:45.221Z] [VERBOSE] /merge:   - Docker Image Build Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:15:45.221Z] [INFO] [VERBOSE] /merge:   - Check for Changesets: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749950
+[2026-12-29T10:15:45.222Z] [VERBOSE] [2026-12-29T10:15:45.222Z] [VERBOSE] /merge:   - Check for Changesets: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749950
+[2026-12-29T10:15:46.673Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:15:46.674Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":2,"blocker":"ci_pending","blockerLabel":"CI","detail":"CI/CD checks are still running or queued","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:15:46.674Z"}
+[2026-12-29T10:16:06.846Z] [INFO]   ⏳ Waiting for CI:         CI/CD checks are still running or queued
+[2026-12-29T10:16:06.854Z] [INFO]                            Pipeline Status [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869/job/162414754748
+[2026-12-29T10:16:06.856Z] [INFO]                            Lint and Format Check [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:16:06.857Z] [INFO]                            Docker Image Build Check [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:16:06.858Z] [INFO]                            Check for Changesets [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749950
+[2026-12-29T10:16:06.860Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:16:06.861Z] [INFO] 
+[2026-12-29T10:18:07.080Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":3,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:18:07.071Z"}
+[2026-12-29T10:18:12.937Z] [INFO] 🔍 Check #3:                 2026-12-29T10:18:07.071Z
+[2026-12-29T10:18:16.302Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:18:16.303Z] [VERBOSE] [VERBOSE] /merge:   Total: 33, Passed: 31, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 0, Queued: 2
+[2026-12-29T10:18:16.309Z] [INFO] [VERBOSE] /merge: 2 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:18:16.310Z] [VERBOSE] [2026-12-29T10:18:16.310Z] [VERBOSE] /merge: 2 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:18:16.311Z] [INFO] [VERBOSE] /merge:   - Lint and Format Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:18:16.312Z] [VERBOSE] [2026-12-29T10:18:16.311Z] [VERBOSE] /merge:   - Lint and Format Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:18:16.314Z] [INFO] [VERBOSE] /merge:   - Docker Image Build Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:18:16.314Z] [VERBOSE] [2026-12-29T10:18:16.314Z] [VERBOSE] /merge:   - Docker Image Build Check: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:18:17.503Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:18:17.506Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":3,"blocker":"ci_pending","blockerLabel":"CI","detail":"CI/CD checks are still running or queued","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:18:17.505Z"}
+[2026-12-29T10:18:36.545Z] [INFO]   ⏳ Waiting for CI:         CI/CD checks are still running or queued
+[2026-12-29T10:18:36.549Z] [INFO]                            Lint and Format Check [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413750213
+[2026-12-29T10:18:36.551Z] [INFO]                            Docker Image Build Check [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162413749961
+[2026-12-29T10:18:36.552Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:18:36.553Z] [INFO] 
+[2026-12-29T10:20:36.687Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":4,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:20:36.674Z"}
+[2026-12-29T10:20:42.704Z] [INFO] 🔍 Check #4:                 2026-12-29T10:20:36.673Z
+[2026-12-29T10:20:46.424Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:20:46.424Z] [VERBOSE] [VERBOSE] /merge:   Total: 38, Passed: 34, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 0, Queued: 4
+[2026-12-29T10:20:46.430Z] [INFO] [VERBOSE] /merge: 4 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:20:46.431Z] [VERBOSE] [2026-12-29T10:20:46.431Z] [VERBOSE] /merge: 4 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:20:46.432Z] [INFO] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 2): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:20:46.434Z] [VERBOSE] [2026-12-29T10:20:46.434Z] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 2): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:20:46.434Z] [INFO] [VERBOSE] /merge:   - Test (bun on ubuntu-24.04, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779509
+[2026-12-29T10:20:46.435Z] [VERBOSE] [2026-12-29T10:20:46.434Z] [VERBOSE] /merge:   - Test (bun on ubuntu-24.04, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779509
+[2026-12-29T10:20:46.435Z] [INFO] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:20:46.435Z] [VERBOSE] [2026-12-29T10:20:46.435Z] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:20:46.436Z] [INFO] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779407
+[2026-12-29T10:20:46.437Z] [VERBOSE] [2026-12-29T10:20:46.437Z] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779407
+[2026-12-29T10:20:47.614Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:20:47.616Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":4,"blocker":"ci_pending","blockerLabel":"CI","detail":"CI/CD checks are still running or queued","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:20:47.615Z"}
+[2026-12-29T10:21:06.555Z] [INFO]   ⏳ Waiting for CI:         CI/CD checks are still running or queued
+[2026-12-29T10:21:06.559Z] [INFO]                            Test (bun on macos-15-intel, shard 2) [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:21:06.561Z] [INFO]                            Test (bun on ubuntu-24.04, shard 1) [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779509
+[2026-12-29T10:21:06.562Z] [INFO]                            Test (bun on windows-2025, shard 1) [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:21:06.563Z] [INFO]                            Test (bun on macos-15-intel, shard 1) [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779407
+[2026-12-29T10:21:06.564Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:21:06.566Z] [INFO] 
+[2026-12-29T10:23:06.735Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":5,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:23:06.697Z"}
+[2026-12-29T10:23:13.132Z] [INFO] 🔍 Check #5:                 2026-12-29T10:23:06.690Z
+[2026-12-29T10:23:16.431Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:23:16.442Z] [VERBOSE] [VERBOSE] /merge:   Total: 38, Passed: 34, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 3, Queued: 1
+[2026-12-29T10:23:16.447Z] [INFO] [VERBOSE] /merge: 4 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:23:16.447Z] [VERBOSE] [2026-12-29T10:23:16.447Z] [VERBOSE] /merge: 4 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:23:16.448Z] [INFO] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 2): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:23:16.449Z] [VERBOSE] [2026-12-29T10:23:16.448Z] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 2): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:23:16.449Z] [INFO] [VERBOSE] /merge:   - Test (bun on ubuntu-24.04, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779509
+[2026-12-29T10:23:16.450Z] [VERBOSE] [2026-12-29T10:23:16.450Z] [VERBOSE] /merge:   - Test (bun on ubuntu-24.04, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779509
+[2026-12-29T10:23:16.451Z] [INFO] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779407
+[2026-12-29T10:23:16.451Z] [VERBOSE] [2026-12-29T10:23:16.451Z] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779407
+[2026-12-29T10:23:16.452Z] [INFO] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:23:16.452Z] [VERBOSE] [2026-12-29T10:23:16.452Z] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:23:17.977Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:23:17.978Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":5,"blocker":"ci_pending","blockerLabel":"CI","detail":"CI/CD checks are still running or queued","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:23:17.978Z"}
+[2026-12-29T10:23:37.484Z] [INFO]   ⏳ Waiting for CI:         CI/CD checks are still running or queued
+[2026-12-29T10:23:37.490Z] [INFO]                            Test (bun on macos-15-intel, shard 2) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:23:37.492Z] [INFO]                            Test (bun on ubuntu-24.04, shard 1) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779509
+[2026-12-29T10:23:37.494Z] [INFO]                            Test (bun on macos-15-intel, shard 1) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779407
+[2026-12-29T10:23:37.496Z] [INFO]                            Test (bun on windows-2025, shard 1) [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:23:37.498Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:23:37.499Z] [INFO] 
+[2026-12-29T10:25:37.606Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":6,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:25:37.588Z"}
+[2026-12-29T10:25:43.331Z] [INFO] 🔍 Check #6:                 2026-12-29T10:25:37.587Z
+[2026-12-29T10:25:48.243Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:25:48.265Z] [VERBOSE] [VERBOSE] /merge:   Total: 38, Passed: 36, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 2, Queued: 0
+[2026-12-29T10:25:48.276Z] [INFO] [VERBOSE] /merge: 2 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:25:48.277Z] [VERBOSE] [2026-12-29T10:25:48.276Z] [VERBOSE] /merge: 2 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:25:48.279Z] [INFO] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 2): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:25:48.280Z] [VERBOSE] [2026-12-29T10:25:48.279Z] [VERBOSE] /merge:   - Test (bun on macos-15-intel, shard 2): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:25:48.280Z] [INFO] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:25:48.282Z] [VERBOSE] [2026-12-29T10:25:48.282Z] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:25:50.700Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:25:50.705Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":6,"blocker":"ci_pending","blockerLabel":"CI","detail":"CI/CD checks are still running or queued","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:25:50.704Z"}
+[2026-12-29T10:26:10.893Z] [INFO]   ⏳ Waiting for CI:         CI/CD checks are still running or queued
+[2026-12-29T10:26:10.905Z] [INFO]                            Test (bun on macos-15-intel, shard 2) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779565
+[2026-12-29T10:26:10.909Z] [INFO]                            Test (bun on windows-2025, shard 1) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:26:10.915Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:26:10.917Z] [INFO] 
+[2026-12-29T10:28:11.047Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":7,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:28:11.036Z"}
+[2026-12-29T10:28:16.727Z] [INFO] 🔍 Check #7:                 2026-12-29T10:28:11.032Z
+[2026-12-29T10:28:20.039Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:28:20.055Z] [VERBOSE] [VERBOSE] /merge:   Total: 38, Passed: 37, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 1, Queued: 0
+[2026-12-29T10:28:20.065Z] [INFO] [VERBOSE] /merge: 1 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:28:20.068Z] [VERBOSE] [2026-12-29T10:28:20.066Z] [VERBOSE] /merge: 1 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:28:20.070Z] [INFO] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:28:20.071Z] [VERBOSE] [2026-12-29T10:28:20.071Z] [VERBOSE] /merge:   - Test (bun on windows-2025, shard 1): in_progress (currently executing) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:28:21.248Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:28:21.250Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":7,"blocker":"ci_pending","blockerLabel":"CI","detail":"Test (bun on windows-2025, shard 1) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:28:21.249Z"}
+[2026-12-29T10:28:38.765Z] [INFO]   ⏳ Waiting for CI:         Test (bun on windows-2025, shard 1) [in_progress] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162417779459
+[2026-12-29T10:28:38.777Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:28:38.782Z] [INFO] 
+[2026-12-29T10:30:38.901Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":8,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:30:38.889Z"}
+[2026-12-29T10:30:44.424Z] [INFO] 🔍 Check #8:                 2026-12-29T10:30:38.889Z
+[2026-12-29T10:30:47.804Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: pending
+[2026-12-29T10:30:47.833Z] [VERBOSE] [VERBOSE] /merge:   Total: 44, Passed: 43, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 0, Queued: 1
+[2026-12-29T10:30:47.873Z] [INFO] [VERBOSE] /merge: 1 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:30:47.874Z] [VERBOSE] [2026-12-29T10:30:47.873Z] [VERBOSE] /merge: 1 check-run(s) still running/queued on PR #111 HEAD https://github.com/link-foundation/disk-space-saviour/pull/111/commits/3c9d38935fc483dc275810f60e55068c3a9cb545:
+[2026-12-29T10:30:47.875Z] [INFO] [VERBOSE] /merge:   - Pipeline Status: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162423347286
+[2026-12-29T10:30:47.876Z] [VERBOSE] [2026-12-29T10:30:47.875Z] [VERBOSE] /merge:   - Pipeline Status: queued (waiting for a runner) — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162423347286
+[2026-12-29T10:30:49.133Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: UNSTABLE, isDraft: false
+[2026-12-29T10:30:49.138Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":8,"blocker":"ci_pending","blockerLabel":"CI","detail":"Pipeline Status [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162423347286","since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:30:49.135Z"}
+[2026-12-29T10:31:11.974Z] [INFO]   ⏳ Waiting for CI:         Pipeline Status [queued] — https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028/job/162423347286
+[2026-12-29T10:31:11.977Z] [INFO]   ⏱️ Next check in:          120 seconds...
+[2026-12-29T10:31:11.980Z] [INFO] 
+[2026-12-29T10:33:12.150Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":9,"blocker":"checking","blockerLabel":"the next GitHub check","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:33:12.141Z"}
+[2026-12-29T10:33:18.349Z] [INFO] 🔍 Check #9:                 2026-12-29T10:33:12.140Z
+[2026-12-29T10:33:21.860Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: success
+[2026-12-29T10:33:21.870Z] [VERBOSE] [VERBOSE] /merge:   Total: 44, Passed: 44, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 0, Queued: 0
+[2026-12-29T10:33:23.002Z] [VERBOSE] [VERBOSE] /merge: Found 5 workflow run(s) for https://github.com/link-foundation/disk-space-saviour/commit/3c9d38935fc483dc275810f60e55068c3a9cb545
+[2026-12-29T10:33:23.003Z] [VERBOSE] [VERBOSE] /merge:   - Broken Link Checker [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008031
+[2026-12-29T10:33:23.003Z] [VERBOSE] [VERBOSE] /merge:   - Example app [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869
+[2026-12-29T10:33:23.004Z] [VERBOSE] [VERBOSE] /merge:   - Security [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893
+[2026-12-29T10:33:23.005Z] [VERBOSE] [VERBOSE] /merge:   - Workflows [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008056
+[2026-12-29T10:33:23.006Z] [VERBOSE] [VERBOSE] /merge:   - Checks and release [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028
+[2026-12-29T10:33:24.724Z] [VERBOSE] [VERBOSE] /merge: PR #111 mergeable: true, state: CLEAN, isDraft: false
+[2026-12-29T10:33:24.727Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"watch","check":9,"blocker":"none","blockerLabel":"nothing (no merge blockers)","detail":null,"since":"2026-12-29T10:11:04.518Z","deadline":"2026-12-30T10:11:04.518Z","at":"2026-12-29T10:33:24.726Z"}
+[2026-12-29T10:33:44.150Z] [INFO]   🔍 Multi-mechanism CI consensus check: Waiting 10s then verifying...
+[2026-12-29T10:33:57.898Z] [VERBOSE] [VERBOSE] /merge: PR #111 detailed CI status: success
+[2026-12-29T10:33:57.919Z] [VERBOSE] [VERBOSE] /merge:   Total: 44, Passed: 44, Failed: 0, Approval required: 0, Cancelled: 0, Stale: 0, Pending: 0, Queued: 0
+[2026-12-29T10:33:59.107Z] [VERBOSE] [VERBOSE] /merge: Found 5 workflow run(s) for https://github.com/link-foundation/disk-space-saviour/commit/3c9d38935fc483dc275810f60e55068c3a9cb545
+[2026-12-29T10:33:59.111Z] [VERBOSE] [VERBOSE] /merge:   - Broken Link Checker [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008031
+[2026-12-29T10:33:59.112Z] [VERBOSE] [VERBOSE] /merge:   - Example app [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007869
+[2026-12-29T10:33:59.114Z] [VERBOSE] [VERBOSE] /merge:   - Security [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498007893
+[2026-12-29T10:33:59.115Z] [VERBOSE] [VERBOSE] /merge:   - Workflows [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008056
+[2026-12-29T10:33:59.116Z] [VERBOSE] [VERBOSE] /merge:   - Checks and release [completed/success]: https://github.com/link-foundation/disk-space-saviour/actions/runs/52498008028
+[2026-12-29T10:33:59.121Z] [VERBOSE] [VERBOSE] consensus: CheckRuns=true(success), WorkflowRuns=true(5), AllCommits=skip, RepoActions=skip → AGREE
+[2026-12-29T10:33:59.124Z] [INFO]   ✅ All CI mechanisms agree: CheckRuns=success, WorkflowRuns=complete(5), RepoActions=skipped
+[2026-12-29T10:33:59.126Z] [INFO] ✅ PR IS MERGEABLE!          
+[2026-12-29T10:34:02.135Z] [INFO] 🔗 Ensuring PR #111 links issue #110 before merging...
+[2026-12-29T10:34:11.013Z] [INFO] Issue links verified for 1 issue(s) on PR #111
+[2026-12-29T10:34:11.016Z] [INFO] Requirements report check skipped: it is experimental and off by default (--requirements-report or HIVE_MIND_REQUIREMENTS_REPORT=true enables it)
+[2026-12-29T10:34:11.017Z] [INFO] 🔀 Auto-merging PR...        
+[2026-12-29T10:34:16.718Z] [STDOUT] Issue links verified for 1 issue(s) on PR #111
+[2026-12-29T10:34:16.721Z] [STDOUT] Requirements report check skipped: it is experimental and off by default (--requirements-report or HIVE_MIND_REQUIREMENTS_REPORT=true enables it)
+[2026-12-29T10:34:24.742Z] [STDOUT] 🔒 Closed by GitHub: link-foundation/disk-space-saviour#110
+[2026-12-29T10:34:24.744Z] [VERBOSE] [VERBOSE] /merge: Successfully merged PR #111
+[2026-12-29T10:34:24.750Z] [INFO] 🎉 PR MERGED SUCCESSFULLY!   
+[2026-12-29T10:34:24.752Z] [INFO]    Pull request:           #111 has been auto-merged
+[2026-12-29T10:34:24.753Z] [INFO]    Linked issues:          🔒 Closed by GitHub: link-foundation/disk-space-saviour#110
+[2026-12-29T10:34:26.317Z] [STDOUT] [HIVE-MIND SOLVE] {"phase":"finished","decision":"success","reason":"auto-merged","check":9,"since":"2026-12-29T10:11:04.518Z","at":"2026-12-29T10:34:26.315Z"}
+[2026-12-29T10:34:26.324Z] [INFO] 
+[2026-12-29T10:34:26.324Z] [INFO] 📁 Keeping directory (auto-cleanup is off by default for public repositories): /tmp/gh-issue-solver-1798534035654
+[2026-12-29T10:34:26.423Z] [INFO] 
+[2026-12-29T10:34:26.423Z] [INFO] 📁 Complete log file: /home/box/solve-2026-12-29T08-45-50-962Z.log
+[2026-12-29T10:34:26.425Z] [INFO] 
+[2026-12-29T10:34:26.425Z] [INFO] 🔍 Active Node.js handles at exit (2 handles, 1 requests):
+[2026-12-29T10:34:26.426Z] [INFO]    Handle: Socket (fd=2)
+[2026-12-29T10:34:26.427Z] [INFO]    Handle: Socket (fd=1)
+[2026-12-29T10:34:26.428Z] [INFO]    Request: FSReqPromise
+[2026-12-29T10:34:26.433Z] [INFO] 📈 Resource usage (solve exit 0):
+[2026-12-29T10:34:26.433Z] [INFO]    CPU load: 2.13 1.58 1.27 (12 CPUs)
+[2026-12-29T10:34:26.433Z] [INFO]    Memory: 4.5 GB available / 7.7 GB total (3.2 GB used)
+[2026-12-29T10:34:26.433Z] [INFO]    Process RSS: 199 MB, V8 heap: 65 MB used of 1.0 GB limit (6.3%)
+[2026-12-29T10:34:26.433Z] [INFO]    Disk (/): 359.5 GB available / 452.1 GB total (15.4% used)
+[2026-12-29T10:34:26.433Z] [INFO]    Container memory (cgroup v2): 279 MB used of 1.9 GB limit, peak 1.2 GB; processes killed by the OOM killer so far: 0
+[2026-12-29T10:34:26.433Z] [INFO] 📈 [RESOURCES] phase=solve_exit ts=2026-12-29T10%3A34%3A26.429Z load1=2.13 load5=1.58 load15=1.27 cpuCount=12 memTotalBytes=8319238144 memAvailableBytes=4863131648 memUsedBytes=3456106496 processRssBytes=208355328 processHeapUsedBytes=68246808 processHeapTotalBytes=72486912 processExternalBytes=6157955 processHeapLimitBytes=1090256896 processHeapUsedPercent=6.259699732273008 diskPath=%2F diskTotalBytes=485473984512 diskAvailableBytes=386023178240 diskUsedBytes=74714849280 diskUsedPercent=15.390083024758496 mem=4.5%20GB%20available%20%2F%207.7%20GB%20total heap=65%20MB%20used%20of%201.0%20GB%20limit%20(6.3%25) disk=359.5%20GB%20available%20%2F%20452.1%20GB%20total cgroupVersion=2 cgroupMemLimitBytes=2079809536 cgroupMemCurrentBytes=292790272 cgroupMemPeakBytes=1235206144 cgroupOomEvents=0 cgroupOomKills=0
+[2026-12-29T10:34:26.435Z] [INFO] 
+[2026-12-29T10:34:26.435Z] [INFO] ✅ Process completed
+[2026-12-29T10:34:26.436Z] [INFO] 📁 Full log file: /home/box/solve-2026-12-29T08-45-50-962Z.log
+[2026-12-29T10:34:26.437Z] [INFO] 🔍 Development log finalize: issue #110, PR #111, branch issue-110-ffd0d50f39f8, session 01a2c0ff-0f54-7153-8f70-38ea826b79a8, log slice from byte 0
