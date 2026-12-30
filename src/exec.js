@@ -33,6 +33,34 @@ export function trace(...parts) {
   }
 }
 
+// One listener per signal, even with many parallel du/find children. Each
+// child unregisters independently on every exit path, including a timeout.
+const cancellations = new WeakMap();
+function subscribe(signal, callback) {
+  if (!signal) {
+    return () => {};
+  }
+  let group = cancellations.get(signal);
+  if (!group) {
+    const callbacks = new Set();
+    const abort = () => {
+      for (const cancel of callbacks) {
+        cancel();
+      }
+    };
+    group = { callbacks, abort };
+    cancellations.set(signal, group);
+    signal.addEventListener('abort', abort, { once: true });
+  }
+  group.callbacks.add(callback);
+  return () => {
+    if (group.callbacks.delete(callback) && !group.callbacks.size) {
+      signal.removeEventListener('abort', group.abort);
+      cancellations.delete(signal);
+    }
+  };
+}
+
 /**
  * Spawns argv and captures its output.
  * @param {string[]} argv
@@ -75,7 +103,7 @@ export function runProcess(argv, options = {}) {
       if (!settled) {
         settled = true;
         clearTimeout(timer);
-        signal?.removeEventListener('abort', abort);
+        unsubscribe();
         trace(`exit ${result.code} after ${Date.now() - startedAt}ms`);
         resolve(result);
       }
@@ -109,7 +137,7 @@ export function runProcess(argv, options = {}) {
         error: new Error(`timed out after ${timeoutMs}ms`),
       });
     }, timeoutMs);
-    signal?.addEventListener('abort', abort, { once: true });
+    const unsubscribe = subscribe(signal, abort);
     if (signal?.aborted) {
       abort();
     }
@@ -152,7 +180,7 @@ export function runProcess(argv, options = {}) {
  */
 export async function pipeInto(source, argv, options = {}) {
   const abortSource = () => source.kill?.('SIGKILL');
-  options.signal?.addEventListener('abort', abortSource, { once: true });
+  const unsubscribe = subscribe(options.signal, abortSource);
   if (options.signal?.aborted) {
     abortSource();
   }
@@ -167,7 +195,7 @@ export async function pipeInto(source, argv, options = {}) {
     abortSource();
   }
   const upstream = await sourceDone;
-  options.signal?.removeEventListener('abort', abortSource);
+  unsubscribe();
   if (upstream.code !== 0) {
     return {
       ...result,
@@ -239,13 +267,13 @@ function spawnStream(argv, options = {}) {
   };
   const timer = setTimeout(stop, options.timeoutMs ?? 600000);
   timer.unref?.();
-  options.signal?.addEventListener('abort', stop, { once: true });
+  const unsubscribe = subscribe(options.signal, stop);
   if (options.signal?.aborted) {
     stop();
   }
   child.once('close', () => {
     clearTimeout(timer);
-    options.signal?.removeEventListener('abort', stop);
+    unsubscribe();
   });
   return child;
 }
