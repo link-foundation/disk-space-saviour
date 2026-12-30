@@ -29,9 +29,13 @@ export interface ScanOptions {
   /** Background worker pool size; default is the physical core count, `1` is serial. */
   jobs?: number | null;
   signal?: AbortSignal;
+  safeOnly?: boolean;
   onScanProgress?: (progress: {
     env: string;
     scanner: string;
+    rule?: string;
+    phase?: string;
+    remaining?: number;
     elapsedMs: number;
     items: number;
     candidates: number;

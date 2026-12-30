@@ -78,6 +78,7 @@ Scope:
   --only NAME|ID|PATH        only these ecosystems, rules, kinds, item ids,
                              or items inside a path or glob (repeat)
   --exclude PATH|GLOB        never touch matching paths (repeat)
+  --safe-only                skip higher-tier global rules and report safe-tier items only
   --only-root                scan only project rules under the supplied paths
                              (default also checks host locations and Docker)
   --scanner NAME             projects, global, versions, agents, system
@@ -207,6 +208,7 @@ const OPTIONS = {
   'include-volumes': { type: 'boolean' },
   'allow-dirty-repos': { type: 'boolean' },
   'allow-dirty-container': { type: 'string', multiple: true },
+  'safe-only': { type: 'boolean' },
   'only-root': { type: 'boolean' },
   'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
@@ -287,6 +289,7 @@ export function toOptions(values, paths = []) {
     containers: values.container,
     maxDepth: integer(values['max-depth'], '--max-depth'),
     scanBudget: values['scan-budget'],
+    safeOnly: values['safe-only'],
     only: values.only,
     exclude: values.exclude,
     scanners: values.scanner,
@@ -938,7 +941,7 @@ export async function runCli(argv, deps = {}) {
     }
     options.onScanProgress = (progress) =>
       io.stderr(
-        `[scan] ${progress.env}: ${progress.scanner}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`
+        `[scan] ${progress.env}: ${progress.scanner}${progress.rule ? ` ${progress.phase} ${progress.rule} (${progress.remaining} paths remaining)` : ''}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`
       );
     return await dispatch(
       new Cli(io, deps.api ?? API),

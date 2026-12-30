@@ -71,6 +71,7 @@ const RESCAN_OPTIONS = new Set([
   'allDrives',
   'containerRoots',
   'scanners',
+  'safeOnly',
   'containers',
   'host',
   'docker',
@@ -158,6 +159,7 @@ function reportRescanScope(saved, input, inspectionChanged) {
       'allDrives',
       'containerRoots',
       'scanners',
+      'safeOnly',
       'containers',
       'host',
       'docker',
@@ -307,10 +309,12 @@ export async function scanEnvironment(env, options, extra = {}) {
   const found = new Map();
   const completed = new Set();
   let scanner = 'context';
+  env.ruleProgress = null;
   const progress = () =>
     options.onScanProgress?.({
       env: env.id,
       scanner,
+      ...env.ruleProgress,
       elapsedMs: Date.now() - started,
       items: found.size,
       candidates: found.size,
@@ -335,7 +339,7 @@ export async function scanEnvironment(env, options, extra = {}) {
         return scanEnvironmentScoped(
           env,
           options,
-          { ...extra, errors },
+          { ...extra, errors, progress },
           found,
           completed,
           (name) => {
@@ -353,7 +357,12 @@ export async function scanEnvironment(env, options, extra = {}) {
       : controller.signal.aborted
         ? 'budget-exceeded'
         : 'error';
-    errors.push({ env: env.id, scanner, message: error.message });
+    errors.push({
+      env: env.id,
+      scanner,
+      ...env.ruleProgress,
+      message: error.message,
+    });
     const items = [...found.values()];
     for (const item of items) {
       if (options.signal?.aborted || !completed.has(item.id)) {
@@ -426,11 +435,21 @@ async function scanEnvironmentScoped(
   };
   context.ready = ready;
   let incomplete = false;
-  for (const name of selectedScanners(options)) {
+  const stages = selectedScanners(options).map((name) => ({
+    name,
+    scanner: SCANNERS[name],
+  }));
+  context.progress = extra.progress;
+  for (const { name, scanner } of stages) {
+    env.ruleProgress = null;
+    context.deferGlobal =
+      stages.length > 1
+        ? (resume) => stages.push({ name: 'global', scanner: resume })
+        : null;
     checkSignal(env.signal);
     context.scanner = name;
     stage(name);
-    const scanner = SCANNERS[name];
+
     if (!scanner) {
       throw new Error(
         `Unknown scanner: ${name} (expected ${Object.keys(SCANNERS).join(', ')})`
@@ -636,6 +655,7 @@ export function filterItems(items, options, daemons = [], pathApi) {
         item.sizeUnknown ||
         item.imageBytes >= options.minSizeBytes ||
         item.container?.pinnedImage?.bytes >= options.minSizeBytes) &&
+      (!options.safeOnly || item.tier === 'safe') &&
       matchesOnly(item, options.only, pathApi) &&
       !excluded(item, options.exclude, pathApi) &&
       !underDaemonRoot(item, daemons, pathApi)

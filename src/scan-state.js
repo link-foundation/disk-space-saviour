@@ -104,6 +104,7 @@ export function scopeKey(options) {
     'allDrives',
     'containerRoots',
     'scanners',
+    'safeOnly',
     'host',
     'docker',
     'dockerDepth',

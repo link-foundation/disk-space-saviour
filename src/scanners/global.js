@@ -495,6 +495,9 @@ export async function scanGlobal(
   const { env, options } = context;
   const homes = options.homes ?? (await env.homeDirs());
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
+  if (options.safeOnly) {
+    rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
+  }
   if (options.explicitAge && options.staleAgeMs > 0) {
     rules = rules.map((rule) => ({ ...rule, mtime: true }));
   }
@@ -526,10 +529,13 @@ export async function scanGlobal(
       ]),
     ].filter((target) => !seen.has(target));
 
+    let remaining = candidates.length;
+    env.ruleProgress = { rule: rule.id, phase: 'accept', remaining };
     const accepted = [];
     for (const target of candidates) {
       // Acceptance can read Git metadata of thousands of temporary entries
       // without passing through the environment, so honour the budget here.
+      env.ruleProgress.remaining = remaining--;
       checkSignal(env.signal);
       if (
         !(await timed(context.timings, 'global:accept', () =>
@@ -557,54 +563,84 @@ export async function scanGlobal(
       }
     }
   }
-  await timed(context.timings, 'global:resolve', () =>
-    resolvePaths(
-      context,
-      found.flatMap((entry) => entry.paths)
-    )
-  );
-  return buildFoundItems(context, found, homes, options);
+  // Keep cheap findings available for streaming cleanup. Yield larger
+  // queues to the remaining scanners before starting recursive batches.
+  const small = found.filter((entry) => entry.paths.length <= BATCH);
+  const large = found.filter((entry) => entry.paths.length > BATCH);
+  const measure = (entries) => buildFoundItems(context, entries, homes);
+  if (large.length && context.deferGlobal) {
+    context.deferGlobal(() => measure(large));
+    return measure(small);
+  }
+  return measure([...small, ...large]);
 }
 
-/** Measures and builds the items of the discovered rules in `found`. */
-async function buildFoundItems(context, found, homes, options) {
-  const { env } = context;
-  const items = scanItems(context);
-  // Deliver cheap native measurements before rules needing recursive activity
-  // timestamps, so an emergency goal can avoid the expensive work entirely.
-  found.sort(
-    (a, b) => Number(requiresMtime(a.rule)) - Number(requiresMtime(b.rule))
+const BATCH = 32;
+
+async function measureBatch(context, entry) {
+  const { env, options } = context;
+  const { rule, paths } = entry;
+  const batch = paths.slice(entry.offset, entry.offset + BATCH);
+  env.ruleProgress = {
+    rule: rule.id,
+    phase: 'measure',
+    remaining: paths.length - entry.offset,
+  };
+  context.progress?.();
+  checkSignal(env.signal);
+  await timed(context.timings, 'global:resolve', () =>
+    resolvePaths(context, batch)
   );
-  // The report drops items below `minSize`; skipping them here saves their
-  // liveness checks (Telegram media alone can hold 100k small files). In a
-  // container the writable layer re-measures sizes later, so all are kept.
-  const large = (entry) =>
-    Boolean(env.writableLayer) ||
-    entry.usage.bytes >= (options.minSizeBytes ?? 0);
-  for (const { rule, base, paths } of found) {
-    const usages = await timed(context.timings, 'global:measure', () =>
-      env.usageMany(paths, {
-        mtime: requiresMtime(rule),
-        cache: !options.explicitAge,
-      })
+  const usages = await timed(context.timings, 'global:measure', () =>
+    env.usageMany(batch, {
+      mtime: requiresMtime(rule),
+      cache: !options.explicitAge,
+    })
+  );
+  const accept = ageFilter(context, rule);
+  const measured = batch
+    .map((target) => ({ path: target, usage: usages.get(target) }))
+    .filter(({ usage }) => usage && accept(usage));
+  entry.offset += batch.length;
+  if (rule.aggregate) {
+    // Never issue a native action for a partially measured aggregate.
+    entry.measured.push(...measured);
+    return entry.offset === paths.length && entry.measured.length
+      ? [entry.measured]
+      : [];
+  }
+  return measured
+    .filter(
+      ({ usage }) =>
+        env.writableLayer || usage.bytes >= (options.minSizeBytes ?? 0)
+    )
+    .map((value) => [value]);
+}
+
+async function buildFoundItems(context, found, homes) {
+  const items = scanItems(context);
+  const queue = found
+    .map((entry) => ({ ...entry, offset: 0, measured: [] }))
+    .sort(
+      (a, b) => Number(requiresMtime(a.rule)) - Number(requiresMtime(b.rule))
     );
-    const accept = ageFilter(context, rule);
-    const measured = paths
-      .map((target) => ({ path: target, usage: usages.get(target) }))
-      .filter((entry) => entry.usage && accept(entry.usage));
-    const groups = rule.aggregate
-      ? [measured]
-      : measured.filter(large).map((entry) => [entry]);
-    for (const group of groups.filter((g) => g.length > 0)) {
+  while (queue.length) {
+    const entry = queue.shift();
+    const groups = await measureBatch(context, entry);
+    for (const group of groups) {
       const item = await timed(context.timings, 'global:item', () =>
-        buildItem(context, rule, base, group, homes)
+        buildItem(context, entry.rule, entry.base, group, homes)
       );
       items.push(item);
       if ((await context.ready?.([item])) === false) {
         return items;
       }
     }
+    if (entry.offset < entry.paths.length) {
+      queue.push(entry);
+    }
   }
+  context.env.ruleProgress = null;
   return items;
 }
 
