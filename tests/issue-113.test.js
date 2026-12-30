@@ -10,7 +10,7 @@ import { attributeStorage, buildReport, filterItems } from '../src/scan.js';
 import { clean } from '../src/clean.js';
 import { makeItem } from '../src/items.js';
 import { resolveOptions } from '../src/options.js';
-import { formatScanDiagnostics } from '../src/report.js';
+import { formatReport, formatScanDiagnostics } from '../src/report.js';
 
 function world() {
   const containers = ['a', 'b', 'c', 'd', 'e', 'f', '1', '2', '3'].map(
@@ -125,6 +125,9 @@ it('keeps unsupported Desktop measurements out of scan totals and saved previews
   ).toBe(0);
   expect(fake.dockerCalls().some(([cmd]) => cmd === 'diff')).toBe(false);
   const unknown = { ...items[0], totalBytes: 1, totalSizeUnknown: true };
+  expect(formatReport({ ...report, items: [unknown] })).toContain(
+    'total size unknown'
+  );
   expect(
     filterItems(
       [

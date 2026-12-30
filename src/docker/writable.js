@@ -103,13 +103,13 @@ export class WritableLayer {
           this.reason =
             'upperdir unavailable and bounded Docker diff unavailable (requires verified memory headroom of at least 512 MiB)';
         }
+        if (diff?.split('\n').length > 100000) {
+          this.reason = 'Docker diff exceeds the 100000 entry safety limit';
+          return { diff: null, container };
+        }
         this.source = diff === null ? 'unknown' : 'docker-diff';
         trace('finished measuring container', this.id);
-        // Bound the retained change set; unknown is safer than a partial result.
-        return {
-          diff: diff?.split('\n').length > 100000 ? null : diff,
-          container,
-        };
+        return { diff, container };
       };
       this.snapshotPromise = measurementQueue.then(acquire, acquire);
       measurementQueue = this.snapshotPromise.then(

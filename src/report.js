@@ -83,13 +83,19 @@ function itemLocation(item) {
   return item.description;
 }
 
+function visibleSize(item) {
+  return item.totalSizeUnknown || !Number.isFinite(item.totalBytes)
+    ? 'total size unknown'
+    : `${formatBytes(item.totalBytes)} visible`;
+}
+
 function itemLine(item, showEnv) {
   const env = showEnv ? `[${item.envLabel}] ` : '';
   const confirm = item.requiresConfirmation
     ? `  (needs ${consentFlag(item)})`
     : '';
   const storage = item.sizeUnknown
-    ? `  (${formatBytes(item.totalBytes ?? 0)} visible; may be in an image layer; freeable bytes unknown, excluded from totals)`
+    ? `  (${visibleSize(item)}; may be in an image layer; freeable bytes unknown, excluded from totals)`
     : item.imageBytes
       ? `  (${formatBytes(item.imageBytes)} in image${item.imageRef ? ` ${item.imageRef}` : ''}; 0 B of that data freeable now; remove the stopped container and unused image after the task completes)`
       : '';
