@@ -432,6 +432,9 @@ export class Cleaner {
 
   async #recheck(ctx, item) {
     const type = item.action?.type;
+    if (item.sizeUnknown && item.paths.length) {
+      return { reason: 'writable-layer size unknown' };
+    }
     const restriction = ageRestriction(item, this.options);
     if (restriction) {
       return { reason: restriction };

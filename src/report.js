@@ -256,6 +256,29 @@ function endedLine(owner) {
   return parts.join(', ');
 }
 
+function probeDescription({ daemonProbe: probe }) {
+  return probe.matchedEnv
+    ? `${probe.status} of ${probe.matchedEnv} (${probe.id})`
+    : probe.status;
+}
+
+function dockerCoverageLines(docker) {
+  if (!docker?.containers?.length) {
+    return [];
+  }
+  const lines = docker.skipped
+    ? [`  Docker: ${docker.skipped} running targets skipped (partial coverage)`]
+    : [];
+  for (const entry of docker.containers) {
+    if (entry.daemonProbe && entry.state === 'running') {
+      lines.push(
+        `  ${entry.name}: ${entry.note ?? 'filesystem scanned'}, nested Docker: ${probeDescription(entry)}`
+      );
+    }
+  }
+  return lines;
+}
+
 function containerLines(container, stoppedItems) {
   const session = container.owner?.session
     ? `session ${container.owner.session}`
@@ -511,6 +534,14 @@ function scopeLines(env) {
 
 function environmentStatusLines(env) {
   const lines = [];
+  if (env.scope?.systemAccess === 'non-root') {
+    lines.push(
+      `  ${env.label}: non-root scan, system storage outside user access was not enumerated`
+    );
+  }
+  if (env.layerReason) {
+    lines.push(`  ${env.label}: ${env.layerReason}`);
+  }
   if (env.layerSource) {
     lines.push(`  ${env.label}: layer source ${env.layerSource}`);
   }
@@ -541,6 +572,7 @@ export function formatScanDiagnostics(report, options = {}) {
   const limit = blockedLimit(report, options.verbose);
   const lines = [
     ...driveLines(report),
+    ...dockerCoverageLines(report.docker),
     ...swapLines(report.environments[0]?.swap, report.host?.platform),
     ...report.environments.flatMap(environmentStatusLines),
     ...(report.notes ?? []).map((note) => `  ${note}`),
@@ -573,6 +605,7 @@ export function formatReport(report, options = {}) {
     `disk-space-saviour scan of ${host.label} in ${(report.durationMs / 1000).toFixed(1)}s (report only, nothing was deleted)`,
     ...(report.drives?.length ? [] : [formatDisk(host.disk)]),
     ...driveLines(report),
+    ...dockerCoverageLines(report.docker),
   ];
   lines.push(...swapLines(host.swap, report.host?.platform));
   lines.push(...conditionsWarningLines(report.totals?.blocked));

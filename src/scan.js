@@ -258,6 +258,7 @@ export async function environmentContext(env, options, overrides = {}) {
     tmpDirs
   );
   env.scanScope = scanScope(env, options, entries);
+  env.scanScope.systemAccess = (await env.isRoot?.()) ? 'root' : 'non-root';
   return {
     env,
     git: new GitInspector(env),
@@ -527,7 +528,7 @@ async function recordAccessReport(env, errors, ignoreUnreadable) {
   }
 }
 
-async function attributeStorage(env, items) {
+export async function attributeStorage(env, items) {
   if (env.writableLayer) {
     const usages = await env.usageMany([
       ...new Set(items.flatMap((item) => item.paths)),
@@ -549,7 +550,20 @@ async function attributeStorage(env, items) {
       );
       item.imageRef =
         measured.find((usage) => usage.imageRef)?.imageRef ?? null;
-      item.sizeUnknown = measured.some((usage) => usage.sizeUnknown);
+      item.totalSizeUnknown =
+        measured.length !== item.paths.length ||
+        measured.some(
+          (usage) =>
+            usage.errors || !Number.isFinite(usage.totalBytes ?? usage.bytes)
+        );
+      item.sizeUnknown =
+        item.totalSizeUnknown || measured.some((usage) => usage.sizeUnknown);
+      if (item.sizeUnknown) {
+        item.bytes = 0;
+        item.layerReason =
+          env.writableLayer.reason ?? 'incomplete writable-layer measurement';
+        block(item, `writable-layer size unknown: ${item.layerReason}`);
+      }
       if (!item.sizeUnknown && item.bytes === 0 && item.imageBytes > 0) {
         block(
           item,
@@ -652,7 +666,10 @@ export function filterItems(items, options, daemons = [], pathApi) {
   return items.filter(
     (item) =>
       (item.bytes >= options.minSizeBytes ||
-        item.sizeUnknown ||
+        (item.sizeUnknown &&
+          (item.totalSizeUnknown ||
+            !Number.isFinite(item.totalBytes) ||
+            item.totalBytes >= options.minSizeBytes)) ||
         item.imageBytes >= options.minSizeBytes ||
         item.container?.pinnedImage?.bytes >= options.minSizeBytes) &&
       (!options.safeOnly || item.tier === 'safe') &&
@@ -692,6 +709,7 @@ function envDescriptor(env, options) {
     scanStatus: env.scanStatus ?? null,
     scope: env.scanScope ?? null,
     layerSource: env.writableLayer?.source ?? null,
+    layerReason: env.writableLayer?.reason ?? null,
     jobs: env.jobs ?? null,
     timings: env.timings?.toJSON() ?? [],
   };
@@ -901,9 +919,7 @@ async function scanScoped(input) {
     docker?.daemons ?? [],
     env.path
   );
-  for (const item of items) {
-    block(item, ageRestriction(item, options));
-  }
+  items.forEach((item) => block(item, ageRestriction(item, options)));
   items = profileAccounting(items, env.path);
   const shared = sharedItems(hostItems, options, env.path);
   const environments = [envDescriptor(env, options)];
@@ -979,6 +995,7 @@ export function buildReport({
       ? {
           daemons: docker.daemons,
           containers: docker.containers,
+          skipped: docker.skipped,
           hints: docker.hints,
           volumes: docker.volumes,
         }

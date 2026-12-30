@@ -26,7 +26,7 @@ import { ShellEnv } from '../env/shell.js';
 import { checkSignal, signalExecutor } from '../env/scope.js';
 import { containerExecutor, trace } from '../exec.js';
 import { block, makeItem } from '../items.js';
-import { DockerCli, parseDockerSize } from './cli.js';
+import { DockerCli, parseDockerSize, probeFailure } from './cli.js';
 import {
   containerGitState,
   gitBlockersForRemoval,
@@ -368,8 +368,9 @@ class DockerScan {
   constructor(options, scanEnvironment) {
     this.options = options;
     this.scanEnvironment = scanEnvironment;
-    this.seen = new Set();
+    this.seen = new Map();
     this.result = {
+      skipped: 0,
       daemons: [],
       containers: [],
       environments: [],
@@ -384,16 +385,24 @@ class DockerScan {
   async daemon(record, depth, inherited) {
     checkSignal(this.options.signal);
     const docker = new DockerCli(record.executor);
-    const info = await docker.info();
+    const { status, info } = await docker.probeInfo();
     if (!info) {
-      return;
+      if (inherited && status !== 'absent-socket') {
+        this.result.errors.push({
+          env: record.env.id,
+          scanner: 'docker',
+          category: status,
+          message: `nested docker info: ${status}`,
+        });
+      }
+      return { status };
     }
-    const id = info.ID || `${record.env.id}:docker`;
+    const id = info.ID;
     if (this.seen.has(id)) {
       trace('daemon already scanned', id, 'via', record.env.id);
-      return;
+      return { status: 'duplicate', id, matchedEnv: this.seen.get(id) };
     }
-    this.seen.add(id);
+    this.seen.set(id, record.env.id);
     const daemon = {
       id,
       env: record.env,
@@ -495,6 +504,7 @@ class DockerScan {
     }
     this.result.hints.push(...(await imageHints(docker, inventory)));
     await this.containers(daemon, record, depth, inherited, all, inspected);
+    return { status: 'distinct', id };
   }
 
   /** Last users of images, read once and only when an image needs them. */
@@ -576,6 +586,7 @@ class DockerScan {
       owner,
       env: null,
       scanned: false,
+      daemonProbe: { status: 'not-attempted' },
       note: null,
     };
     this.result.containers.push(entry);
@@ -584,6 +595,7 @@ class DockerScan {
       return;
     }
     if (depth > this.options.dockerDepth) {
+      entry.daemonProbe = { status: 'depth-limit' };
       entry.note = `deeper than the Docker depth limit ${this.options.dockerDepth} (--depth)`;
       return;
     }
@@ -600,6 +612,24 @@ class DockerScan {
     await this.running(record, depth, ps, entry, inspected);
   }
 
+  async shellFailure(record, ps, probe) {
+    let status = probeFailure(probe);
+    if (status !== 'stopped-or-gone') {
+      const [current] = await new DockerCli(record.executor)
+        .inspect([ps.ID])
+        .catch(() => []);
+      if (current?.State?.Running === false) {
+        status = 'stopped-or-gone';
+      } else if (
+        (current?.State?.Running || current?.State?.Status === 'running') &&
+        status === 'unreachable'
+      ) {
+        status = 'no-usable-shell';
+      }
+    }
+    return status;
+  }
+
   async running(record, depth, ps, entry, inspected) {
     const label = `${record.env.label}/${entry.name}`;
     const executor = signalExecutor(
@@ -612,11 +642,25 @@ class DockerScan {
       kind: 'container',
     });
     env.writableLayer.inspected = inspected;
-    const probe = await executor.run(['sh', '-c', 'true'], {
-      timeoutMs: 30000,
-    });
+    if (['darwin', 'win32'].includes(record.env.platform)) {
+      env.writableLayer.unsupported =
+        'Docker Desktop VM writable-layer measurement unsupported: client cannot verify Linux VM memory headroom or upperdir';
+    }
+    const probe = await executor
+      .run(['sh', '-c', 'true'], { timeoutMs: 30000 })
+      .catch(() => ({ code: 1 }));
     if (probe.code !== 0) {
-      entry.note = `cannot run sh inside: ${probe.stderr.trim() || probe.code}`;
+      checkSignal(this.options.signal);
+      const status = await this.shellFailure(record, ps, probe);
+      entry.skipReason = status;
+      entry.note = `cannot run sh inside: ${status}`;
+      this.result.skipped++;
+      this.result.errors.push({
+        env: env.id,
+        scanner: 'docker',
+        category: status,
+        message: entry.note,
+      });
       return;
     }
     entry.env = env.id;
@@ -636,19 +680,44 @@ class DockerScan {
       scope: env.scanScope ?? null,
       ...processInspection(env, this.options),
       layerSource: env.writableLayer?.source ?? null,
+      layerReason: env.writableLayer?.reason ?? null,
+      notes: env.scanNotes ?? [],
       timings: env.timings?.toJSON() ?? [],
     });
-    if (await env.which('docker')) {
-      try {
-        await this.daemon({ env, executor, chain }, depth, true);
-      } catch (error) {
+    await this.probeNested(entry, env, executor, chain, depth);
+  }
+
+  async probeNested(entry, env, executor, chain, depth) {
+    try {
+      const cli = await env.sh('command -v docker', [], { timeoutMs: 30000 });
+      if (cli.code === 0 && cli.stdout.trim()) {
+        entry.daemonProbe = await this.daemon(
+          { env, executor, chain },
+          depth,
+          true
+        );
+      } else if (cli.code <= 1 && !cli.stderr?.trim()) {
+        entry.daemonProbe = { status: 'missing-cli' };
+      } else {
+        const status = probeFailure(cli);
+        entry.daemonProbe = { status };
         this.result.errors.push({
           env: env.id,
           scanner: 'docker',
-          message: error.message,
+          category: status,
+          message: `nested Docker CLI probe: ${status}`,
         });
       }
+    } catch {
+      checkSignal(this.options.signal);
+      entry.daemonProbe = { status: 'unreachable' };
+      this.result.errors.push({
+        env: env.id,
+        scanner: 'docker',
+        message: 'nested Docker probe failed',
+      });
     }
+    trace('nested Docker probe', env.id, entry.daemonProbe.status);
   }
 }
 
