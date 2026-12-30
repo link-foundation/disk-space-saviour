@@ -223,7 +223,12 @@ export interface EnvironmentDescriptor {
   label: string;
   kind: 'host' | 'container';
   depth: number;
-  chain: Array<{ containerId: string; name: string }>;
+  chain: Array<{
+    containerId: string;
+    name: string;
+    daemonId?: string;
+    desktop?: boolean;
+  }>;
   hint?: string | null;
   unreadableProcesses?: {
     count: number;
@@ -442,6 +447,7 @@ export interface EnvironmentTotal {
 }
 
 export interface AuditLog {
+  activityWindowMs?: number;
   coverage?: Coverage;
   schema: number;
   tool: 'disk-space-saviour';

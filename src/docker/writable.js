@@ -69,10 +69,6 @@ export class WritableLayer {
           '(one storage snapshot; concurrency 1)'
         );
         this.source = 'unknown';
-        if (this.unsupported) {
-          this.reason = this.unsupported;
-          return { diff: null, container: this.inspected };
-        }
         const container =
           this.inspected ??
           (await this.docker.inspect([this.id]).catch(() => []))[0];

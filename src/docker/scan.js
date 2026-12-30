@@ -397,6 +397,9 @@ class DockerScan {
       }
       return { status };
     }
+    if (/Docker Desktop/i.test(info.OperatingSystem ?? '')) {
+      record.desktop = true;
+    }
     const id = info.ID;
     if (this.seen.has(id)) {
       trace('daemon already scanned', id, 'via', record.env.id);
@@ -536,15 +539,14 @@ class DockerScan {
   }
 
   async containers(daemon, record, depth, inherited, all, inspected) {
-    if (record.env.kind === 'host') {
-      for (const ps of all.filter((row) => row.State === 'running')) {
-        for (const mount of inspected.get(ps.ID)?.Mounts ?? []) {
-          if (mount.Type === 'bind' && isHostBindSource(mount.Source)) {
-            this.result.bindMounts.push({
-              source: mount.Source,
-              containerId: ps.ID,
-            });
-          }
+    for (const ps of all.filter((row) => row.State === 'running')) {
+      for (const mount of inspected.get(ps.ID)?.Mounts ?? []) {
+        if (mount.Type === 'bind' && isHostBindSource(mount.Source)) {
+          this.result.bindMounts.push({
+            source: mount.Source,
+            containerId: ps.ID,
+            env: record.env.id,
+          });
         }
       }
     }
@@ -650,9 +652,11 @@ class DockerScan {
       kind: 'container',
     });
     env.writableLayer.inspected = inspected;
-    env.writableLayer.desktop =
-      record.chain[0]?.desktop ??
-      ['darwin', 'win32'].includes(record.env.platform);
+    env.writableLayer.desktop = Boolean(
+      record.desktop ||
+      record.chain.some((link) => link.desktop) ||
+      ['darwin', 'win32'].includes(record.env.platform)
+    );
     const probe = await executor
       .run(['sh', '-c', 'true'], { timeoutMs: 30000 })
       .catch(() => ({ code: 1 }));

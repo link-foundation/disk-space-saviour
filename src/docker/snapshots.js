@@ -38,7 +38,9 @@ export function diffSnapshot(
         desktop &&
         (memory?.code !== 0 ||
           cgroup?.code !== 0 ||
-          !/^(max|\d+)\s+\d+$/.test(cgroup.stdout.trim()))
+          !/^(max|[1-9]\d*)\s+\d+$/.test(cgroup.stdout.trim()) ||
+          memory.truncated ||
+          cgroup.truncated)
       ) {
         failure.reason =
           'Docker Desktop VM requires readable /proc/meminfo and cgroup v2 memory.max and memory.current';

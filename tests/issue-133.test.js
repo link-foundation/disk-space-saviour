@@ -77,6 +77,7 @@ it('uses in-VM headroom and counts only added roots on Desktop', async () => {
   expect(
     await chainBlocker(executor, [{ daemonId: 'daemon', containerId: 'old' }])
   ).toContain('container ID');
+  await env.openPaths();
   expect(calls.flat().includes('--privileged')).toBe(false);
 });
 

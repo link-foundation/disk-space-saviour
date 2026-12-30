@@ -21,13 +21,18 @@ export function desktopUsage(env, usages, container, diff) {
     const mount = container.Mounts.find((m) => overlaps(m.Destination));
     const totalBytes = usage.allocatedBytes ?? usage.bytes;
     let reason;
-    if (mount) {
+    if (env.scanPolicy && !env.scanPolicy.mounts.some((m) => m.path === '/')) {
+      reason = 'Docker Desktop VM requires readable mountinfo';
+    } else if (mount) {
       reason = `overlaps Docker ${mount.Type} mount ${mount.Destination}`;
     } else if (['/var/lib/docker', '/var/lib/containerd'].some(overlaps)) {
       reason = 'nested container runtime storage';
     } else if (usage.errors || usage.files > 100000) {
       reason = 'incomplete or oversized writable tree';
-    } else if (!added.has(target) || changed.has(target)) {
+    } else if (
+      !added.has(target) ||
+      [...changed].some((path) => isWithin(path, target, env.path))
+    ) {
       if (
         ![...added, ...changed].some((path) => isWithin(path, target, env.path))
       ) {

@@ -47,7 +47,14 @@ const unique = (list) => [...new Set(list)];
  */
 export async function resolveRoots(env, options, overrides, homes, tmpDirs) {
   const entries = [];
+  const alias =
+    options.tempProjects &&
+    env.platform === 'darwin' &&
+    (await env.realPath('/tmp')) === '/private/tmp';
   const add = (path, source) => {
+    if (alias && /^\/tmp(?:\/|$)/.test(path)) {
+      path = `/private${path}`;
+    }
     if (!entries.some((entry) => entry.path === path)) {
       entries.push({ path, source });
     }
@@ -88,19 +95,14 @@ export async function resolveRoots(env, options, overrides, homes, tmpDirs) {
 async function temporaryRoots(env, tmpDirs) {
   const dirs = new Set(tmpDirs);
   if (env.kind === 'container') {
-    const { TMPDIR } = await env.variables(['TMPDIR']);
+    const { TMPDIR } = (await env.variables?.(['TMPDIR'])) ?? {};
     if (TMPDIR && env.path.isAbsolute(TMPDIR)) {
       dirs.add(TMPDIR);
     }
   }
   const roots = new Set();
   for (const dir of dirs) {
-    const root =
-      env.platform === 'darwin' &&
-      dir === '/tmp' &&
-      (await env.realPath(dir)) === '/private/tmp'
-        ? '/private/tmp'
-        : env.path.normalize(dir);
+    const root = env.path.normalize(dir);
     if (env.path.isAbsolute(root) && root !== env.path.parse(root).root) {
       roots.add(root);
     }

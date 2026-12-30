@@ -517,6 +517,8 @@ export class Cleaner {
     if ([...usages.values()].some((usage) => usage.sizeUnknown)) {
       return {
         reason:
+          [...usages.values()].find((u) => u.layerReason)?.layerReason ??
+          ctx.env.writableLayer?.reason ??
           'writable-layer size unknown; inspect container/image storage before cleanup',
       };
     }
@@ -855,7 +857,12 @@ export class Cleaner {
     }
     entry.status = 'removed';
     entry.deletedPaths.push(...selected);
-    entry.freedBytes += this.#freedBytes(ctx, entry, before, after, estimate);
+    if (ctx.env.writableLayer?.desktop && !after) {
+      entry.reason =
+        'Docker Desktop VM post-removal measurement unavailable, no bytes credited';
+    } else {
+      entry.freedBytes += this.#freedBytes(ctx, entry, before, after, estimate);
+    }
     await this.options.onProgress?.(entry);
   }
 

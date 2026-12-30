@@ -33,7 +33,7 @@ export function resolveEnvironment(descriptor, options = {}) {
     kind: 'container',
   });
   env.writableLayer.desktop = Boolean(
-    chain[0].desktop ||
+    chain.some((link) => link.desktop) ||
     ['darwin', 'win32'].includes(options.env?.platform ?? process.platform)
   );
   env.verifyChain = async () => {

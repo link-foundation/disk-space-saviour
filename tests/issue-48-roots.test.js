@@ -287,3 +287,25 @@ itUnless(sandboxed)(
     }
   }
 );
+
+it('deduplicates macOS temporary aliases in preset and explicit scopes', async () => {
+  const { resolveRoots } = await import('../src/env/roots.js');
+  const env = {
+    kind: 'host',
+    platform: 'darwin',
+    path: (await import('node:path')).posix,
+    realPath: async () => '/private/tmp',
+    exists: async () => true,
+  };
+  const dirs = ['/tmp', '/private/tmp'];
+  for (const roots of [null, dirs]) {
+    const result = await resolveRoots(
+      env,
+      { tempProjects: true, roots },
+      {},
+      [],
+      dirs
+    );
+    expect(result.roots).toEqual(['/private/tmp']);
+  }
+});

@@ -164,6 +164,7 @@ function reportRescanScope(saved, input, inspectionChanged) {
       'containerRoots',
       'scanners',
       'safeOnly',
+      'exclude',
       'containers',
       'host',
       'docker',
@@ -194,6 +195,11 @@ function reportRescanScope(saved, input, inspectionChanged) {
     if (RESCAN_OPTIONS.has(key) && value !== undefined && value !== null) {
       scope[key] = value;
     }
+  }
+  if (saved.options?.tempProjects) {
+    scope.exclude = [
+      ...new Set([...(saved.options.exclude ?? []), ...(input.exclude ?? [])]),
+    ];
   }
   return scope;
 }
@@ -710,7 +716,11 @@ function underDaemonRoot(item, daemons, pathApi) {
       daemon.env === item.env &&
       daemon.rootDir &&
       item.action?.type === 'remove' &&
-      item.paths.some((target) => isWithin(target, daemon.rootDir, pathApi))
+      item.paths.some(
+        (target) =>
+          isWithin(target, daemon.rootDir, pathApi) ||
+          isWithin(daemon.rootDir, target, pathApi)
+      )
   );
 }
 
@@ -863,6 +873,9 @@ function blockMountedHostItems(items, mounts, pathApi) {
       continue;
     }
     for (const mount of mounts) {
+      if (mount.env && item.env !== mount.env) {
+        continue;
+      }
       if (
         item.paths.some(
           (target) =>
@@ -969,6 +982,11 @@ async function scanScoped(input) {
           dockerSection(env, options, errors)
         );
   blockMountedHostItems(hostItems, docker?.bindMounts ?? [], env.path);
+  blockMountedHostItems(
+    docker?.items ?? [],
+    docker?.bindMounts ?? [],
+    path.posix
+  );
   let items = filterItems(
     [...hostItems, ...(docker?.items ?? [])],
     options,
