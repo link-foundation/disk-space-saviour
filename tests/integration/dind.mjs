@@ -211,7 +211,8 @@ function checkCacheClean(audit) {
   const removed = audit.entries.filter((e) => e.status === 'removed');
   assert.deepEqual(
     removed.map((e) => [e.rule, e.env]),
-    [['npm-cache', APP_ENV]]
+    [['npm-cache', APP_ENV]],
+    JSON.stringify(audit.entries)
   );
   assert.equal(
     sh(inL2('docker exec app ls -A /root/.npm/_cacache'), { check: false }),

@@ -642,15 +642,18 @@ export class Cleaner {
   }
 
   async #bindMountBlocker(ctx, item, type) {
+    // Only host findings stream before daemon discovery. A leaf without a
+    // Docker client can still be cleaned through its parent daemon.
+    const streamingHost = this.options.streaming && ctx.env.kind === 'host';
     if (
       type === 'remove' &&
       (this.report.docker?.daemons?.some(
         (daemon) => daemon.env === ctx.env.id
       ) ||
-        this.options.streaming)
+        streamingHost)
     ) {
       const docker = new DockerCli(ctx.executor);
-      if (this.options.streaming && !(await docker.info())) {
+      if (streamingHost && !(await docker.info())) {
         return this.options.docker === true
           ? 'cannot verify running Docker bind mounts'
           : null;
