@@ -64,8 +64,11 @@ export function driveLines(report) {
       ? `${formatBytes(disk.total ?? disk.used + disk.free)} total, ${formatBytes(disk.used)} used (${percentUsed(disk)}%), ${formatBytes(disk.free)} free`
       : 'capacity unavailable';
     const estimate = driveEstimate(drive);
+    const scope = drive.fixedLocations
+      ? `, global matches ${drive.fixedLocations}, projects ${drive.projectStatus}`
+      : '';
     lines.push(
-      `${drive.source} at ${drive.path} (${drive.status}${drive.readonly ? ', read-only' : ''}): ${capacity}${estimate ? `, ${estimate}` : ''}`
+      `${drive.source} at ${drive.path} (${drive.status}${scope}${drive.readonly ? ', read-only' : ''}): ${capacity}${estimate ? `, ${estimate}` : ''}`
     );
   }
   return lines;

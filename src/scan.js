@@ -411,6 +411,7 @@ async function scanEnvironmentScoped(
       }
       block(item, ageRestriction(item, options));
       block(item, protectedStorage(item));
+      item.scanner = context.scanner;
       completed.add(item.id);
     }
     if (

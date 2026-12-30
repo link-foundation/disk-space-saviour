@@ -751,7 +751,7 @@ export function formatUsage(report) {
 
 function usageRoots(options, drives, platform) {
   return options.allDrives && drives.length
-    ? drives.map((drive) => drive.path)
+    ? drives.filter((drive) => !drive.auxiliary).map((drive) => drive.path)
     : (options.roots?.length ? options.roots : defaultRoots(platform)).map(
         (root) => canonicalItemPath(path.resolve(root), platform)
       );
@@ -759,7 +759,7 @@ function usageRoots(options, drives, platform) {
 
 function usageWarnings(drives, options, saved) {
   for (const drive of drives) {
-    drive.status ??= 'not searched';
+    drive.status ??= drive.auxiliary ? 'auxiliary' : 'not searched';
   }
   const warnings = driveWarnings(drives, options, 'usage');
   if (options.allDrives && !saved?.report.options?.allDrives) {

@@ -94,6 +94,10 @@ export async function discoverDrives(env) {
     path: mount,
     source,
     readonly: Boolean(readonly),
+    auxiliary:
+      env.platform === 'darwin' &&
+      mount.startsWith('/System/Volumes/') &&
+      mount !== DATA,
   }));
 }
 
@@ -140,7 +144,15 @@ export function scanDrives(env, drives, items) {
     groups.get(itemDrive(drives, item, env.platform))?.push(item);
   }
   for (const [drive, group] of groups) {
-    drive.status = driveStatus(env, drives, drive);
+    drive.projectStatus = driveStatus(env, drives, drive);
+    drive.fixedLocations = group.filter(
+      (item) => item.scanner === 'global'
+    ).length;
+    drive.status =
+      group.length &&
+      ['not searched', 'not-searched'].includes(drive.projectStatus)
+        ? 'selected paths'
+        : drive.projectStatus;
     drive.totals = tierTotals(group);
   }
 }
@@ -151,18 +163,24 @@ export function driveWarnings(drives, options, command) {
       'Could not enumerate mounted drives. Coverage is limited to the usual roots.',
     ];
   }
-  if (
-    !options.allDrives &&
-    drives.some((drive) => drive.status === 'not searched')
-  ) {
+  const missing = drives.filter(
+    (drive) =>
+      !drive.auxiliary &&
+      !drive.readonly &&
+      ['not searched', 'not-searched'].includes(drive.status)
+  );
+  if (!options.allDrives && missing.length) {
     return [
-      `Other mounted drives are outside the search. Run dss ${command} --all-drives to include them.`,
+      `Outside the search: ${missing.map((d) => d.path).join(', ')}. Run dss ${command} --all-drives to include them.`,
     ];
   }
   return [];
 }
 
 function driveStatus(env, drives, drive) {
+  if (drive.auxiliary) {
+    return 'auxiliary';
+  }
   const roots = env.scanScope?.roots ?? [];
   const exact = roots.find((root) => root.path === drive.path);
   const partial = roots.some(
@@ -177,7 +195,9 @@ function driveStatus(env, drives, drive) {
 
 export function driveRoots(options, drives) {
   return options.allDrives && drives.length
-    ? drives.filter((drive) => !drive.readonly).map((drive) => drive.path)
+    ? drives
+        .filter((drive) => !drive.readonly && !drive.auxiliary)
+        .map((drive) => drive.path)
     : options.roots;
 }
 
