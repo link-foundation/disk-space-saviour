@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.42.0
+
+### Minor Changes
+
+- e01cc9b: Distinguish partial scan coverage from safe cleanup, protect application history and unverified downloads, enforce explicit age limits, and align npm support with the Node 22 dependency floor.
+
 ## 0.41.1
 
 ### Patch Changes
