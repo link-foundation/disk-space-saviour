@@ -182,6 +182,9 @@ export interface Item {
   imageBytes?: number;
   /** The object was discovered but its reclaimable size could not be measured. */
   sizeUnknown?: boolean;
+  totalSizeUnknown?: boolean;
+  layerReason?: string;
+  scanner?: string;
   newestMtimeMs: number;
   tier: Tier;
   reason: string;
@@ -263,11 +266,20 @@ export interface EnvironmentDescriptor {
   /** What `scanStatus: complete` covers in this environment. */
   scope?: ScanScope | null;
   layerSource?: string | null;
+  layerReason?: string | null;
+  notes?: string[];
   /** Background worker pool size used for this environment. */
   jobs?: number | null;
 }
 
 export interface ScanScope {
+  systemAccess?: 'root' | 'non-root';
+  recognized?: Array<{ path: string; rule: string }>;
+  access?: {
+    skippedPrivate: number;
+    rules: string[];
+    ignored: Array<{ code: string; category: string }>;
+  };
   roots: Array<{
     path: string;
     source: 'roots' | 'container-roots' | 'home' | 'tmp' | 'container-default';
@@ -297,7 +309,22 @@ export interface TierTotal {
   other?: { items: number; bytes: number; itemIds: string[] };
 }
 
+export interface Coverage {
+  partial: boolean;
+  byCode: Record<string, number>;
+  byCategory: Record<string, number>;
+  rules: string[];
+  skippedPrivate: number;
+  skippedContainers: number;
+  unmeasured: number;
+  limited: Array<{ env: string; reasons: string[] }>;
+  retry: string[];
+}
+
 export interface Drive {
+  auxiliary?: boolean;
+  projectStatus?: string;
+  fixedLocations?: number;
   path: string;
   source: string;
   readonly: boolean;
@@ -307,6 +334,7 @@ export interface Drive {
 }
 
 export interface Report {
+  coverage?: Coverage;
   drives?: Array<Drive & { totals: Report['totals'] }>;
   driveWarnings?: string[];
   schema: number;
@@ -337,7 +365,13 @@ export interface Report {
   totals: Record<Tier | 'blocked' | 'consent', TierTotal>;
   docker: {
     daemons: Array<Record<string, unknown>>;
-    containers: Array<Record<string, unknown>>;
+    containers: Array<
+      Record<string, unknown> & {
+        daemonProbe?: { status: string; id?: string; matchedEnv?: string };
+        skipReason?: string;
+      }
+    >;
+    skipped?: number;
     hints: Array<Record<string, unknown>>;
     volumes: Array<Record<string, unknown>>;
   } | null;
@@ -345,7 +379,11 @@ export interface Report {
     env: string;
     scanner: string;
     message: string;
-    category?: 'permission-denied';
+    category?: string;
+    rules?: string[];
+    rule?: string;
+    phase?: string;
+    remaining?: number;
     path?: string;
     code?: 'EACCES' | 'EPERM';
   }>;
@@ -401,6 +439,7 @@ export interface EnvironmentTotal {
 }
 
 export interface AuditLog {
+  coverage?: Coverage;
   schema: number;
   tool: 'disk-space-saviour';
   command: string;
@@ -461,6 +500,7 @@ export declare function clean(
 export declare function emergency(options: EmergencyOptions): Promise<AuditLog>;
 
 export interface UsageOptions {
+  baseline?: string;
   /** Walk each mounted local drive separately. */
   allDrives?: boolean;
   /** Directories to walk; default the macOS Data volume or `/`. */
@@ -492,7 +532,17 @@ export interface UsageReport {
   durationMs: number;
   platform: string;
   jobs: number;
-  scan: { file: string; createdAt: string | null } | null;
+  scan: {
+    file: string;
+    createdAt: string | null;
+    ageMs: number | null;
+    filters: Record<string, unknown>;
+    scope: Partial<ScanScope>;
+    status: string | null;
+    coverage: Coverage;
+    errors: Report['errors'];
+    limitations: string[];
+  } | null;
   roots: Array<{
     root: string;
     path: string;

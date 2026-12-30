@@ -200,7 +200,7 @@ older `log-tmp-hive-mind-log-upload-*-sanitized-*` and
 `log-home-box-hive-telegram-bot-*` layouts remains moderate-tier. Both rules
 check the activity window and open files again before deletion.
 
-The safe tier includes formal-ai and LocalSR caches and idle macOS Metal
+The safe tier includes LocalSR caches and idle macOS Metal
 and wallpaper caches. The moderate tier includes LocalSR models, the Codex
 primary runtime, cached archive-public-sessions and x-ai-router checkouts,
 and stale OpenCode temporary workdirs. Git checks protect local changes.
@@ -213,6 +213,20 @@ Scan reports label Codex sessions, Hive Mind SQLite stores, OpenCode state,
 Package Registry Manager profiles and caches, and GitKraken CLI data as
 `app-state`. These entries have no cleanup action. Existing checks for
 individual orphaned OpenCode snapshots still apply.
+
+DSS measures formal-ai datasets, isolated agent homes and unknown artifacts
+separately. All remain protected because the directories can mix downloads
+with generated data, credentials, history, investigation logs and daemon state.
+DSS also keeps Codex thread databases and their SQLite sidecars, Meta Sovereign
+snapshots and primary data, Qoder shared indexes and cache, and Zoom CEF's
+`component_crx_cache`. A PID or a cache directory name cannot prove recovery.
+
+Additional Bun install caches under `~/.hive-native`, versioned
+`~/.bun/hive-mind-cli-versions/*` and custom roots, plus Corepack's `v1`
+store, are report only. Shared links, offline pins and installed dependencies
+can retain those files. No native cache command runs for an alternate root.
+System scans skip Homebrew cleanup estimates because even read-only brew
+probes may populate metadata. The separate Homebrew cache rule remains available.
 
 On macOS, Firefox `startupCache` joins `cache2`. Electron `Partitions/*`
 and Package Registry Manager's embedded Chromium profiles qualify only
@@ -496,6 +510,18 @@ three kinds of Docker data:
   that ended at least seven days ago; removal still requires consent and
   Git checks. The default keeps investigation holds indefinitely.
 
+Each running container has a separate `daemonProbe` outcome for nested
+Docker. Shared daemons name the matched environment. An absent socket or
+missing CLI ends discovery normally. Failed probes and skipped running
+targets appear in coverage errors. DSS leaves those containers untouched.
+
+On macOS and Windows clients DSS cannot verify the Linux VM memory budget
+or upper directory. These paths have `sizeUnknown`, a `layerReason` and a
+blocker. A measured zero is distinct from unavailable attribution. When
+only attribution is missing, `--min-size` uses the measured merged size
+(`totalBytes`). Candidates with no reliable bound (`totalSizeUnknown`)
+remain visible for inspection.
+
 Container cache sizes count changed writable-layer file blocks and mounted
 data. Immutable image data is reported separately as `imageBytes` and is
 excluded from reclaimable totals, including the host scan when dss runs
@@ -610,6 +636,29 @@ Git and activity checks still apply. Run `dss scan PATH --only-root --fresh`
 before `dss gaps PATH` or `dss usage PATH`. Both use the latest saved scan
 to distinguish covered leaves from unknown siblings. Increase `--max-depth`
 on the scan for leaves deeper than six levels.
+
+For a comprehensive comparison run `dss scan PATH --no-docker --fresh --json > scan.json`
+and `dss gaps PATH --baseline scan.json`. A saved clean audit also works.
+The report includes baseline age, filters, scope and errors. Missing evidence
+from narrow, incomplete, older-format or absent scans appears in `unverified`.
+Only observed gaps contribute to totals and `--create-issue`. Current and
+protected versions can be recognized even without a cleanup candidate.
+
+### Scan coverage and age limits
+
+`--safe-only` skips higher-tier global rules and filters the final result
+to safe-tier items. For large rules DSS rotates batches of 32 paths and
+reports the active rule and remaining work. A time limit still applies to
+each environment. Both scan and cleanup reports include `coverage`, with
+error counts, affected rules, distinct skipped private directories, non-root
+scope and retry guidance. A completed scanner loop can have partial coverage.
+Drive reports distinguish fixed global matches from project traversal and
+omit auxiliary macOS volumes from wider-search recommendations.
+
+An explicit `--older-than` checks descendant modification times during
+scanning and revalidation, including when using a saved plan. A fresh
+descendant keeps its cache. Commands that cannot enforce the window are
+held or replaced with checks on the individual paths.
 
 ### Reading blocked and shared space
 
