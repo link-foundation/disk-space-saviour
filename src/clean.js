@@ -1,3 +1,4 @@
+import { scanCoverageSummary } from './coverage.js';
 import { protectedStorage } from './rules/agent-storage.js';
 import { ageRestriction, inheritWindow, unknownAge } from './activity.js';
 /**
@@ -1286,6 +1287,7 @@ export async function finishAudit(audit, report, options) {
   audit.environments = environmentTotals(report, audit.entries);
   // What the run had to leave, grouped by the condition that frees it.
   audit.blocked = report.totals?.blocked ?? null;
+  audit.coverage = scanCoverageSummary(report);
   // Scanners an incomplete scan never reached contribute no items at all.
   audit.incomplete = (report.environments ?? [])
     .filter(

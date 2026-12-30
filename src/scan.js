@@ -1,3 +1,4 @@
+import { scanCoverageSummary } from './coverage.js';
 import { protectedStorage } from './rules/agent-storage.js';
 /**
  * `scan(options) → Report`: finds reclaimable space on the host and, through
@@ -515,8 +516,21 @@ function accessErrorReport(env) {
 
 async function recordAccessReport(env, errors, ignoreUnreadable) {
   const access = await accessErrorReport(env);
+  const ignored = [];
+  if (env.scanScope) {
+    env.scanScope.access = {
+      skippedPrivate: env.skippedPrivate ?? 0,
+      ignored,
+      rules: [
+        ...new Set(
+          [...(env.accessErrors?.values() ?? [])].flatMap((e) => e.rules ?? [])
+        ),
+      ],
+    };
+  }
   for (const error of access.errors) {
     if (ignoreUnreadable && ['EACCES', 'EPERM'].includes(error.code)) {
+      ignored.push({ code: error.code, category: error.category });
       env.scanNotes.push(error.message);
       continue;
     }
@@ -983,6 +997,7 @@ export function buildReport({
     tool: 'disk-space-saviour',
     createdAt: new Date(options.now()).toISOString(),
     durationMs: options.now() - startedAt,
+    coverage: scanCoverageSummary({ environments, errors, docker, items }),
     aborted: Boolean(options.signal?.aborted),
     host: { env: env.id, label: env.label, platform: env.platform },
     options: reportOptions(options),

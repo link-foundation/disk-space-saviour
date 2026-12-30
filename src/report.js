@@ -1,3 +1,4 @@
+import { coverageLines } from './coverage.js';
 /**
  * Human-readable rendering of scan reports and audit logs. The JSON forms
  * (`--json`) are the report and audit objects themselves.
@@ -576,6 +577,7 @@ export function formatScanDiagnostics(report, options = {}) {
   const lines = [
     ...driveLines(report),
     ...dockerCoverageLines(report.docker),
+    ...coverageLines(report.coverage),
     ...swapLines(report.environments[0]?.swap, report.host?.platform),
     ...report.environments.flatMap(environmentStatusLines),
     ...(report.notes ?? []).map((note) => `  ${note}`),
@@ -609,6 +611,7 @@ export function formatReport(report, options = {}) {
     ...(report.drives?.length ? [] : [formatDisk(host.disk)]),
     ...driveLines(report),
     ...dockerCoverageLines(report.docker),
+    ...coverageLines(report.coverage),
   ];
   lines.push(...swapLines(host.swap, report.host?.platform));
   lines.push(...conditionsWarningLines(report.totals?.blocked));
@@ -793,7 +796,7 @@ function filesystemLines(filesystems = []) {
 export function incompleteScanLines(incomplete) {
   return (incomplete ?? []).map(
     (env) =>
-      `WARNING: the scan of ${env.label} behind this plan stopped early (${env.status}), so items it did not reach were not considered; rerun with a larger --scan-budget (for example --scan-budget 30m).`
+      `WARNING: the scan of ${env.label} behind this plan stopped early (${env.status}), so items it did not reach were not considered. ${env.status === 'budget-exceeded' ? 'Rerun with a larger --scan-budget (for example --scan-budget 30m).' : 'Check scan errors before retrying.'}`
   );
 }
 
@@ -839,7 +842,10 @@ export function formatAudit(audit, options = {}) {
       : `Freed ${formatBytes(audit.freedBytes)}${audit.freedEstimated || audit.entries.some((entry) => entry.freedEstimated) ? ' (estimated)' : ''}`
   );
   lines.push(...filesystemLines(audit.filesystems));
-  lines.push(...incompleteScanLines(audit.incomplete));
+  lines.push(
+    ...coverageLines(audit.coverage),
+    ...incompleteScanLines(audit.incomplete)
+  );
   const conditions = conditionsWarning(audit.blocked);
   if (conditions) {
     lines.push(

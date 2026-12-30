@@ -21,7 +21,12 @@ import { INSTALLED_RULES } from '../rules/installed.js';
 import { MANAGER_RULES } from '../rules/managers.js';
 import { VERSION_RULES, compareVersions } from '../rules/versions.js';
 import { block, makeItem } from '../items.js';
-import { expandGlobPaths, expandRulePath, isWithin } from '../paths.js';
+import {
+  expandGlobPaths,
+  expandRulePath,
+  isWithin,
+  matchesGlob,
+} from '../paths.js';
 import { olderThan, scanTimeBusy, resolvePaths } from './common.js';
 import { configuredPattern } from '../env/cache-roots.js';
 import { TOOLCHAIN_CACHE_RULES } from '../rules/toolchains.js';
@@ -485,6 +490,48 @@ export function targetedRules(only = [], rules = GLOBAL_RULES) {
     : null;
 }
 
+// Attribute failures in a shared glob expansion to every applicable rule,
+// including denied ancestors of an otherwise matching leaf.
+async function expandPlanned(context, planned) {
+  const { env } = context;
+  env.matchingRules = (target) => {
+    const depth = target.split(env.path.sep).length;
+    return planned
+      .filter((entry) =>
+        entry.patterns.some((pattern) =>
+          matchesGlob(
+            target,
+            pattern.split(env.path.sep).slice(0, depth).join(env.path.sep)
+          )
+        )
+      )
+      .map((entry) => entry.rule.id);
+  };
+  try {
+    const matches = await timed(context.timings, 'global:expand', () =>
+      expandGlobPaths(
+        env,
+        planned.flatMap((entry) => entry.patterns)
+      )
+    );
+    const typedPaths = planned
+      .filter(
+        ({ rule }) => rule.directoryOnly || rule.fileOnly || rule.versionPattern
+      )
+      .flatMap(({ patterns, discovered }) => [
+        ...patterns.flatMap((pattern) => matches.get(pattern) ?? []),
+        ...discovered,
+      ]);
+    const stats = await timed(context.timings, 'global:stat', () =>
+      env.statMany([...new Set(typedPaths)])
+    );
+
+    return { matches, stats };
+  } finally {
+    delete env.matchingRules;
+  }
+}
+
 function selectedRules(options, rules) {
   if (options.safeOnly) {
     rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
@@ -508,23 +555,7 @@ export async function scanGlobal(
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
   rules = selectedRules(options, rules);
   const planned = await planRules(context, rules, homes, tmpDirs);
-  const matches = await timed(context.timings, 'global:expand', () =>
-    expandGlobPaths(
-      env,
-      planned.flatMap((entry) => entry.patterns)
-    )
-  );
-  const typedPaths = planned
-    .filter(
-      ({ rule }) => rule.directoryOnly || rule.fileOnly || rule.versionPattern
-    )
-    .flatMap(({ patterns, discovered }) => [
-      ...patterns.flatMap((pattern) => matches.get(pattern) ?? []),
-      ...discovered,
-    ]);
-  const stats = await timed(context.timings, 'global:stat', () =>
-    env.statMany([...new Set(typedPaths)])
-  );
+  const { matches, stats } = await expandPlanned(context, planned);
   const found = [];
   const seen = new Set();
   for (const { rule, base, patterns, discovered } of planned) {
