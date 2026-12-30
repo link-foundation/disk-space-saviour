@@ -92,6 +92,7 @@ export interface ScanOptions {
   removePythonPackages?: boolean;
   /** The whole Pixi installation (~/.pixi): binary, environments, manifests. */
   removePixi?: boolean;
+  removeRunLogs?: boolean;
   /**
    * The whole Homebrew prefix with its installed formulas; run the official
    * uninstall script first when possible.

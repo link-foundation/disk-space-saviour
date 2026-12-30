@@ -51,7 +51,14 @@ function input(env, rule, { homes, tmpDirs, ...overrides } = {}) {
 }
 
 const cleanup = (report, env, tier = 'safe') =>
-  clean(report, { env, tier, docker: false, audit: false, noNative: true });
+  clean(report, {
+    env,
+    tier,
+    removeRunLogs: true,
+    docker: false,
+    audit: false,
+    noNative: true,
+  });
 
 itUnless(sandboxed, notLinux)(
   'discovers both layouts through the container shell adapter',
@@ -132,7 +139,7 @@ describe('sanitized log upload staging', () => {
 });
 
 describe('GitHub CLI run log archives', () => {
-  test('aggregates stale archives per home and removes only archive files at safe tier', async () =>
+  test('aggregates stale archives per home and requires opt-in even for safe cleanup', async () =>
     fixture(async (root, env) => {
       const homes = [join(root, 'home'), join(root, 'other-home')];
       const archives = homes.map((home) =>
@@ -168,6 +175,20 @@ describe('GitHub CLI run log archives', () => {
         expect(item.blockers).toEqual([]);
         expect([...item.action.paths].sort()).toEqual([...paths].sort());
       }
+      expect(report.totals.safe.items).toBe(0);
+      expect(report.totals.consent.items).toBe(2);
+      const held = await clean(report, {
+        env,
+        audit: false,
+        yes: true,
+        dryRun: true,
+      });
+      expect(held.plannedBytes).toBe(0);
+      expect(
+        held.entries.every((entry) =>
+          entry.reason.includes('--remove-run-logs')
+        )
+      ).toBe(true);
       const audit = await cleanup(report, env);
       expect(
         audit.entries.map(({ status, reason }) => ({ status, reason }))
@@ -217,6 +238,28 @@ describe('GitHub CLI run log archives', () => {
       expect(existsSync(archive)).toBe(false);
       expect(existsSync(config)).toBe(true);
     }));
+
+  for (const state of ['deleted', 'expired', 'inaccessible']) {
+    test(`never queries GitHub or assumes ${state} logs are recoverable`, async () =>
+      fixture(async (root, env) => {
+        const file = writeBlob(join(root, 'home/.cache/gh/run-log-123.zip'));
+        age(root, state === 'expired' ? 100 * DAY_MS : 2 * DAY_MS);
+        const run = env.run.bind(env);
+        const requests = [];
+        env.run = async (argv, ...args) => {
+          if (['gh', 'curl', 'wget'].includes(argv[0])) {
+            requests.push(argv);
+            return { code: 1, stderr: state, stdout: '' };
+          }
+          return run(argv, ...args);
+        };
+        const report = await scan(input(env, RUN_LOG));
+        expect(report.items[0].reason).toContain('remote copy unverified');
+        await clean(report, { env, audit: false, yes: true });
+        expect(requests).toEqual([]);
+        expect(existsSync(file)).toBe(true);
+      }));
+  }
 
   test('blocks archives when gh runs outside the cache', async () =>
     fixture(async (root, env) => {

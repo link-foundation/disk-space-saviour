@@ -1054,6 +1054,10 @@ export function wantedItems(report, options) {
     .filter((item) => options.docker !== false || !dockerItem(item, report))
     .filter((item) => !approved || approved.has(item.id))
     .map((item) => {
+      // Older reports predate the remote-copy safeguard.
+      if (item.rule === 'gh-run-log-cache') {
+        return { ...item, requiresConfirmation: 'removeRunLogs' };
+      }
       if (item.action?.type === 'docker-rm') {
         return containerConsent(item, options);
       }
@@ -1124,6 +1128,7 @@ export const CONFIRMATION_FLAGS = [
   'removeJetbrainsToolboxApps',
   'removeSteamData',
   'removePythonPackages',
+  'removeRunLogs',
   'removePixi',
   'removeHomebrew',
   'cleanShellConfig',

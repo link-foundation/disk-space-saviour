@@ -189,7 +189,9 @@ Desktop and Warp staged updates (kept while the app runs), Zed language
 servers, tree-sitter toolchains, Codex plugin staging, the Clang module cache
 Crashpad reports (processed ones, and unsent ones after 30 days), rotated app
 logs in `~/Library/Logs` (`warp.log.old.2`) and the GitHub CLI run-log cache.
-GitHub CLI `run-log-*.zip` archives are safe-tier candidates, aggregated per
+GitHub CLI `run-log-*.zip` archives require `--remove-run-logs` or interactive
+confirmation even at the safe tier. Logs may be deleted, expired or inaccessible.
+DSS never sends run identifiers to verify remote copies. Archives are aggregated per
 home under `~/.cache/gh` (or `$XDG_CACHE_HOME/gh`) and
 `%LOCALAPPDATA%/GitHub CLI` on Windows. Only stale archive files are matched;
 configuration and authentication files are kept, and a running `gh` blocks

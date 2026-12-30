@@ -108,6 +108,7 @@ Consent:
   --remove-steam-data         allow removing Steam client data and launcher
                              links (games and saves are lost)
   --remove-python-packages    allow removing globally installed pip packages
+  --remove-run-logs           allow deleting potentially unique GitHub log ZIPs
   --remove-pixi               allow removing the Pixi installation (~/.pixi)
   --remove-homebrew           allow removing the Homebrew prefix; run the
                               official uninstall script first when possible
@@ -195,6 +196,7 @@ const OPTIONS = {
   'remove-jetbrains-toolbox-apps': { type: 'boolean' },
   'remove-steam-data': { type: 'boolean' },
   'remove-python-packages': { type: 'boolean' },
+  'remove-run-logs': { type: 'boolean' },
   'remove-pixi': { type: 'boolean' },
   'remove-homebrew': { type: 'boolean' },
   'clean-shell-config': { type: 'boolean' },
@@ -302,6 +304,7 @@ export function toOptions(values, paths = []) {
     removeJetbrainsToolboxApps: values['remove-jetbrains-toolbox-apps'],
     removeSteamData: values['remove-steam-data'],
     removePythonPackages: values['remove-python-packages'],
+    removeRunLogs: values['remove-run-logs'],
     removePixi: values['remove-pixi'],
     removeHomebrew: values['remove-homebrew'],
     cleanShellConfig: values['clean-shell-config'],
