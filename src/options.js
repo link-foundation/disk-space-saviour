@@ -96,6 +96,10 @@ export function resolveOptions(input = {}) {
     containerRoots: optionalList(merged.containerRoots),
     maxDepth: Number(merged.maxDepth),
     dockerDepth: Number(merged.dockerDepth),
+    staleAge,
+    explicitAge:
+      input.explicitAge ??
+      (input.olderThan !== undefined || input.staleAge !== undefined),
     staleAgeMs: toMs(staleAge),
     inactiveMs: toMs(merged.inactive),
     investigationMaxAgeMs:

@@ -10,6 +10,7 @@ import {
   scanDrives,
   driveWarnings,
 } from './drives.js';
+import { ageRestriction } from './activity.js';
 import { formatBytes } from './units.js';
 import {
   configureContainerHost,
@@ -165,6 +166,9 @@ function reportRescanScope(saved, input, inspectionChanged) {
       'ignoreUnreadable',
     ].map((name) => [name, saved.options?.[name]])
   );
+  if (saved.options?.explicitAge) {
+    scope.staleAge = saved.options.staleAge;
+  }
   if (inspectionChanged) {
     for (const name of [
       'only',
@@ -394,6 +398,7 @@ async function scanEnvironmentScoped(
       for (const target of item.paths) {
         block(item, env.scanPolicy.removalReason(target));
       }
+      block(item, ageRestriction(item, options));
       completed.add(item.id);
     }
     if (
@@ -876,6 +881,9 @@ async function scanScoped(input) {
     docker?.daemons ?? [],
     env.path
   );
+  for (const item of items) {
+    block(item, ageRestriction(item, options));
+  }
   items = profileAccounting(items, env.path);
   const shared = sharedItems(hostItems, options, env.path);
   const environments = [envDescriptor(env, options)];

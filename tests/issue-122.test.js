@@ -1,0 +1,101 @@
+import { expect } from 'test-anywhere';
+import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { scan, sealReport, scanEnvironment } from '../src/scan.js';
+import { clean } from '../src/clean.js';
+import { resolveOptions } from '../src/options.js';
+import { ShellEnv } from '../src/env/shell.js';
+import { hostExecutor } from '../src/exec.js';
+import {
+  age,
+  DAY_MS,
+  fixtureEnv,
+  scanInput,
+  tempRoot,
+  writeBlob,
+} from './helpers/fixtures.js';
+import { itUnless, notLinux, sandboxed } from './helpers/skip.js';
+
+function fixture() {
+  const root = tempRoot();
+  const env = fixtureEnv(root);
+  env.currentHome = join(root, 'home');
+  env.processes = async () => [];
+  env.openPaths = async () => new Set();
+  env.which = async (tool) => tool === 'bun';
+  const file = writeBlob(
+    join(env.currentHome, 'Library/Caches/Homebrew/downloads/fresh.bin')
+  );
+  const options = scanInput(env, [], {
+    only: ['homebrew-cache'],
+    olderThan: '24h',
+    cacheDir: join(root, 'state'),
+  });
+  return { env, file, options, root };
+}
+
+itUnless(sandboxed)(
+  'keeps a fresh descendant during scan, saved-plan preview and actual cleanup',
+  async () => {
+    const { env, file, options, root } = fixture();
+    age(root, 2 * DAY_MS);
+    const report = await scan(options);
+    expect(report.totals.safe.items).toBe(1);
+    writeBlob(file);
+    const warm = await scan(options);
+    expect(warm.items[0].checks.mtime).toBe(true);
+    expect(warm.items[0].blockers.join()).toContain('modified');
+    const saved = sealReport(JSON.parse(JSON.stringify(report)));
+    for (const dryRun of [true, false]) {
+      const audit = await clean(saved, { env, dryRun, audit: false });
+      expect(audit.entries[0].reason).toContain('modified');
+      expect(audit.plannedBytes).toBe(0);
+      expect(existsSync(file)).toBe(true);
+    }
+  }
+);
+
+itUnless(sandboxed)(
+  'enforces a clean-time window on old reports and does not broaden it with native cache commands',
+  async () => {
+    const { env, options } = fixture();
+    const only = ['bun-cache', 'homebrew-cache'];
+    writeBlob(join(env.currentHome, '.bun/install/cache/dep/data'));
+    const legacy = await scan({
+      ...options,
+      only,
+      noNative: false,
+      olderThan: undefined,
+    });
+    expect(legacy.items.find((i) => i.rule === 'bun-cache').action.type).toBe(
+      'command'
+    );
+    const audit = await clean(legacy, {
+      env,
+      staleAge: '24h',
+      audit: false,
+      dryRun: true,
+    });
+    expect(audit.plannedBytes).toBe(0);
+    expect(audit.entries.length).toBe(2);
+    const report = await scan({ ...options, only, noNative: false });
+    expect(report.totals.safe.items).toBe(0);
+    expect(report.items.every((i) => i.action.type === 'remove')).toBe(true);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'enforces explicit age through the container shell adapter',
+  async () => {
+    const { env, options } = fixture();
+    const shell = new ShellEnv(hostExecutor(), {
+      homes: [env.currentHome],
+      tmpDirs: [],
+    });
+    shell.variables = async () => ({});
+    shell.processes = async () => [];
+    shell.openPaths = async () => new Set();
+    const items = await scanEnvironment(shell, resolveOptions(options));
+    expect(items[0].blockers.join()).toContain('modified');
+  }
+);

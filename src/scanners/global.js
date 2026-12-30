@@ -3,6 +3,7 @@ import {
   restrictedProfile,
   verifiedProfile,
 } from './profile-caches.js';
+import { unknownAge } from '../activity.js';
 import { checkSignal, scanItems } from '../env/scope.js';
 /**
  * Global per-user caches (ecosystem download and compilation caches, IDE and
@@ -101,7 +102,11 @@ async function nativeAction(context, rule, base, paths) {
   }
   const native = rule.native;
   const removal = { type: 'remove', paths };
-  if (!native || options.noNative) {
+  if (
+    !native ||
+    options.noNative ||
+    (options.explicitAge && options.staleAgeMs > 0 && !native.required)
+  ) {
     return { action: removal, blocker: null };
   }
   const init = native.init
@@ -381,6 +386,9 @@ async function buildItem(context, rule, base, group, homes) {
     checks: activityChecks(env, rule, paths),
   });
   block(item, blocker);
+  for (const entry of group) {
+    block(item, unknownAge(entry.usage, context.options));
+  }
   if (rule.appClone) {
     await describeAppClone(context, rule, item, homes);
   }
@@ -487,6 +495,9 @@ export async function scanGlobal(
   const { env, options } = context;
   const homes = options.homes ?? (await env.homeDirs());
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
+  if (options.explicitAge && options.staleAgeMs > 0) {
+    rules = rules.map((rule) => ({ ...rule, mtime: true }));
+  }
   const planned = await planRules(context, rules, homes, tmpDirs);
   const matches = await timed(context.timings, 'global:expand', () =>
     expandGlobPaths(
@@ -572,7 +583,10 @@ async function buildFoundItems(context, found, homes, options) {
     entry.usage.bytes >= (options.minSizeBytes ?? 0);
   for (const { rule, base, paths } of found) {
     const usages = await timed(context.timings, 'global:measure', () =>
-      env.usageMany(paths, { mtime: requiresMtime(rule), cache: true })
+      env.usageMany(paths, {
+        mtime: requiresMtime(rule),
+        cache: !options.explicitAge,
+      })
     );
     const accept = ageFilter(context, rule);
     const measured = paths

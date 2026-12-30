@@ -1,3 +1,4 @@
+import { ageRestriction, inheritWindow, unknownAge } from './activity.js';
 /**
  * `clean(report, options) → AuditLog`: acts on the items of a report.
  *
@@ -221,7 +222,7 @@ export class Cleaner {
    */
   constructor(report, options) {
     this.report = report;
-    this.options = options;
+    this.options = inheritWindow(options, report);
     this.contexts = new Map();
     this.health = new HealthWatch(options.priorHealth);
     this.timings = options.timings ?? new PhaseTimer();
@@ -431,6 +432,10 @@ export class Cleaner {
 
   async #recheck(ctx, item) {
     const type = item.action?.type;
+    const restriction = ageRestriction(item, this.options);
+    if (restriction) {
+      return { reason: restriction };
+    }
     if (type === 'docker-rm') {
       const git = await containerGitState(
         new DockerCli(ctx.executor),
@@ -469,6 +474,12 @@ export class Cleaner {
     }
     let paths = rechecked.paths;
     const usages = await ctx.env.usageMany(paths);
+    for (const target of paths) {
+      const reason = unknownAge(usages.get(target), this.options);
+      if (reason) {
+        return { reason };
+      }
+    }
     paths = paths.filter((target) => usages.get(target));
     if (paths.length === 0) {
       return { reason: 'nothing left to remove (already gone or rebuilt)' };
@@ -481,6 +492,9 @@ export class Cleaner {
       ...item,
       paths,
       bytes: selectionBytes(usages, paths).bytes,
+      checks: this.options.explicitAge
+        ? { ...item.checks, mtime: true }
+        : item.checks,
       newestMtimeMs: newest || item.newestMtimeMs,
       action: type === 'remove' ? { ...item.action, paths } : item.action,
     };
@@ -850,6 +864,17 @@ export class Cleaner {
   }
 
   #pathActivity(ctx, item, target, usage) {
+    if (usage?.sizeUnknown) {
+      return 'writable-layer size unknown';
+    }
+    if (this.options.explicitAge) {
+      const reason =
+        unknownAge(usage, this.options) ??
+        ctx.liveness.recentWrite(usage?.newestMtimeMs);
+      if (reason) {
+        return reason;
+      }
+    }
     return (
       item.checks?.perPath &&
       (ctx.liveness.openInside([target]) ??

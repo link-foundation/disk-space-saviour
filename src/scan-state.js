@@ -108,6 +108,7 @@ export function scopeKey(options) {
     'docker',
     'dockerDepth',
     'maxDepth',
+    'explicitAge',
     'staleAgeMs',
     'inactiveMs',
     'minSizeBytes',

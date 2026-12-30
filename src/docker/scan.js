@@ -96,7 +96,7 @@ function daemonItems(daemon, verbose, df, options, users) {
   }
   const buildBytes = parseDockerSize(dfRow(df, 'Build Cache').Reclaimable);
   if (buildBytes > 0) {
-    const seconds = Math.round(options.staleAgeMs / 1000);
+    const seconds = Math.ceil(options.staleAgeMs / 1000);
     items.push(
       makeItem(env, {
         rule: 'docker-build-cache',
