@@ -18,6 +18,19 @@ export function scanCoverageSummary({
     errors
   );
   const unmeasured = items.filter((i) => i.sizeUnknown).length;
+  for (const entry of docker?.containers ?? []) {
+    const status = entry.daemonProbe?.status;
+    if (status === 'missing-cli' || entry.skipReason === 'depth-limit') {
+      limited.push({
+        env: entry.env ?? entry.name,
+        reasons: [
+          status === 'missing-cli'
+            ? 'missing Docker CLI for nested discovery'
+            : entry.note,
+        ],
+      });
+    }
+  }
   const skippedContainers = docker?.skipped ?? 0;
   return {
     partial: Boolean(

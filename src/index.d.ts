@@ -20,6 +20,8 @@ export interface ScanOptions {
   containerRoots?: string[] | string | null;
   /** Directory depth for project search. */
   maxDepth?: number;
+  /** Search temporary workspaces with project rules only. */
+  tempProjects?: boolean;
   /** Time budget per filesystem environment (`10m`; the `dss emergency` command uses `2m`); incomplete findings are kept. */
   scanBudget?: Duration;
   /** Persistent scan/index directory. Library default is false; CLI uses XDG state. */
@@ -221,7 +223,12 @@ export interface EnvironmentDescriptor {
   label: string;
   kind: 'host' | 'container';
   depth: number;
-  chain: Array<{ containerId: string; name: string }>;
+  chain: Array<{
+    containerId: string;
+    name: string;
+    daemonId?: string;
+    desktop?: boolean;
+  }>;
   hint?: string | null;
   unreadableProcesses?: {
     count: number;
@@ -440,6 +447,7 @@ export interface EnvironmentTotal {
 }
 
 export interface AuditLog {
+  activityWindowMs?: number;
   coverage?: Coverage;
   schema: number;
   tool: 'disk-space-saviour';

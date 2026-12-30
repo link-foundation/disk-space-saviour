@@ -158,6 +158,7 @@ describe('issue 42 reusable scan state', () => {
     'labels cached sizes and freshly measures changed descendants before cleanup',
     async () => {
       const { root, env, input } = fixture();
+      input.olderThan = 0;
       const file = writeBlob(join(root, 'home', '.cache', 'pip', 'blob'));
       age(root, 40 * DAY_MS);
       try {
@@ -196,6 +197,7 @@ describe('issue 42 streaming cleanup', () => {
     async () => {
       const { root, env, input } = fixture();
       writeBlob(join(root, 'home', '.cache', 'pip', 'blob'));
+      age(root, DAY_MS);
       let removed = false;
       env.processes = async () =>
         removed
@@ -304,6 +306,7 @@ describe('issue 42 fresh filesystem safeguards', () => {
     'honors action-changing options when reusing authenticated JSON',
     async () => {
       const { root, env, input } = fixture();
+      input.olderThan = 0;
       env.currentHome = join(root, 'home');
       env.which = async (name) => name === 'bun';
       writeBlob(join(root, 'home', '.bun', 'install', 'cache', 'blob'));

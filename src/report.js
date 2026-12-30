@@ -827,6 +827,13 @@ export function formatAudit(audit, options = {}) {
   const lines = [
     `disk-space-saviour ${audit.command} (${mode})`,
     ...emergencyLines(audit),
+    ...(audit.activityWindowMs === undefined
+      ? []
+      : [
+          audit.activityWindowMs
+            ? `Activity window ${formatDuration(audit.activityWindowMs)} (includes descendants, unverifiable operations held)`
+            : 'Activity window disabled',
+        ]),
     '',
     ...auditEntryLines(audit, options.verbose),
   ];

@@ -579,6 +579,7 @@ export class ShellEnv {
     let coverageKnown = result.code === 0 || evidence.unreadable.length > 0;
     if (
       result.code !== 0 &&
+      !this.writableLayer?.desktop &&
       this.executor.parent &&
       this.executor.containerId
     ) {

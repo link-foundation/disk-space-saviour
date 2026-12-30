@@ -130,6 +130,7 @@ describe('Steam client data', () => {
     try {
       const home = join(root, 'home');
       writeBlob(join(home, '.local', 'share', 'Steam', 'steamapps', 'data'), 0);
+      age(root, DAY_MS);
       const env = fixtureEnv(root);
       env.processes = async () => [
         { pid: 4242, name: 'steam', command: 'steam' },

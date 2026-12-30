@@ -158,6 +158,7 @@ describe('unused images in a scan and a clean', () => {
     const fake = world();
     const { env, report } = await scanWorld(fake);
     const audit = await clean(report, {
+      olderThan: 0,
       env,
       tier: 'moderate',
       only: ['docker-unused-image'],
@@ -178,6 +179,7 @@ describe('unused images in a scan and a clean', () => {
     const fake = world();
     const { env, report } = await scanWorld(fake);
     const audit = await clean(report, {
+      olderThan: 0,
       env,
       tier: 'moderate',
       only: ['docker-unused-image'],
@@ -201,6 +203,7 @@ describe('unused images in a scan and a clean', () => {
       const { env, report } = await scanWorld(fake);
       const asked = [];
       await clean(report, {
+        olderThan: 0,
         env,
         tier: 'moderate',
         only: ['docker-unused-image'],

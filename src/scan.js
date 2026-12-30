@@ -70,6 +70,7 @@ const reportEnvironments = new WeakMap();
 export const scannedEnvironment = (report) => reportEnvironments.get(report);
 const RESCAN_OPTIONS = new Set([
   'roots',
+  'tempProjects',
   'allDrives',
   'containerRoots',
   'scanners',
@@ -158,10 +159,12 @@ function reportRescanScope(saved, input, inspectionChanged) {
   const scope = Object.fromEntries(
     [
       'roots',
+      'tempProjects',
       'allDrives',
       'containerRoots',
       'scanners',
       'safeOnly',
+      'exclude',
       'containers',
       'host',
       'docker',
@@ -193,6 +196,11 @@ function reportRescanScope(saved, input, inspectionChanged) {
       scope[key] = value;
     }
   }
+  if (saved.options?.tempProjects) {
+    scope.exclude = [
+      ...new Set([...(saved.options.exclude ?? []), ...(input.exclude ?? [])]),
+    ];
+  }
   return scope;
 }
 
@@ -220,6 +228,22 @@ export async function revalidateReport(saved, input = {}) {
   const current = await scan(
     reportRescanScope(saved, input, inspectionChanged)
   );
+  for (const env of current.environments.filter((e) => e.chain?.length)) {
+    const previous = saved.environments?.find((e) => e.id === env.id);
+    if (
+      env.chain.some(
+        (link, i) =>
+          link.containerId !== previous?.chain?.[i]?.containerId ||
+          link.daemonId !==
+            saved.docker?.containers?.find((c) => c.id === link.containerId)
+              ?.daemon
+      )
+    ) {
+      for (const item of current.items.filter((i) => i.env === env.id)) {
+        block(item, 'Docker container or daemon ID changed since scan');
+      }
+    }
+  }
   const selected = new Set((saved.items ?? []).map((item) => item.id));
   current.items = current.items.filter((item) => selected.has(item.id));
   // A broad re-scan intersected with saved IDs cannot prove a rule was
@@ -246,6 +270,17 @@ export { CONTAINER_ROOTS };
  * @param {{roots?: string[]|null}} [overrides]
  */
 export async function environmentContext(env, options, overrides = {}) {
+  if (options.tempProjects && env.platform === 'darwin') {
+    options = {
+      ...options,
+      exclude: [
+        ...options.exclude,
+        ...options.exclude
+          .filter((p) => /^\/tmp(?:\/|$)/.test(p))
+          .map((p) => `/private${p}`),
+      ],
+    };
+  }
   await configureScanPolicy(env, {
     ...options,
     roots: requestedRoots(env, options, overrides),
@@ -586,7 +621,9 @@ export async function attributeStorage(env, items) {
       if (item.sizeUnknown) {
         item.bytes = 0;
         item.layerReason =
-          env.writableLayer.reason ?? 'incomplete writable-layer measurement';
+          measured.find((u) => u.layerReason)?.layerReason ??
+          env.writableLayer.reason ??
+          'incomplete writable-layer measurement';
         block(item, `writable-layer size unknown: ${item.layerReason}`);
       }
       if (!item.sizeUnknown && item.bytes === 0 && item.imageBytes > 0) {
@@ -679,7 +716,11 @@ function underDaemonRoot(item, daemons, pathApi) {
       daemon.env === item.env &&
       daemon.rootDir &&
       item.action?.type === 'remove' &&
-      item.paths.some((target) => isWithin(target, daemon.rootDir, pathApi))
+      item.paths.some(
+        (target) =>
+          isWithin(target, daemon.rootDir, pathApi) ||
+          isWithin(daemon.rootDir, target, pathApi)
+      )
   );
 }
 
@@ -832,6 +873,9 @@ function blockMountedHostItems(items, mounts, pathApi) {
       continue;
     }
     for (const mount of mounts) {
+      if (mount.env && item.env !== mount.env) {
+        continue;
+      }
       if (
         item.paths.some(
           (target) =>
@@ -938,6 +982,11 @@ async function scanScoped(input) {
           dockerSection(env, options, errors)
         );
   blockMountedHostItems(hostItems, docker?.bindMounts ?? [], env.path);
+  blockMountedHostItems(
+    docker?.items ?? [],
+    docker?.bindMounts ?? [],
+    path.posix
+  );
   let items = filterItems(
     [...hostItems, ...(docker?.items ?? [])],
     options,

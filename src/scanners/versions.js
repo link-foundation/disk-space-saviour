@@ -362,7 +362,7 @@ async function ruleItems(context, rule, home, pins) {
     ...pins,
   ]);
   const usages = await env.usageMany(installs, {
-    cache: !context.options.freshSizes && !context.options.explicitAge,
+    cache: !context.options.freshSizes && !context.options.enforceAge,
   });
   await resolvePaths(context, installs);
   const newest = newestInstalls(env, rule, installs, usages);

@@ -88,6 +88,19 @@ export function resolveOptions(input = {}) {
       merged[key] = value;
     }
   }
+  if (merged.tempProjects) {
+    if (merged.allDrives) {
+      throw new Error('--temp-projects cannot be combined with --all-drives');
+    }
+    merged.scanners = ['projects'];
+    merged.maxDepth = input.maxDepth ?? 12;
+    if (
+      !Number.isSafeInteger(Number(merged.maxDepth)) ||
+      Number(merged.maxDepth) < 0
+    ) {
+      throw new Error('temporary project depth must be a non-negative integer');
+    }
+  }
   const staleAge = input.olderThan ?? merged.staleAge;
   const scanBudgetMs = toMs(merged.scanBudget);
   if (!Number.isFinite(scanBudgetMs) || scanBudgetMs <= 0) {
@@ -105,6 +118,7 @@ export function resolveOptions(input = {}) {
     dockerDepth: Number(merged.dockerDepth),
     staleAge,
     explicitAge: explicitAge(input),
+    enforceAge: toMs(staleAge) > 0,
     staleAgeMs: toMs(staleAge),
     inactiveMs: toMs(merged.inactive),
     investigationMaxAgeMs:

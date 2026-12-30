@@ -1,3 +1,4 @@
+import { protectedMacStorage } from './mac-storage.js';
 /** Persistent state is visible in scan and usage reports at every age. */
 function state(id, description, paths, ecosystem = 'agents') {
   return {
@@ -235,6 +236,7 @@ export function protectedStorage(item) {
 function protectedPath(target) {
   const path = target.replaceAll('\\', '/');
   return (
+    protectedMacStorage(path) ||
     /\/(?:\.cache|Library\/Caches)\/formal-ai(?:\/|$)/i.test(path) ||
     /\/(?:\.hive-native|\.bun\/hive-mind-cli-versions|node\/corepack|Qoder\/SharedClientCache|ZoomCefWebView\/component_crx_cache)(?:\/|$)/i.test(
       path

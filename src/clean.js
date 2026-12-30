@@ -458,6 +458,10 @@ export class Cleaner {
     if (type === 'none' || item.paths.length === 0) {
       return { item };
     }
+    const changed = await ctx.env.verifyChain?.();
+    if (changed) {
+      return { reason: changed };
+    }
     await configureStorage(ctx.env, this.options);
     for (const target of item.paths) {
       const boundary = ctx.env.scanPolicy.removalReason(target);
@@ -498,7 +502,7 @@ export class Cleaner {
       ...item,
       paths,
       bytes: selectionBytes(usages, paths).bytes,
-      checks: this.options.explicitAge
+      checks: this.options.enforceAge
         ? { ...item.checks, mtime: true }
         : item.checks,
       newestMtimeMs: newest || item.newestMtimeMs,
@@ -513,6 +517,8 @@ export class Cleaner {
     if ([...usages.values()].some((usage) => usage.sizeUnknown)) {
       return {
         reason:
+          [...usages.values()].find((u) => u.layerReason)?.layerReason ??
+          ctx.env.writableLayer?.reason ??
           'writable-layer size unknown; inspect container/image storage before cleanup',
       };
     }
@@ -636,16 +642,18 @@ export class Cleaner {
   }
 
   async #bindMountBlocker(ctx, item, type) {
+    // Only host findings stream before daemon discovery. A leaf without a
+    // Docker client can still be cleaned through its parent daemon.
+    const streamingHost = this.options.streaming && ctx.env.kind === 'host';
     if (
-      ctx.env.kind === 'host' &&
       type === 'remove' &&
       (this.report.docker?.daemons?.some(
         (daemon) => daemon.env === ctx.env.id
       ) ||
-        this.options.streaming)
+        streamingHost)
     ) {
       const docker = new DockerCli(ctx.executor);
-      if (this.options.streaming && !(await docker.info())) {
+      if (streamingHost && !(await docker.info())) {
         return this.options.docker === true
           ? 'cannot verify running Docker bind mounts'
           : null;
@@ -835,6 +843,13 @@ export class Cleaner {
       selected,
       ctx.env.path
     );
+    const changed = await ctx.env.verifyChain?.();
+    if (changed) {
+      throw new Error(changed);
+    }
+    if (ctx.env.writableLayer?.desktop && !before) {
+      throw new Error('Docker Desktop VM writable blocks unavailable');
+    }
     await ctx.env.remove(selected);
     const after = await ctx.env.writableLayer?.allocatedBytes?.(
       selected,
@@ -845,7 +860,12 @@ export class Cleaner {
     }
     entry.status = 'removed';
     entry.deletedPaths.push(...selected);
-    entry.freedBytes += this.#freedBytes(ctx, entry, before, after, estimate);
+    if (ctx.env.writableLayer?.desktop && !after) {
+      entry.reason =
+        'Docker Desktop VM post-removal measurement unavailable, no bytes credited';
+    } else {
+      entry.freedBytes += this.#freedBytes(ctx, entry, before, after, estimate);
+    }
     await this.options.onProgress?.(entry);
   }
 
@@ -873,7 +893,7 @@ export class Cleaner {
     if (usage?.sizeUnknown) {
       return 'writable-layer size unknown';
     }
-    if (this.options.explicitAge) {
+    if (this.options.enforceAge) {
       const reason =
         unknownAge(usage, this.options) ??
         ctx.liveness.recentWrite(usage?.newestMtimeMs);
@@ -1197,6 +1217,7 @@ export async function clean(report, input = {}) {
   const audit = startAudit(input.command ?? 'clean', {
     dryRun: Boolean(options.dryRun),
     tier: options.tier,
+    activityWindowMs: inheritWindow(options, report).staleAgeMs,
     report,
     entries: [...(input.priorEntries ?? [])],
     filesystems: diskObservations.records,

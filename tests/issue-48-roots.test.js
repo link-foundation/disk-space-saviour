@@ -251,3 +251,61 @@ describe('issue 48: options', () => {
     expect(resolveOptions({}).containerRoots).toBe(null);
   });
 });
+
+itUnless(sandboxed)(
+  'limits temporary discovery to nested outputs at every level and honors exclusions',
+  async () => {
+    const root = tempRoot();
+    const tmp = join(root, 'tmp');
+    const output = projectFixture(join(tmp, 'a/b/c/d/e/f/g'), rule);
+    projectFixture(join(tmp, 'skip'), rule);
+    age(root, 2 * DAY_MS);
+    for (const kind of ['host', 'container']) {
+      const env = fixtureEnv(root);
+      env.kind = kind;
+      env.tmpDirs = async () => [tmp, tmp];
+      env.variables = async () => ({});
+      const options = resolveOptions({
+        tempProjects: true,
+        minSize: 0,
+        exclude: [join(tmp, 'skip')],
+      });
+      const items = await containerScanner(options, [])(env);
+      expect(items.map((i) => i.path)).toEqual([output]);
+      expect(env.scanScope.roots.length).toBe(1);
+      expect(
+        (await containerScanner({ ...options, maxDepth: 4 }, [])(env)).length
+      ).toBe(0);
+      expect(
+        (
+          await containerScanner(
+            { ...options, roots: [join(root, 'elsewhere')] },
+            []
+          )(env)
+        ).length
+      ).toBe(0);
+    }
+  }
+);
+
+it('deduplicates macOS temporary aliases in preset and explicit scopes', async () => {
+  const { resolveRoots } = await import('../src/env/roots.js');
+  const env = {
+    kind: 'host',
+    platform: 'darwin',
+    path: (await import('node:path')).posix,
+    realPath: async () => '/private/tmp',
+    exists: async () => true,
+  };
+  const dirs = ['/tmp', '/private/tmp'];
+  for (const roots of [null, dirs]) {
+    const result = await resolveRoots(
+      env,
+      { tempProjects: true, roots },
+      {},
+      [],
+      dirs
+    );
+    expect(result.roots).toEqual(['/private/tmp']);
+  }
+});

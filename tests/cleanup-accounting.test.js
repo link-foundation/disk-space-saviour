@@ -258,7 +258,7 @@ describe('capacity observation lifecycle', () => {
         });
         const cleaner = new Cleaner(
           { ...report, items: [item] },
-          resolveOptions({ env, docker: false, audit: false })
+          resolveOptions({ env, olderThan: 0, docker: false, audit: false })
         );
         const result = await cleaner.process(item);
         expect(result.status).toBe('removed');

@@ -1,4 +1,9 @@
 import {
+  MAC_STORAGE_RULES,
+  macDescription,
+  withinLibrary,
+} from '../rules/mac-storage.js';
+import {
   profileChecks,
   restrictedProfile,
   verifiedProfile,
@@ -47,6 +52,7 @@ export const GLOBAL_RULES = [
   ...MANAGER_RULES,
   ...TOOLCHAIN_CACHE_RULES,
   ...DOWNLOAD_RULES,
+  ...MAC_STORAGE_RULES,
   ...AGENT_STORAGE_RULES,
   ...TEMP_CLONE_RULES,
 ];
@@ -107,11 +113,7 @@ async function nativeAction(context, rule, base, paths) {
   }
   const native = rule.native;
   const removal = { type: 'remove', paths };
-  if (
-    !native ||
-    options.noNative ||
-    (options.explicitAge && options.staleAgeMs > 0 && !native.required)
-  ) {
+  if (!native || options.noNative || (options.enforceAge && !native.required)) {
     return { action: removal, blocker: null };
   }
   const init = native.init
@@ -364,6 +366,9 @@ async function buildItem(context, rule, base, group, homes) {
   const { env } = context;
   const paths = group.map((entry) => entry.path);
   rule = storageRule(env, rule, base, paths[0]);
+  if (rule.recognizeSafe) {
+    rule = { ...rule, description: await macDescription(env, rule, paths[0]) };
+  }
   const { action, blocker } = await nativeAction(context, rule, base, paths);
   const scope = rule.scope ?? 'home';
   const item = makeItem(env, {
@@ -535,10 +540,16 @@ async function expandPlanned(context, planned) {
 
 function selectedRules(options, rules) {
   if (options.safeOnly) {
-    rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
+    rules = rules.filter(
+      (rule) => rule.recognizeSafe || (rule.tier ?? 'safe') === 'safe'
+    );
   }
-  if (options.explicitAge && options.staleAgeMs > 0) {
-    rules = rules.map((rule) => ({ ...rule, mtime: true }));
+  if (options.enforceAge) {
+    rules = rules.map((rule) => ({
+      ...rule,
+      priority: Number(requiresMtime(rule)),
+      mtime: true,
+    }));
   }
   return rules;
 }
@@ -612,6 +623,12 @@ async function discover(context, rules, homes, tmpDirs, seen) {
       ) {
         continue;
       }
+      if (
+        rule.recognizeSafe &&
+        !(await withinLibrary(env, base.home, target))
+      ) {
+        continue;
+      }
       accepted.push(target);
       seen.add(target);
     }
@@ -655,7 +672,7 @@ async function measureBatch(context, entry) {
   const usages = await timed(context.timings, 'global:measure', () =>
     env.usageMany(batch, {
       mtime: requiresMtime(rule),
-      cache: !options.explicitAge,
+      cache: !options.enforceAge,
     })
   );
   for (const path of batch) {
@@ -688,7 +705,9 @@ async function buildFoundItems(context, found, homes) {
   const queue = found
     .map((entry) => ({ ...entry, offset: 0, measured: [] }))
     .sort(
-      (a, b) => Number(requiresMtime(a.rule)) - Number(requiresMtime(b.rule))
+      (a, b) =>
+        (a.rule.priority ?? Number(requiresMtime(a.rule))) -
+        (b.rule.priority ?? Number(requiresMtime(b.rule)))
     );
   while (queue.length) {
     const entry = queue.shift();

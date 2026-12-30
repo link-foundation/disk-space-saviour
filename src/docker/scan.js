@@ -397,6 +397,9 @@ class DockerScan {
       }
       return { status };
     }
+    if (/Docker Desktop/i.test(info.OperatingSystem ?? '')) {
+      record.desktop = true;
+    }
     const id = info.ID;
     if (this.seen.has(id)) {
       trace('daemon already scanned', id, 'via', record.env.id);
@@ -481,15 +484,17 @@ class DockerScan {
         reclaimableBytes: parseDockerSize(row.Reclaimable),
       })),
     });
-    this.result.items.push(
-      ...daemonItems(
-        daemon,
-        inventory,
-        df,
-        this.options,
-        await this.users(inventory)
-      )
-    );
+    if (!this.options.tempProjects) {
+      this.result.items.push(
+        ...daemonItems(
+          daemon,
+          inventory,
+          df,
+          this.options,
+          await this.users(inventory)
+        )
+      );
+    }
     if (this.options.includeVolumes) {
       this.result.volumes.push(
         ...(inventory.Volumes ?? [])
@@ -534,15 +539,14 @@ class DockerScan {
   }
 
   async containers(daemon, record, depth, inherited, all, inspected) {
-    if (record.env.kind === 'host') {
-      for (const ps of all.filter((row) => row.State === 'running')) {
-        for (const mount of inspected.get(ps.ID)?.Mounts ?? []) {
-          if (mount.Type === 'bind' && isHostBindSource(mount.Source)) {
-            this.result.bindMounts.push({
-              source: mount.Source,
-              containerId: ps.ID,
-            });
-          }
+    for (const ps of all.filter((row) => row.State === 'running')) {
+      for (const mount of inspected.get(ps.ID)?.Mounts ?? []) {
+        if (mount.Type === 'bind' && isHostBindSource(mount.Source)) {
+          this.result.bindMounts.push({
+            source: mount.Source,
+            containerId: ps.ID,
+            env: record.env.id,
+          });
         }
       }
     }
@@ -596,10 +600,16 @@ class DockerScan {
     }
     if (depth > this.options.dockerDepth) {
       entry.daemonProbe = { status: 'depth-limit' };
+      if (RUNNING.has(ps.State)) {
+        entry.skipReason = 'depth-limit';
+      }
       entry.note = `deeper than the Docker depth limit ${this.options.dockerDepth} (--depth)`;
       return;
     }
     if (STOPPED.has(ps.State)) {
+      if (this.options.tempProjects) {
+        return;
+      }
       this.result.items.push(
         await stoppedItem(daemon, ps, inspected, this.options)
       );
@@ -642,10 +652,11 @@ class DockerScan {
       kind: 'container',
     });
     env.writableLayer.inspected = inspected;
-    if (['darwin', 'win32'].includes(record.env.platform)) {
-      env.writableLayer.unsupported =
-        'Docker Desktop VM writable-layer measurement unsupported: client cannot verify Linux VM memory headroom or upperdir';
-    }
+    env.writableLayer.desktop = Boolean(
+      record.desktop ||
+      record.chain.some((link) => link.desktop) ||
+      ['darwin', 'win32'].includes(record.env.platform)
+    );
     const probe = await executor
       .run(['sh', '-c', 'true'], { timeoutMs: 30000 })
       .catch(() => ({ code: 1 }));
@@ -665,7 +676,15 @@ class DockerScan {
     }
     entry.env = env.id;
     entry.scanned = true;
-    const chain = [...record.chain, { containerId: ps.ID, name: entry.name }];
+    const chain = [
+      ...record.chain,
+      {
+        containerId: ps.ID,
+        name: entry.name,
+        daemonId: entry.daemon,
+        desktop: env.writableLayer.desktop,
+      },
+    ];
     const descriptor = {
       id: env.id,
       label,

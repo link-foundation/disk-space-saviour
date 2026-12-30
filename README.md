@@ -407,8 +407,7 @@ print completed findings marked `aborted`; incomplete findings remain blocked.
 The CLI exits 130 or 143 respectively. A second signal exits immediately.
 Library callers can pass an `AbortSignal` and an `onScanProgress` callback.
 
-Global caches run first, prioritizing rules that can use native sizing without
-recursive activity timestamps, and emit findings as each rule finishes. Non-interactive
+Global caches run first, retaining their usual sizing priority, and emit findings as each rule finishes. Non-interactive
 `clean` plans or deletes completed safe host caches while the remaining discovery
 continues. `emergency` does the same, checks actual free space after each deletion,
 and skips the remaining scan once the goal is met. Interactive runs show a plan
@@ -427,7 +426,7 @@ Each descendant directory's own mtime/ctime and identity is checked before reusi
 its listing, so a nested addition is visible even when an ancestor did not change.
 Unchanged directories avoid another listing; discovery still checks their metadata.
 Sizing uses bounded workers and `du -skx` when no recursive activity timestamp is
-needed. Sizes cached for up to an hour are labeled **estimated**, because changing
+needed. With the activity window disabled, sizes cached for up to an hour are labeled **estimated**, because changing
 an existing descendant need not update the candidate's directory mtime. Cleanup
 always bypasses that cache and rechecks processes, open files, Git, path boundaries
 and sizes. Safe cleanup also rechecks source activity. Explicit moderate cleanup
@@ -483,7 +482,7 @@ three kinds of Docker data:
   the tier totals match what `clean --tier … --yes` removes.
 - **Running containers** are never stopped, restarted or removed. They are
   scanned and cleaned from the inside through `docker exec`, with the same
-  rules and liveness checks as the host. An unreadable `/proc` probe is
+  rules and liveness checks as the host. Outside Desktop, an unreadable `/proc` probe is
   retried with a read-only root `docker exec --privileged` inspection. If
   this is denied or incomplete, cleanup stays blocked and names the
   unreadable processes. This also applies when dss runs inside a container
@@ -512,12 +511,21 @@ three kinds of Docker data:
 
 Each running container has a separate `daemonProbe` outcome for nested
 Docker. Shared daemons name the matched environment. An absent socket or
-missing CLI ends discovery normally. Failed probes and skipped running
+missing CLI ends that branch. A missing CLI or depth cutoff marks coverage partial. Failed probes and skipped running
 targets appear in coverage errors. DSS leaves those containers untouched.
 
-On macOS and Windows clients DSS cannot verify the Linux VM memory budget
-or upper directory. These paths have `sizeUnknown`, a `layerReason` and a
-blocker. A measured zero is distinct from unavailable attribution. When
+On Docker Desktop run `dss docker scan --recursive --depth 5 --safe-only --fresh --json > report.json`,
+then `dss clean --from report.json --tier safe --dry-run`. Review each level
+before replacing `--dry-run` with `--yes`. Raise the depth for deeper branches.
+Desktop uses ordinary exec without privileged retries. The top container
+exposes VM MemAvailable and its cgroup v2 memory.max and memory.current.
+Nested daemons use their own environment. Each needs 512 MiB headroom,
+readable mountinfo and a successful Docker diff (8 MiB, 100,000 entries
+and a 100,000-file candidate budget). Only an added root qualifies. Mixed
+trees, mounts and nested daemon storage are protected. DSS measures allocated
+blocks before and after removal, which does not imply that the VM disk
+image immediately shrinks. Unverifiable paths have `sizeUnknown`, a
+`layerReason` and a blocker. A measured zero is distinct from unavailable attribution. When
 only attribution is missing, `--min-size` uses the measured merged size
 (`totalBytes`). Candidates with no reliable bound (`totalSizeUnknown`)
 remain visible for inspection.
@@ -644,6 +652,18 @@ from narrow, incomplete, older-format or absent scans appears in `unverified`.
 Only observed gaps contribute to totals and `--create-issue`. Current and
 protected versions can be recognized even without a cleanup candidate.
 
+### Temporary workspaces
+
+Run `dss scan --temp-projects --safe-only --fresh --json > temp.json` and
+`dss clean --from temp.json --tier safe --dry-run`. Use
+`dss docker scan --recursive --temp-projects` for running containers only.
+The preset runs project rules to depth 12 (override with `--max-depth`)
+under the environment's temporary directories. On macOS the system alias
+`/tmp` resolves to `/private/tmp`. Explicit roots replace preset defaults,
+and exclusions and mount boundaries still apply. Review the reported roots
+and access failures. Only recognized outputs are candidates. The preset
+doesn't remove the workspace, its source, logs or reports.
+
 ### Scan coverage and age limits
 
 `--safe-only` skips higher-tier global rules and filters the final result
@@ -655,10 +675,17 @@ scope and retry guidance. A completed scanner loop can have partial coverage.
 Drive reports distinguish fixed global matches from project traversal and
 omit auxiliary macOS volumes from wider-search recommendations.
 
-An explicit `--older-than` checks descendant modification times during
+The default one-hour window and `--older-than 1h` both check descendant modification times during
 scanning and revalidation, including when using a saved plan. A fresh
 descendant keeps its cache. Commands that cannot enforce the window are
-held or replaced with checks on the individual paths.
+held or replaced with checks on the individual paths. This includes holding unfiltered image and stopped-container removal. Use `--older-than 0` to disable this window. Other safeguards still apply.
+
+The macOS report distinguishes VS Code agent SDK versions by provider,
+Notion pending updates, tree-sitter language-pack bundles and runtime files,
+and Music artwork. These are report-only. Older SDKs can still be pinned,
+pending ZIP files can be needed by an updater, and parsers may be needed
+offline. Music subscriptions and library data stay outside the artwork rule.
+Safe-only scans record the paths under `scope.recognized`.
 
 ### Reading blocked and shared space
 
