@@ -273,6 +273,7 @@ export interface EnvironmentDescriptor {
 }
 
 export interface ScanScope {
+  savedSelection?: boolean;
   systemAccess?: 'root' | 'non-root';
   recognized?: Array<{ path: string; rule: string }>;
   access?: {

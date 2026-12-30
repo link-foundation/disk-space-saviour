@@ -222,6 +222,14 @@ export async function revalidateReport(saved, input = {}) {
   );
   const selected = new Set((saved.items ?? []).map((item) => item.id));
   current.items = current.items.filter((item) => selected.has(item.id));
+  // A broad re-scan intersected with saved IDs cannot prove a rule was
+  // absent. Keep that restriction visible to usage and gap comparisons.
+  for (const env of current.environments) {
+    if (env.scope) {
+      env.scope.savedSelection = true;
+    }
+  }
+  current.coverage = scanCoverageSummary(current);
   current.totals = tierTotals(current.items);
   if (current.drives) {
     scanDrives(scannedEnvironment(current), current.drives, current.items);

@@ -414,7 +414,9 @@ export function issueBody(gapReport, meta = {}) {
   const platform = meta.platform ?? gapReport.platform ?? 'unknown';
   const lines = [
     '`dss gaps` found disk usage outside the recorded rules in the observed scope.',
-    `- Baseline age in seconds: ${Math.round(gapReport.scan.ageMs / 1000)}`,
+    Number.isFinite(gapReport.scan?.ageMs)
+      ? `- Baseline age in seconds: ${Math.round(gapReport.scan.ageMs / 1000)}`
+      : '- Baseline age unknown',
     '',
     `- dss version: ${version}`,
     `- platform: ${platform}`,

@@ -66,8 +66,11 @@ export function evidenceLimit(scan, target, threshold, roots) {
   if (walk?.denied?.count || walk?.partial) {
     return 'usage walk incomplete';
   }
-  const scope = scan.scope;
-  const searched = scope.roots.some((root) => {
+  return outsideScope(scan.scope, target);
+}
+
+function outsideScope(scope, target) {
+  const searched = scope.roots?.some((root) => {
     if (
       root.status !== 'searched' ||
       !isWithin(target, root.path, path.posix)
@@ -99,6 +102,9 @@ function baselineLimits(host, report, recognized, access, errors) {
   const limitations = [];
   if (!host || host.scanStatus !== 'complete' || report.aborted) {
     limitations.push('host scan missing or incomplete');
+  }
+  if (host?.scope?.savedSelection) {
+    limitations.push('limited to saved cleanup selection');
   }
   if (!recognized) {
     limitations.push('baseline lacks kept-version evidence');

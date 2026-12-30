@@ -541,10 +541,7 @@ class Cli {
     const report = await this.api.usage({
       baseline: values.baseline ?? values.from,
       roots: options.roots,
-      minSize: Math.min(
-        threshold,
-        values['min-size'] ? parseSize(values['min-size']) : threshold
-      ),
+      minSize: values['min-size'] ? parseSize(values['min-size']) : threshold,
       verbose: values.verbose,
       signal: options.signal,
       auditDir: options.auditDir,

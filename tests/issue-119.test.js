@@ -2,7 +2,7 @@ import { expect } from 'test-anywhere';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { usage } from '../src/usage.js';
-import { scan } from '../src/scan.js';
+import { scan, revalidateReport } from '../src/scan.js';
 import { buildGapReport } from '../src/gaps.js';
 import { runCli } from '../src/cli.js';
 import { fakeIo, fakeApi } from './helpers/doubles.js';
@@ -60,6 +60,15 @@ itUnless(sandboxed, notLinux)(
     const observed = await compare(baseline);
     expect(observed.scan.ageMs >= 0).toBe(true);
     expect(observed.gaps.map((g) => g.path)).toEqual([join(home, 'other')]);
+    const rebuilt = await revalidateReport(JSON.parse(JSON.stringify(narrow)), {
+      env,
+      minSize: 1,
+    });
+    const restricted = await compare(save('clean', 2, { report: rebuilt }));
+    expect(restricted.gaps.length).toBe(0);
+    expect(restricted.scan.limitations.join()).toContain(
+      'saved cleanup selection'
+    );
     full.environments[0].scanStatus = 'budget-exceeded';
     save('scan', 3, full);
     const incomplete = await compare();
