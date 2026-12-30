@@ -533,7 +533,7 @@ function scopeLines(env) {
 }
 
 function environmentStatusLines(env) {
-  const lines = [];
+  const lines = (env.notes ?? []).map((note) => `  ${env.label}: ${note}`);
   if (env.scope?.systemAccess === 'non-root') {
     lines.push(
       `  ${env.label}: non-root scan, system storage outside user access was not enumerated`

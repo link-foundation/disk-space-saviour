@@ -475,6 +475,10 @@ jobs:
         shell: bash
         run: bash scripts/run-with-budget-warning.sh 780 "Docker-in-Docker integration" bun run test:dind
 
+      - name: Verify a cold Homebrew system scan in a disposable container
+        shell: bash
+        run: bash experiments/homebrew-scan.sh
+
   # === DOCUMENTATION VALIDATION ===
   # Validate documentation files when docs change (hive-mind principle #12)
   validate-docs:
