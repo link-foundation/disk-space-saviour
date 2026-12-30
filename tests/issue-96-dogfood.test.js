@@ -84,6 +84,7 @@ describe('issue 96 cleanup previews', () => {
         const { api, cache, common, env, file } = fixture(root);
         const first = writeBlob(join(root, 'stale-one.dat'), 8 * 1024);
         const second = writeBlob(join(root, 'stale-two.dat'), 16 * 1024);
+        age(root, DAY_MS);
         env.openPaths = async () => new Set([file]);
         const originalScan = api.scan;
         api.scan = async (options) => {

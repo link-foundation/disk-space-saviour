@@ -34,6 +34,7 @@ describe('issue 14 missing caches and logs', () => {
     fixture(async (root, home, env) => {
       const target = join(home, '.opam/download-cache');
       writeBlob(join(target, 'blob'));
+      age(root, DAY_MS);
       env.currentHome = home;
       env.which = async (command) => command === 'opam';
       const report = await scan(

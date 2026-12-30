@@ -545,7 +545,11 @@ function selectedRules(options, rules) {
     );
   }
   if (options.enforceAge) {
-    rules = rules.map((rule) => ({ ...rule, mtime: true }));
+    rules = rules.map((rule) => ({
+      ...rule,
+      priority: Number(requiresMtime(rule)),
+      mtime: true,
+    }));
   }
   return rules;
 }
@@ -701,7 +705,9 @@ async function buildFoundItems(context, found, homes) {
   const queue = found
     .map((entry) => ({ ...entry, offset: 0, measured: [] }))
     .sort(
-      (a, b) => Number(requiresMtime(a.rule)) - Number(requiresMtime(b.rule))
+      (a, b) =>
+        (a.rule.priority ?? Number(requiresMtime(a.rule))) -
+        (b.rule.priority ?? Number(requiresMtime(b.rule)))
     );
   while (queue.length) {
     const entry = queue.shift();

@@ -172,6 +172,7 @@ describe('containers kept for investigation', () => {
       const dir = mkdtempSync(join(tmpdir(), 'dss-investigation-'));
       try {
         const audit = await clean(report, {
+          olderThan: 0,
           env,
           tier: 'moderate',
           only: ['docker-stopped-container'],
@@ -202,6 +203,7 @@ describe('containers kept for investigation', () => {
       const dir = mkdtempSync(join(tmpdir(), 'dss-investigation-'));
       try {
         const audit = await clean(report, {
+          olderThan: 0,
           env,
           tier: 'moderate',
           only: ['docker-stopped-container'],
@@ -236,6 +238,7 @@ describe('containers kept for investigation', () => {
       const dir = mkdtempSync(join(tmpdir(), 'dss-investigation-'));
       try {
         const audit = await clean(report, {
+          olderThan: 0,
           env,
           tier: 'moderate',
           only: ['docker-stopped-container'],
