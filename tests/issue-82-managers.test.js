@@ -72,7 +72,7 @@ describe('Pixi', () => {
       expect(install[0].requiresConfirmation).toBe('removePixi');
       expect(install[0].reason).toMatch(/reinstall Pixi/);
       expect(install[0].checks.searchPath).toBe(false);
-      expect(install[0].checks.mtime).toBe(false);
+      expect(install[0].checks.mtime).toBe(true);
     } finally {
       removeRoot(root);
     }
@@ -108,6 +108,7 @@ describe('Pixi', () => {
     try {
       const home = join(root, 'home');
       writeBlob(join(home, '.pixi', 'bin', 'pixi'), 0);
+      age(root, DAY_MS);
       const env = fixtureEnv(root);
       env.processes = async () => [
         { pid: 4242, name: 'pixi', command: 'pixi run app' },

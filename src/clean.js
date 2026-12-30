@@ -1197,6 +1197,7 @@ export async function clean(report, input = {}) {
   const audit = startAudit(input.command ?? 'clean', {
     dryRun: Boolean(options.dryRun),
     tier: options.tier,
+    activityWindowMs: inheritWindow(options, report).staleAgeMs,
     report,
     entries: [...(input.priorEntries ?? [])],
     filesystems: diskObservations.records,

@@ -409,6 +409,7 @@ describe('cleaning stopped containers', () => {
       const fake = world();
       const { env, report } = await scanWorld(fake, { dockerDepth: 3 });
       const audit = await clean(report, {
+        olderThan: 0,
         env,
         tier: 'moderate',
         audit: false,
@@ -428,6 +429,7 @@ describe('cleaning stopped containers', () => {
     const fake = world();
     const { env, report } = await scanWorld(fake, { dockerDepth: 3 });
     const audit = await clean(report, {
+      olderThan: 0,
       env,
       tier: 'moderate',
       only: ['docker'],
@@ -454,6 +456,7 @@ describe('cleaning stopped containers', () => {
       const { root, backupDir } = tempDirs();
       try {
         const audit = await clean(report, {
+          olderThan: 0,
           env,
           tier: 'moderate',
           only: ['docker-stopped-container'],
@@ -503,6 +506,7 @@ describe('cleaning stopped containers', () => {
       const { root, backupDir } = tempDirs();
       try {
         const audit = await clean(report, {
+          olderThan: 0,
           env,
           tier: 'moderate',
           only: ['docker-stopped-container'],
@@ -538,6 +542,7 @@ describe('cleaning stopped containers', () => {
       const asked = [];
       try {
         const audit = await clean(report, {
+          olderThan: 0,
           env,
           tier: 'moderate',
           only: ['docker-stopped-container'],
