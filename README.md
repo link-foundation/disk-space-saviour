@@ -17,7 +17,7 @@ container holding unpushed work. `dss` only touches regenerable data. It
 checks liveness and Git state again right before each deletion, and it never
 deletes anything unless you ask it to.
 
-Bun is the default runtime and package manager; Node.js is the fallback.
+Bun is the default runtime and package manager; Node.js 22.0.0 or newer is the fallback.
 Use the pinned Bun version from `.bun-version` for development and CI. See
 [the runtime and accounting policy](docs/bun-and-space-accounting.md) for Node
 fallback commands, lockfiles, publishing exceptions, and APFS limitations.

@@ -1,6 +1,6 @@
 # Bun defaults and trustworthy space accounting (#59–#61)
 
-Bun is the default runtime and package manager. Node.js is the fallback.
+Bun is the default runtime and package manager. Node.js 22.0.0 or newer is the fallback.
 The pinned version is in `.bun-version`; `packageManager` agrees with that pin.
 Default CI installs use `bun install --frozen-lockfile`, and CI runs the Bun
 test suite only, on Linux, macOS and Windows. Node.js and Deno are optional

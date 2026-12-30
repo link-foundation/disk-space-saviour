@@ -42,7 +42,7 @@ describe('Bun-first package manager policy (#59)', () => {
     expect(pkg.scripts.check).toContain('bun run lint');
     expect(pkg.scripts['check:node']).not.toContain('bun');
     expect(pkg.engines.bun).toBe(`>=${version}`);
-    expect(pkg.engines.node).toBe('>=20.0.0');
+    expect(pkg.engines.node).toBe('>=22.0.0');
   });
 
   itUnless(sandboxed)(
