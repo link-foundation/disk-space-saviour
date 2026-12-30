@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.43.0
+
+### Minor Changes
+
+- 5ceb0fd: Enforce the default activity window, discover temporary projects and macOS storage, and measure nested Docker caches.
+
 ## 0.42.0
 
 ### Minor Changes
