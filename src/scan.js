@@ -12,7 +12,7 @@ import {
   scanDrives,
   driveWarnings,
 } from './drives.js';
-import { ageRestriction } from './activity.js';
+import { ageRestriction, inheritWindow } from './activity.js';
 import { formatBytes } from './units.js';
 import {
   configureContainerHost,
@@ -170,15 +170,15 @@ function reportRescanScope(saved, input, inspectionChanged) {
       'ignoreUnreadable',
     ].map((name) => [name, saved.options?.[name]])
   );
-  if (saved.options?.explicitAge) {
-    scope.staleAge = saved.options.staleAge;
+  const window = inheritWindow(resolveOptions(), saved);
+  if (window.explicitAge) {
+    scope.staleAge = window.staleAgeMs;
   }
   if (inspectionChanged) {
     for (const name of [
       'only',
       'exclude',
       'minSize',
-      'staleAge',
       'inactive',
       'noNative',
       'journalKeep',

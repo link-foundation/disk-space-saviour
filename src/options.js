@@ -59,6 +59,13 @@ function toList(value) {
     .filter(Boolean);
 }
 
+function explicitAge(input) {
+  return (
+    input.explicitAge ??
+    (input.olderThan !== undefined || input.staleAge !== undefined)
+  );
+}
+
 function optionalList(value) {
   const entries = toList(value);
   return entries.length > 0 ? entries : null;
@@ -97,9 +104,7 @@ export function resolveOptions(input = {}) {
     maxDepth: Number(merged.maxDepth),
     dockerDepth: Number(merged.dockerDepth),
     staleAge,
-    explicitAge:
-      input.explicitAge ??
-      (input.olderThan !== undefined || input.staleAge !== undefined),
+    explicitAge: explicitAge(input),
     staleAgeMs: toMs(staleAge),
     inactiveMs: toMs(merged.inactive),
     investigationMaxAgeMs:

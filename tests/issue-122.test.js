@@ -121,3 +121,25 @@ itUnless(sandboxed)(
     expect(audit.entries[0].reason).toContain('modified');
   }
 );
+
+itUnless(sandboxed)(
+  'keeps the longer age window when rebuilding a JSON report from 0.41.1',
+  async () => {
+    const { env, root, options } = fixture();
+    age(root, 2 * DAY_MS);
+    const saved = JSON.parse(JSON.stringify(await scan(options)));
+    delete saved.options.explicitAge;
+    // In 0.41.1 the alias was only normalized in the numeric field.
+    saved.options.staleAge = '1h';
+    age(root, DAY_MS / 2);
+    const audit = await clean(saved, {
+      env,
+      dryRun: true,
+      audit: false,
+      minSize: 0,
+    });
+    expect(audit.plannedBytes).toBe(0);
+    expect(audit.report.options.staleAgeMs).toBe(DAY_MS);
+    expect(audit.report.items[0].blockers.join()).toContain('modified');
+  }
+);
