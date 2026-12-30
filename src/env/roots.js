@@ -56,7 +56,14 @@ export async function resolveRoots(env, options, overrides, homes, tmpDirs) {
     overrides.roots.forEach((root) => add(root, 'roots'));
   } else if (env.kind === 'container' && options.containerRoots) {
     options.containerRoots.forEach((root) => add(root, 'container-roots'));
-  } else if (env.kind !== 'container' && options.roots) {
+  } else if (options.tempProjects && !options.roots) {
+    for (const root of await temporaryRoots(env, tmpDirs)) {
+      add(root, 'tmp');
+    }
+  } else if (
+    (options.tempProjects || env.kind !== 'container') &&
+    options.roots
+  ) {
     options.roots.forEach((root) => add(root, 'roots'));
   } else {
     homes.forEach((root) => add(root, 'home'));
@@ -76,6 +83,29 @@ export async function resolveRoots(env, options, overrides, homes, tmpDirs) {
     ),
     entries,
   };
+}
+
+async function temporaryRoots(env, tmpDirs) {
+  const dirs = new Set(tmpDirs);
+  if (env.kind === 'container') {
+    const { TMPDIR } = await env.variables(['TMPDIR']);
+    if (TMPDIR && env.path.isAbsolute(TMPDIR)) {
+      dirs.add(TMPDIR);
+    }
+  }
+  const roots = new Set();
+  for (const dir of dirs) {
+    const root =
+      env.platform === 'darwin' &&
+      dir === '/tmp' &&
+      (await env.realPath(dir)) === '/private/tmp'
+        ? '/private/tmp'
+        : env.path.normalize(dir);
+    if (env.path.isAbsolute(root) && root !== env.path.parse(root).root) {
+      roots.add(root);
+    }
+  }
+  return roots;
 }
 
 async function classify(env, options, entries) {

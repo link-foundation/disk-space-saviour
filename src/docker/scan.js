@@ -481,15 +481,16 @@ class DockerScan {
         reclaimableBytes: parseDockerSize(row.Reclaimable),
       })),
     });
-    this.result.items.push(
-      ...daemonItems(
-        daemon,
-        inventory,
-        df,
-        this.options,
-        await this.users(inventory)
-      )
-    );
+    if (!this.options.tempProjects)
+      this.result.items.push(
+        ...daemonItems(
+          daemon,
+          inventory,
+          df,
+          this.options,
+          await this.users(inventory)
+        )
+      );
     if (this.options.includeVolumes) {
       this.result.volumes.push(
         ...(inventory.Volumes ?? [])
@@ -600,6 +601,7 @@ class DockerScan {
       return;
     }
     if (STOPPED.has(ps.State)) {
+      if (this.options.tempProjects) return;
       this.result.items.push(
         await stoppedItem(daemon, ps, inspected, this.options)
       );

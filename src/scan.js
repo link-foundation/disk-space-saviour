@@ -70,6 +70,7 @@ const reportEnvironments = new WeakMap();
 export const scannedEnvironment = (report) => reportEnvironments.get(report);
 const RESCAN_OPTIONS = new Set([
   'roots',
+  'tempProjects',
   'allDrives',
   'containerRoots',
   'scanners',
@@ -158,6 +159,7 @@ function reportRescanScope(saved, input, inspectionChanged) {
   const scope = Object.fromEntries(
     [
       'roots',
+      'tempProjects',
       'allDrives',
       'containerRoots',
       'scanners',
@@ -246,6 +248,17 @@ export { CONTAINER_ROOTS };
  * @param {{roots?: string[]|null}} [overrides]
  */
 export async function environmentContext(env, options, overrides = {}) {
+  if (options.tempProjects && env.platform === 'darwin') {
+    options = {
+      ...options,
+      exclude: [
+        ...options.exclude,
+        ...options.exclude
+          .filter((p) => /^\/tmp(?:\/|$)/.test(p))
+          .map((p) => '/private' + p),
+      ],
+    };
+  }
   await configureScanPolicy(env, {
     ...options,
     roots: requestedRoots(env, options, overrides),

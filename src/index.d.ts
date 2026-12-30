@@ -20,6 +20,8 @@ export interface ScanOptions {
   containerRoots?: string[] | string | null;
   /** Directory depth for project search. */
   maxDepth?: number;
+  /** Search temporary workspaces with project rules only. */
+  tempProjects?: boolean;
   /** Time budget per filesystem environment (`10m`; the `dss emergency` command uses `2m`); incomplete findings are kept. */
   scanBudget?: Duration;
   /** Persistent scan/index directory. Library default is false; CLI uses XDG state. */

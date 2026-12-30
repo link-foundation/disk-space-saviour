@@ -79,6 +79,7 @@ Scope:
                              or items inside a path or glob (repeat)
   --exclude PATH|GLOB        never touch matching paths (repeat)
   --safe-only                skip higher-tier global rules and report safe-tier items only
+  --temp-projects            search temporary workspaces for project outputs (depth 12)
   --only-root                scan only project rules under the supplied paths
                              (default also checks host locations and Docker)
   --scanner NAME             projects, global, versions, agents, system
@@ -212,6 +213,7 @@ const OPTIONS = {
   'allow-dirty-repos': { type: 'boolean' },
   'allow-dirty-container': { type: 'string', multiple: true },
   'safe-only': { type: 'boolean' },
+  'temp-projects': { type: 'boolean' },
   'only-root': { type: 'boolean' },
   'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
@@ -284,6 +286,7 @@ function jobsOf(values) {
  */
 export function toOptions(values, paths = []) {
   return {
+    tempProjects: values['temp-projects'],
     allDrives: values['all-drives'],
     roots: paths.length > 0 ? paths : null,
     containerRoots: values['container-root'],
@@ -657,7 +660,7 @@ class Cli {
         this.io.stderr(`Audit log: ${audit.file}`);
       }
       this.io.stderr(
-        values['only-root'] || values['all-drives']
+        options.tempProjects || values['only-root'] || values['all-drives']
           ? 'Preview these items with `dss clean --from FILE --tier safe --dry-run` using the scan audit file.'
           : 'Run `dss clean --tier safe` to see the plan, add --yes to delete.'
       );

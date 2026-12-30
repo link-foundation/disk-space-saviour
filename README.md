@@ -1092,3 +1092,15 @@ available space and its signed observed change on each affected filesystem.
 Use that observed change for actual capacity recovery; shared extents, snapshots
 and concurrent writes can make it differ from attributed cleanup. A material
 difference produces a warning. Dry runs report estimated projections only.
+
+### Temporary workspaces
+
+Run `dss scan --temp-projects --safe-only --fresh --json > temp.json` and
+`dss clean --from temp.json --tier safe --dry-run`. Use
+`dss docker scan --recursive --temp-projects` for running containers only.
+The preset runs project rules to depth 12 (override with `--max-depth`)
+under the environment's temporary directories. On macOS the system alias
+`/tmp` resolves to `/private/tmp`. Explicit roots replace preset defaults,
+and exclusions and mount boundaries still apply. Review the reported roots
+and access failures. Only recognized outputs are candidates. The preset
+doesn't remove the workspace, its source, logs or reports.
