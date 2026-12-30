@@ -65,7 +65,7 @@ itUnless(sandboxed)(
       ...options,
       only,
       noNative: false,
-      olderThan: undefined,
+      olderThan: 0,
     });
     expect(legacy.items.find((i) => i.rule === 'bun-cache').action.type).toBe(
       'command'
@@ -141,5 +141,34 @@ itUnless(sandboxed)(
     expect(audit.plannedBytes).toBe(0);
     expect(audit.report.options.staleAgeMs).toBe(DAY_MS);
     expect(audit.report.items[0].blockers.join()).toContain('modified');
+  }
+);
+
+itUnless(sandboxed)(
+  'applies the same default and explicit hour to one saved cache report',
+  async () => {
+    const { env, file, options, root } = fixture();
+    delete options.olderThan;
+    for (const oldParent of [false, true]) {
+      if (oldParent) {
+        age(root, 2 * DAY_MS);
+        writeBlob(file);
+      }
+      const report = await scan(options);
+      const saved = JSON.parse(JSON.stringify(report));
+      for (const olderThan of [undefined, '1h']) {
+        const audit = await clean(saved, {
+          env,
+          only: options.only,
+          olderThan,
+          audit: false,
+          dryRun: true,
+          minSize: 0,
+        });
+        expect(audit.plannedBytes).toBe(0);
+        expect(audit.report.items[0].blockers.join()).toContain('modified');
+      }
+      expect(report.items[0].checks.mtime).toBe(true);
+    }
   }
 );

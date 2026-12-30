@@ -498,7 +498,7 @@ export class Cleaner {
       ...item,
       paths,
       bytes: selectionBytes(usages, paths).bytes,
-      checks: this.options.explicitAge
+      checks: this.options.enforceAge
         ? { ...item.checks, mtime: true }
         : item.checks,
       newestMtimeMs: newest || item.newestMtimeMs,
@@ -873,7 +873,7 @@ export class Cleaner {
     if (usage?.sizeUnknown) {
       return 'writable-layer size unknown';
     }
-    if (this.options.explicitAge) {
+    if (this.options.enforceAge) {
       const reason =
         unknownAge(usage, this.options) ??
         ctx.liveness.recentWrite(usage?.newestMtimeMs);

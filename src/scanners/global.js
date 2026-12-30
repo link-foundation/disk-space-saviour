@@ -107,11 +107,7 @@ async function nativeAction(context, rule, base, paths) {
   }
   const native = rule.native;
   const removal = { type: 'remove', paths };
-  if (
-    !native ||
-    options.noNative ||
-    (options.explicitAge && options.staleAgeMs > 0 && !native.required)
-  ) {
+  if (!native || options.noNative || (options.enforceAge && !native.required)) {
     return { action: removal, blocker: null };
   }
   const init = native.init
@@ -537,7 +533,7 @@ function selectedRules(options, rules) {
   if (options.safeOnly) {
     rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
   }
-  if (options.explicitAge && options.staleAgeMs > 0) {
+  if (options.enforceAge) {
     rules = rules.map((rule) => ({ ...rule, mtime: true }));
   }
   return rules;
@@ -655,7 +651,7 @@ async function measureBatch(context, entry) {
   const usages = await timed(context.timings, 'global:measure', () =>
     env.usageMany(batch, {
       mtime: requiresMtime(rule),
-      cache: !options.explicitAge,
+      cache: !options.enforceAge,
     })
   );
   for (const path of batch) {

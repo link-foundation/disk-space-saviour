@@ -105,6 +105,7 @@ export function resolveOptions(input = {}) {
     dockerDepth: Number(merged.dockerDepth),
     staleAge,
     explicitAge: explicitAge(input),
+    enforceAge: toMs(staleAge) > 0,
     staleAgeMs: toMs(staleAge),
     inactiveMs: toMs(merged.inactive),
     investigationMaxAgeMs:

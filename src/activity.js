@@ -1,9 +1,9 @@
-/** An explicit activity window applies even to normally timestamp-free caches.
+/** The activity window applies even to normally timestamp-free caches.
  * A command can affect unmeasured paths or newly installed versions. Only
  * Docker's build prune carries its own time filter. */
 export function ageRestriction(item, options) {
   if (
-    !options.explicitAge ||
+    !options.enforceAge ||
     !options.staleAgeMs ||
     item.action?.type === 'none'
   ) {
@@ -24,7 +24,7 @@ export function ageRestriction(item, options) {
 }
 
 export function unknownAge(usage, options) {
-  return options.explicitAge &&
+  return options.enforceAge &&
     options.staleAgeMs > 0 &&
     (!usage?.newestMtimeMs || usage.errors || usage.estimated)
     ? 'cannot verify descendant modification times'
@@ -45,6 +45,7 @@ export function inheritWindow(options, report) {
     return {
       ...options,
       explicitAge: true,
+      enforceAge: true,
       staleAgeMs: Math.max(options.staleAgeMs, saved.staleAgeMs),
     };
   }

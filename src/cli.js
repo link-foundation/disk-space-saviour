@@ -83,7 +83,8 @@ Scope:
                              (default also checks host locations and Docker)
   --scanner NAME             projects, global, versions, agents, system
   --min-size SIZE            ignore smaller items (default 1M)
-  --older-than AGE           activity window, newer files are kept (1h)
+  --older-than AGE           keep fresh descendants (default 1h, 0 disables)
+                             hold commands unable to enforce the window
   --inactive AGE             idle time before agent scratch counts as abandoned (30d)
   --journal-keep SIZE        journald size to keep (512M)
   --ignore-unreadable        skip uncertainty from processes whose open files

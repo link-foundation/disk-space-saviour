@@ -655,10 +655,10 @@ scope and retry guidance. A completed scanner loop can have partial coverage.
 Drive reports distinguish fixed global matches from project traversal and
 omit auxiliary macOS volumes from wider-search recommendations.
 
-An explicit `--older-than` checks descendant modification times during
+The default one-hour window and `--older-than 1h` both check descendant modification times during
 scanning and revalidation, including when using a saved plan. A fresh
 descendant keeps its cache. Commands that cannot enforce the window are
-held or replaced with checks on the individual paths.
+held or replaced with checks on the individual paths. Use `--older-than 0` to disable this window. Other safeguards still apply.
 
 ### Reading blocked and shared space
 
