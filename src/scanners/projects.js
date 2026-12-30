@@ -352,7 +352,9 @@ async function rustItems(context, targetItem, rule) {
   const { env, liveness, options, now } = context;
   const items = scanItems(context);
   const semverPath = env.path.join(targetItem.path, 'semver-checks');
-  const semverUsage = await env.usage(semverPath, { cache: true });
+  const semverUsage = await env.usage(semverPath, {
+    cache: !options.explicitAge,
+  });
   if (semverUsage) {
     const semver = makeItem(env, {
       rule: 'cargo-semver-checks-cache',
@@ -456,7 +458,7 @@ async function projectMatches(context, matches, items) {
   const usages = await timed(context.timings, 'projects:measure', () =>
     context.env.usageMany(
       matches.map((match) => match.candidate.path),
-      { cache: true }
+      { cache: !context.options.explicitAge }
     )
   );
   for (const match of matches) {

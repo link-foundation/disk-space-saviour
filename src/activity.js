@@ -35,7 +35,13 @@ export function unknownAge(usage, options) {
 // grant consent. An explicit cleanup option always takes precedence.
 export function inheritWindow(options, report) {
   const saved = report.options;
-  if (!options.explicitAge && saved?.explicitAge && saved.staleAgeMs > 0) {
+  if (
+    !options.explicitAge &&
+    saved?.staleAgeMs > 0 &&
+    (saved.explicitAge ||
+      (saved.explicitAge === undefined &&
+        saved.staleAgeMs > options.staleAgeMs))
+  ) {
     return {
       ...options,
       explicitAge: true,

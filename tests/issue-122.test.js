@@ -99,3 +99,25 @@ itUnless(sandboxed, notLinux)(
     expect(items[0].blockers.join()).toContain('modified');
   }
 );
+
+itUnless(sandboxed)(
+  'holds an aggregate if a single member changed after sizing',
+  async () => {
+    const { env, options, root } = fixture();
+    const dir = join(env.currentHome, 'Library/Logs/DiagnosticReports');
+    writeBlob(join(dir, 'one'));
+    const changed = writeBlob(join(dir, 'two'));
+    age(root, 2 * DAY_MS);
+    const report = await scan({ ...options, only: ['user-crash-reports'] });
+    expect(report.items[0].paths.length).toBe(2);
+    writeBlob(changed);
+    const audit = await clean(report, {
+      env,
+      tier: 'moderate',
+      audit: false,
+      dryRun: true,
+    });
+    expect(audit.plannedBytes).toBe(0);
+    expect(audit.entries[0].reason).toContain('modified');
+  }
+);

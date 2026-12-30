@@ -26,7 +26,9 @@ itUnless(sandboxed)(
     age(root, 2 * DAY_MS);
     const order = [];
     const onScanProgress = ({ rule, remaining }) => {
-      if (rule === 'gh-run-log-cache') order.push(remaining);
+      if (rule === 'gh-run-log-cache') {
+        order.push(remaining);
+      }
     };
     SCANNERS.afterGlobal = async () => {
       order.push('projects');
