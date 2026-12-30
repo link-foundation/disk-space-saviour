@@ -108,11 +108,12 @@ itUnless(sandboxed)(
     ];
     const { items } = await scan(scanInput(env, [], { scanners: ['global'] }));
     expect(items.filter((i) => i.action.type === 'none').length).toBe(10);
-    expect(items.find((i) => i.path.endsWith('Qoder/Cache')).action.type).toBe(
-      'remove'
-    );
     expect(
-      items.find((i) => i.path.endsWith(history)).blockers.join()
+      items.find((i) => i.path === join(home, support, 'Qoder', 'Cache')).action
+        .type
+    ).toBe('remove');
+    expect(
+      items.find((i) => i.path === join(home, history)).blockers.join()
     ).toContain('busy');
     expect(
       items.find((i) => i.path.endsWith('completion')).blockers.join()
