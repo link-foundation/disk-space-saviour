@@ -1,3 +1,6 @@
+import { scanCoverageSummary } from './coverage.js';
+import { protectedStorage } from './rules/agent-storage.js';
+import { ageRestriction, inheritWindow, unknownAge } from './activity.js';
 /**
  * `clean(report, options) → AuditLog`: acts on the items of a report.
  *
@@ -221,7 +224,7 @@ export class Cleaner {
    */
   constructor(report, options) {
     this.report = report;
-    this.options = options;
+    this.options = inheritWindow(options, report);
     this.contexts = new Map();
     this.health = new HealthWatch(options.priorHealth);
     this.timings = options.timings ?? new PhaseTimer();
@@ -431,6 +434,14 @@ export class Cleaner {
 
   async #recheck(ctx, item) {
     const type = item.action?.type;
+    if (item.sizeUnknown && item.paths.length) {
+      return { reason: 'writable-layer size unknown' };
+    }
+    const restriction =
+      protectedStorage(item) ?? ageRestriction(item, this.options);
+    if (restriction) {
+      return { reason: restriction };
+    }
     if (type === 'docker-rm') {
       const git = await containerGitState(
         new DockerCli(ctx.executor),
@@ -469,6 +480,12 @@ export class Cleaner {
     }
     let paths = rechecked.paths;
     const usages = await ctx.env.usageMany(paths);
+    for (const target of paths) {
+      const reason = unknownAge(usages.get(target), this.options);
+      if (reason) {
+        return { reason };
+      }
+    }
     paths = paths.filter((target) => usages.get(target));
     if (paths.length === 0) {
       return { reason: 'nothing left to remove (already gone or rebuilt)' };
@@ -481,6 +498,9 @@ export class Cleaner {
       ...item,
       paths,
       bytes: selectionBytes(usages, paths).bytes,
+      checks: this.options.explicitAge
+        ? { ...item.checks, mtime: true }
+        : item.checks,
       newestMtimeMs: newest || item.newestMtimeMs,
       action: type === 'remove' ? { ...item.action, paths } : item.action,
     };
@@ -850,6 +870,17 @@ export class Cleaner {
   }
 
   #pathActivity(ctx, item, target, usage) {
+    if (usage?.sizeUnknown) {
+      return 'writable-layer size unknown';
+    }
+    if (this.options.explicitAge) {
+      const reason =
+        unknownAge(usage, this.options) ??
+        ctx.liveness.recentWrite(usage?.newestMtimeMs);
+      if (reason) {
+        return reason;
+      }
+    }
     return (
       item.checks?.perPath &&
       (ctx.liveness.openInside([target]) ??
@@ -1054,6 +1085,10 @@ export function wantedItems(report, options) {
     .filter((item) => options.docker !== false || !dockerItem(item, report))
     .filter((item) => !approved || approved.has(item.id))
     .map((item) => {
+      // Older reports predate the remote-copy safeguard.
+      if (item.rule === 'gh-run-log-cache') {
+        return { ...item, requiresConfirmation: 'removeRunLogs' };
+      }
       if (item.action?.type === 'docker-rm') {
         return containerConsent(item, options);
       }
@@ -1124,6 +1159,7 @@ export const CONFIRMATION_FLAGS = [
   'removeJetbrainsToolboxApps',
   'removeSteamData',
   'removePythonPackages',
+  'removeRunLogs',
   'removePixi',
   'removeHomebrew',
   'cleanShellConfig',
@@ -1251,6 +1287,7 @@ export async function finishAudit(audit, report, options) {
   audit.environments = environmentTotals(report, audit.entries);
   // What the run had to leave, grouped by the condition that frees it.
   audit.blocked = report.totals?.blocked ?? null;
+  audit.coverage = scanCoverageSummary(report);
   // Scanners an incomplete scan never reached contribute no items at all.
   audit.incomplete = (report.environments ?? [])
     .filter(

@@ -3,7 +3,7 @@ import { scanItems } from '../env/scope.js';
  * System reclaimers that only the owning tool can clean correctly:
  * journald archives (`journalctl --vacuum-size`), disabled snap revisions
  * (`snap remove --revision`) and Homebrew's old versions and downloads
- * (`brew cleanup`). Plain cache directories live in ../rules/other.js.
+ * (estimate withheld because probing can update metadata). Plain cache directories live in ../rules/other.js.
  */
 
 import { block, makeItem } from '../items.js';
@@ -137,25 +137,12 @@ async function brewItems(context, isRoot) {
   if (isRoot || !(await env.which('brew'))) {
     return [];
   }
-  const result = await env.run(['brew', 'cleanup', '--dry-run']);
-  const bytes = result.code === 0 ? parseBrewCleanup(result.stdout) : 0;
-  if (bytes === 0) {
-    return [];
-  }
-  const prefix = (await env.run(['brew', '--prefix'])).stdout.trim();
-  const item = makeItem(env, {
-    rule: 'brew-cleanup',
-    kind: 'package',
-    ecosystem: 'system',
-    description: 'Homebrew outdated versions and stale downloads',
-    path: prefix || 'brew',
-    bytes,
-    tier: 'moderate',
-    reason: 'Homebrew may remove old kegs and unneeded dependencies',
-    action: { type: 'command', argv: ['brew', 'cleanup'], measure: [] },
-    checks: { busy: ['brew'], cwd: null, mtime: false },
-  });
-  return [await withBusy(context, item)];
+  // Even dry runs may initialise the Homebrew API cache.
+  env.scanNotes ??= [];
+  env.scanNotes.push(
+    'Homebrew cleanup estimate unavailable offline. Skipped brew probes to avoid downloading metadata.'
+  );
+  return [];
 }
 
 /**

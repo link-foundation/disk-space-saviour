@@ -43,7 +43,7 @@ const USAGE_MANY_SCRIPT = `for t in "$@"; do
   [ -e "$t" ] || [ -L "$t" ] || continue
   printf '${RECORD}%s\\n' "$t"
   du -skx -- "$t" 2>/dev/null | cut -f1
-  find "$t" -xdev ! -type d -exec stat -c %Y {} + 2>/dev/null | awk 'BEGIN{m=0;n=0}{n++; if ($1>m) m=$1} END{print n, m}'
+  { find "$t" -xdev ! -type d -exec stat -c %Y {} + 2>/dev/null || echo failed; } | awk 'BEGIN{m=0;n=0} /failed/{bad=1;next} {n++; if ($1>m) m=$1} END{print n, m, bad+0}'
   stat -c %Y -- "$t"
   echo links
   ${LINKS_SCRIPT}
@@ -125,11 +125,14 @@ function splitRecords(output) {
 function parseUsage(body) {
   const [head, links = ''] = body.split('\nlinks\n');
   const [kib, counts = '', rootMtime] = head.trim().split('\n');
-  const [files, newest] = counts.trim().split(/\s+/).map(Number);
+  const [files, newest, failed] = counts.trim().split(/\s+/).map(Number);
   const bytes = Number(kib) * 1024;
   const newestSeconds = files > 0 ? newest : Number(rootMtime);
   return withLinkAccounting(
-    usageFields(bytes, files, newestSeconds),
+    {
+      ...usageFields(bytes, files, newestSeconds),
+      ...(failed ? { errors: 1 } : {}),
+    },
     parseLinks(links)
   );
 }

@@ -78,6 +78,7 @@ Scope:
   --only NAME|ID|PATH        only these ecosystems, rules, kinds, item ids,
                              or items inside a path or glob (repeat)
   --exclude PATH|GLOB        never touch matching paths (repeat)
+  --safe-only                skip higher-tier global rules and report safe-tier items only
   --only-root                scan only project rules under the supplied paths
                              (default also checks host locations and Docker)
   --scanner NAME             projects, global, versions, agents, system
@@ -108,6 +109,7 @@ Consent:
   --remove-steam-data         allow removing Steam client data and launcher
                              links (games and saves are lost)
   --remove-python-packages    allow removing globally installed pip packages
+  --remove-run-logs           allow deleting potentially unique GitHub log ZIPs
   --remove-pixi               allow removing the Pixi installation (~/.pixi)
   --remove-homebrew           allow removing the Homebrew prefix; run the
                               official uninstall script first when possible
@@ -132,6 +134,7 @@ Configuration:
   stay CLI-only; \`dss options\` lists every configurable option.
 
 Gaps:
+  --baseline FILE            gaps/usage: compare with a specific scan or audit JSON
   --gap-min-size SIZE        report unrecognised usage at least SIZE
                              (default 100M)
   --create-issue             file a redacted issue for the gaps in the dss
@@ -174,6 +177,7 @@ const OPTIONS = {
   scanner: { type: 'string', multiple: true },
   'min-size': { type: 'string' },
   'gap-min-size': { type: 'string' },
+  baseline: { type: 'string' },
   repair: { type: 'boolean' },
   'restore-from': { type: 'string' },
   mirror: { type: 'string' },
@@ -195,6 +199,7 @@ const OPTIONS = {
   'remove-jetbrains-toolbox-apps': { type: 'boolean' },
   'remove-steam-data': { type: 'boolean' },
   'remove-python-packages': { type: 'boolean' },
+  'remove-run-logs': { type: 'boolean' },
   'remove-pixi': { type: 'boolean' },
   'remove-homebrew': { type: 'boolean' },
   'clean-shell-config': { type: 'boolean' },
@@ -205,6 +210,7 @@ const OPTIONS = {
   'include-volumes': { type: 'boolean' },
   'allow-dirty-repos': { type: 'boolean' },
   'allow-dirty-container': { type: 'string', multiple: true },
+  'safe-only': { type: 'boolean' },
   'only-root': { type: 'boolean' },
   'ignore-unreadable': { type: 'boolean' },
   'no-native': { type: 'boolean' },
@@ -285,6 +291,7 @@ export function toOptions(values, paths = []) {
     containers: values.container,
     maxDepth: integer(values['max-depth'], '--max-depth'),
     scanBudget: values['scan-budget'],
+    safeOnly: values['safe-only'],
     only: values.only,
     exclude: values.exclude,
     scanners: values.scanner,
@@ -302,6 +309,7 @@ export function toOptions(values, paths = []) {
     removeJetbrainsToolboxApps: values['remove-jetbrains-toolbox-apps'],
     removeSteamData: values['remove-steam-data'],
     removePythonPackages: values['remove-python-packages'],
+    removeRunLogs: values['remove-run-logs'],
     removePixi: values['remove-pixi'],
     removeHomebrew: values['remove-homebrew'],
     cleanShellConfig: values['clean-shell-config'],
@@ -471,6 +479,7 @@ class Cli {
 
   async usage(options, values) {
     const report = await this.api.usage({
+      baseline: values.baseline ?? values.from,
       roots: options.roots,
       allDrives: options.allDrives,
       // Without --min-size the tree shows directories of 1% of a root.
@@ -530,8 +539,9 @@ class Cli {
       }
     }
     const report = await this.api.usage({
+      baseline: values.baseline ?? values.from,
       roots: options.roots,
-      minSize: values['min-size'] ? parseSize(values['min-size']) : undefined,
+      minSize: values['min-size'] ? parseSize(values['min-size']) : threshold,
       verbose: values.verbose,
       signal: options.signal,
       auditDir: options.auditDir,
@@ -543,7 +553,12 @@ class Cli {
     });
     const gapReport = buildGapReport(report, { threshold });
     this.print(values, gapReport);
-    if (values['create-issue']) {
+    if (gapReport.unverified.length) {
+      this.io.stderr(
+        `${gapReport.unverified.length} unverified paths excluded from gaps and issue reporting. Use --baseline FILE with a complete scan.`
+      );
+    }
+    if (values['create-issue'] && gapReport.gaps.length) {
       await this.reportGaps(gapReport, values, options);
     }
     return 0;
@@ -935,7 +950,7 @@ export async function runCli(argv, deps = {}) {
     }
     options.onScanProgress = (progress) =>
       io.stderr(
-        `[scan] ${progress.env}: ${progress.scanner}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`
+        `[scan] ${progress.env}: ${progress.scanner}${ruleProgress(progress)}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`
       );
     return await dispatch(
       new Cli(io, deps.api ?? API),
@@ -951,4 +966,13 @@ export async function runCli(argv, deps = {}) {
     }
     return 1;
   }
+}
+
+function ruleProgress({ rule, phase, remaining }) {
+  if (!rule) {
+    return '';
+  }
+  const count =
+    remaining === undefined ? '' : ` (${remaining} paths remaining)`;
+  return ` ${phase} ${rule}${count}`;
 }

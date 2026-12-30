@@ -118,6 +118,7 @@ describe('issue 42 discovery and reuse', () => {
     async () => {
       const root = tempRoot();
       const env = fixtureEnv(root);
+      env.jobs = 4; // Exercise a bounded pool independently of host core count.
       let active = 0,
         peak = 0;
       const visited = [];

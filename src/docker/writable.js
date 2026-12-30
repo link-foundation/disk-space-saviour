@@ -30,6 +30,7 @@ export function resetWritableLayers(executor) {
 /** Overlay without an authoritative upper layer must never count merged bytes. */
 export class UnknownWritableLayer {
   source = 'unknown-overlay';
+  reason = 'overlay writable layer unavailable';
   measure(env, usages) {
     return Promise.resolve(
       new Map(
@@ -39,7 +40,7 @@ export class UnknownWritableLayer {
             target,
             {
               ...usage,
-              totalBytes: usage.bytes,
+              totalBytes: usage.allocatedBytes ?? usage.bytes,
               bytes: 0,
               imageBytes: 0,
               sizeUnknown: true,
@@ -66,10 +67,16 @@ export class WritableLayer {
           this.id,
           '(one storage snapshot; concurrency 1)'
         );
+        this.source = 'unknown';
+        if (this.unsupported) {
+          this.reason = this.unsupported;
+          return { diff: null, container: this.inspected };
+        }
         const container =
           this.inspected ??
           (await this.docker.inspect([this.id]).catch(() => []))[0];
         if (!container) {
+          this.reason = 'container inspection unavailable';
           return { diff: null, container };
         }
         const { upperdir, source } = await this.upperdir(container);
@@ -84,6 +91,7 @@ export class WritableLayer {
           }
         }
         if (candidateFiles > 100000) {
+          this.reason = 'candidate count exceeds the 100000 file safety limit';
           trace(
             'skipping docker diff: candidate file budget exceeds 100000',
             this.id
@@ -91,13 +99,17 @@ export class WritableLayer {
           return { diff: null, container };
         }
         const diff = await this.docker.diff(this.id);
+        if (diff === null) {
+          this.reason =
+            'upperdir unavailable and bounded Docker diff unavailable (requires verified memory headroom of at least 512 MiB)';
+        }
+        if (diff?.split('\n').length > 100000) {
+          this.reason = 'Docker diff exceeds the 100000 entry safety limit';
+          return { diff: null, container };
+        }
         this.source = diff === null ? 'unknown' : 'docker-diff';
         trace('finished measuring container', this.id);
-        // Bound the retained change set; unknown is safer than a partial result.
-        return {
-          diff: diff?.split('\n').length > 100000 ? null : diff,
-          container,
-        };
+        return { diff, container };
       };
       this.snapshotPromise = measurementQueue.then(acquire, acquire);
       measurementQueue = this.snapshotPromise.then(
@@ -193,7 +205,7 @@ export class WritableLayer {
       if (mounts.some((mount) => isWithin(target, mount, env.path))) {
         result.set(target, {
           ...usage,
-          totalBytes: usage.bytes,
+          totalBytes: usage.allocatedBytes ?? usage.bytes,
           imageBytes: 0,
         });
         continue;
@@ -225,7 +237,7 @@ export class WritableLayer {
         ...plain,
         bytes,
         allocatedBytes: bytes,
-        totalBytes: usage.bytes,
+        totalBytes: usage.allocatedBytes ?? usage.bytes,
         imageBytes: known ? Math.max(0, usage.bytes - bytes) : 0,
         sizeUnknown: !known,
         imageRef: container.Config?.Image ?? container.Image ?? null,
@@ -256,7 +268,7 @@ export class WritableLayer {
           target,
           {
             ...usage,
-            totalBytes: usage.bytes,
+            totalBytes: usage.allocatedBytes ?? usage.bytes,
             bytes: 0,
             imageBytes: 0,
             sizeUnknown: true,

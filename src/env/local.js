@@ -259,9 +259,18 @@ export class LocalEnv {
     this.accessErrors ??= new Map();
     const advice =
       this.platform === 'darwin' && /Safari|WebKit/.test(target)
-        ? 'Grant Full Disk Access to the terminal running dss.'
+        ? 'OS protection may remain even with Full Disk Access.'
         : 'Check read and directory search permissions or scan as the owner.';
+    const rules = new Set(this.accessErrors.get(target)?.rules ?? []);
+    if (this.ruleProgress?.rule) {
+      rules.add(this.ruleProgress.rule);
+    } else if (this.matchingRules) {
+      for (const id of this.matchingRules(target)) {
+        rules.add(id);
+      }
+    }
     this.accessErrors.set(target, {
+      ...(rules.size ? { rules: [...rules] } : {}),
       path: target,
       code: error.code,
       category: 'permission-denied',
@@ -304,6 +313,7 @@ export class LocalEnv {
         `Skipped ${foreign.size} ${foreign.size === 1 ? 'directory' : 'directories'} because this user lacks access (for example ${example}). Scan as the owner to inspect these directories.`
       );
     }
+    this.skippedPrivate = foreign.size;
     return { errors, notes };
   }
 

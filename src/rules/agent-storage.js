@@ -51,13 +51,86 @@ export const AGENT_STORAGE_RULES = [
     'apps'
   ),
   {
-    id: 'formal-ai-cache',
-    ecosystem: 'agents',
-    description: 'formal-ai datasets and ephemeral caches',
-    paths: ['~/.cache/formal-ai', '~/Library/Caches/formal-ai'],
-    directoryOnly: true,
+    ...state('formal-ai-cache', 'formal-ai storage', [
+      '~/.cache/formal-ai/*',
+      '~/Library/Caches/formal-ai/*',
+    ]),
+    busy: ['formal-ai', 'codex'],
     mtime: true,
-    busy: ['formal-ai'],
+    reason:
+      'Report only. Dataset provenance and exclusive ownership are unverified. Agent homes can contain credentials, transcripts, logs and daemon state.',
+  },
+  {
+    ...state(
+      'codex-thread-history',
+      'Codex thread history and SQLite sidecars',
+      ['~/.codex/thread_history*.sqlite*']
+    ),
+    busy: ['codex'],
+    mtime: true,
+    reason:
+      'Report only. Live or offline conversation history and transaction files must stay together.',
+  },
+  {
+    ...state(
+      'meta-sovereign-store',
+      'Meta Sovereign primary state, media and logs',
+      ['~/Library/Application Support/Meta Sovereign/store/*'],
+      'apps'
+    ),
+    excludeNames: ['runtime'],
+    busy: ['Meta Sovereign'],
+    mtime: true,
+    reason:
+      'Report only. Requires application verification or manual review. A PID in a snapshot name cannot establish abandonment.',
+  },
+  {
+    ...state(
+      'qoder-shared-index',
+      'Qoder shared client index',
+      ['~/Library/Application Support/Qoder/SharedClientCache/index/*'],
+      'apps'
+    ),
+    busy: ['Qoder'],
+    mtime: true,
+    reason:
+      'Report only. Rebuildability of this index and version has not been established.',
+  },
+  {
+    ...state(
+      'qoder-shared-cache',
+      'Qoder shared client cache',
+      ['~/Library/Application Support/Qoder/SharedClientCache/cache'],
+      'apps'
+    ),
+    busy: ['Qoder'],
+    mtime: true,
+    reason:
+      'Report only. Shared client cache contents and recovery are unverified.',
+  },
+  {
+    ...state(
+      'zoom-cef-components',
+      'Zoom CEF component archive cache',
+      ['~/Library/Caches/us.zoom.xos/ZoomCefWebView/component_crx_cache'],
+      'apps'
+    ),
+    busy: ['zoom', 'zoom.us', 'ZoomCefWebView'],
+    mtime: true,
+    reason:
+      'Report only. Component availability for this installed version is unverified.',
+  },
+  {
+    ...state(
+      'corepack-store',
+      'Corepack package manager store',
+      ['~/.cache/node/corepack/v1', '{COREPACK_HOME}/v1'],
+      'node'
+    ),
+    busy: ['corepack', 'pnpm', 'yarn', 'node'],
+    mtime: true,
+    reason:
+      'Report only. Offline pins, shared links and package manager references cannot be ruled out.',
   },
   {
     id: 'archive-public-sessions-cache',
@@ -147,3 +220,61 @@ export const AGENT_STORAGE_RULES = [
     busy: ['WallpaperAgent'],
   },
 ];
+
+// Also protect legacy reports and overlapping project rules (for instance
+// a node_modules directory inside an offline agent home).
+export function protectedStorage(item) {
+  if (item.rule === 'formal-ai-cache') {
+    return 'formal-ai storage requires manual review';
+  }
+  return item.paths?.some((target) => protectedPath(target))
+    ? 'protected application or package manager state'
+    : null;
+}
+
+function protectedPath(target) {
+  const path = target.replaceAll('\\', '/');
+  return (
+    /\/(?:\.cache|Library\/Caches)\/formal-ai(?:\/|$)/i.test(path) ||
+    /\/(?:\.hive-native|\.bun\/hive-mind-cli-versions|node\/corepack|Qoder\/SharedClientCache|ZoomCefWebView\/component_crx_cache)(?:\/|$)/i.test(
+      path
+    ) ||
+    /\/\.codex\/thread_history[^/]*\.sqlite/i.test(path) ||
+    /\/Meta Sovereign\/store(?:$|\/(?!runtime\/releases\/))/i.test(path)
+  );
+}
+
+export function storageRule(env, rule, base, target) {
+  const name = env.path.basename(target);
+  if (rule.id === 'formal-ai-cache') {
+    let description = 'formal-ai unknown artifact';
+    if (name === 'ephemeral') {
+      description = 'formal-ai isolated agent homes and history';
+    }
+    if (/^(wikidata|wiktionary)(-[a-z]+)?$/.test(name)) {
+      description = `formal-ai dataset ${name}`;
+    }
+    return { ...rule, description };
+  }
+  if (rule.id === 'meta-sovereign-store' && name.startsWith('.snapshot-db-')) {
+    return { ...rule, description: 'Meta Sovereign database snapshot' };
+  }
+  if (
+    rule.id === 'bun-cache' &&
+    (target !== env.path.join(base.home, '.bun/install/cache') ||
+      (env.vars.BUN_INSTALL &&
+        env.path.normalize(env.vars.BUN_INSTALL) !==
+          env.path.join(base.home, '.bun')))
+  ) {
+    return {
+      ...rule,
+      reportOnly: true,
+      tier: 'moderate',
+      mtime: true,
+      description: 'Alternate Bun install cache',
+      reason:
+        'Report only. Cannot verify installed references, hard links or offline pins for a different Bun root.',
+    };
+  }
+  return rule;
+}

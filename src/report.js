@@ -1,3 +1,4 @@
+import { coverageLines } from './coverage.js';
 /**
  * Human-readable rendering of scan reports and audit logs. The JSON forms
  * (`--json`) are the report and audit objects themselves.
@@ -64,8 +65,11 @@ export function driveLines(report) {
       ? `${formatBytes(disk.total ?? disk.used + disk.free)} total, ${formatBytes(disk.used)} used (${percentUsed(disk)}%), ${formatBytes(disk.free)} free`
       : 'capacity unavailable';
     const estimate = driveEstimate(drive);
+    const scope = drive.fixedLocations
+      ? `, global matches ${drive.fixedLocations}, projects ${drive.projectStatus}`
+      : '';
     lines.push(
-      `${drive.source} at ${drive.path} (${drive.status}${drive.readonly ? ', read-only' : ''}): ${capacity}${estimate ? `, ${estimate}` : ''}`
+      `${drive.source} at ${drive.path} (${drive.status}${scope}${drive.readonly ? ', read-only' : ''}): ${capacity}${estimate ? `, ${estimate}` : ''}`
     );
   }
   return lines;
@@ -79,13 +83,19 @@ function itemLocation(item) {
   return item.description;
 }
 
+function visibleSize(item) {
+  return item.totalSizeUnknown || !Number.isFinite(item.totalBytes)
+    ? 'total size unknown'
+    : `${formatBytes(item.totalBytes)} visible`;
+}
+
 function itemLine(item, showEnv) {
   const env = showEnv ? `[${item.envLabel}] ` : '';
   const confirm = item.requiresConfirmation
     ? `  (needs ${consentFlag(item)})`
     : '';
   const storage = item.sizeUnknown
-    ? `  (${formatBytes(item.totalBytes ?? 0)} visible; may be in an image layer; freeable bytes unknown, excluded from totals)`
+    ? `  (${visibleSize(item)}; may be in an image layer; freeable bytes unknown, excluded from totals)`
     : item.imageBytes
       ? `  (${formatBytes(item.imageBytes)} in image${item.imageRef ? ` ${item.imageRef}` : ''}; 0 B of that data freeable now; remove the stopped container and unused image after the task completes)`
       : '';
@@ -254,6 +264,29 @@ function endedLine(owner) {
     parts.push(`task ${owner.taskUrl}`);
   }
   return parts.join(', ');
+}
+
+function probeDescription({ daemonProbe: probe }) {
+  return probe.matchedEnv
+    ? `${probe.status} of ${probe.matchedEnv} (${probe.id})`
+    : probe.status;
+}
+
+function dockerCoverageLines(docker) {
+  if (!docker?.containers?.length) {
+    return [];
+  }
+  const lines = docker.skipped
+    ? [`  Docker: ${docker.skipped} running targets skipped (partial coverage)`]
+    : [];
+  for (const entry of docker.containers) {
+    if (entry.daemonProbe && entry.state === 'running') {
+      lines.push(
+        `  ${entry.name}: ${entry.note ?? 'filesystem scanned'}, nested Docker: ${probeDescription(entry)}`
+      );
+    }
+  }
+  return lines;
 }
 
 function containerLines(container, stoppedItems) {
@@ -510,7 +543,15 @@ function scopeLines(env) {
 }
 
 function environmentStatusLines(env) {
-  const lines = [];
+  const lines = (env.notes ?? []).map((note) => `  ${env.label}: ${note}`);
+  if (env.scope?.systemAccess === 'non-root') {
+    lines.push(
+      `  ${env.label}: non-root scan, system storage outside user access was not enumerated`
+    );
+  }
+  if (env.layerReason) {
+    lines.push(`  ${env.label}: ${env.layerReason}`);
+  }
   if (env.layerSource) {
     lines.push(`  ${env.label}: layer source ${env.layerSource}`);
   }
@@ -541,6 +582,8 @@ export function formatScanDiagnostics(report, options = {}) {
   const limit = blockedLimit(report, options.verbose);
   const lines = [
     ...driveLines(report),
+    ...dockerCoverageLines(report.docker),
+    ...coverageLines(report.coverage),
     ...swapLines(report.environments[0]?.swap, report.host?.platform),
     ...report.environments.flatMap(environmentStatusLines),
     ...(report.notes ?? []).map((note) => `  ${note}`),
@@ -573,6 +616,8 @@ export function formatReport(report, options = {}) {
     `disk-space-saviour scan of ${host.label} in ${(report.durationMs / 1000).toFixed(1)}s (report only, nothing was deleted)`,
     ...(report.drives?.length ? [] : [formatDisk(host.disk)]),
     ...driveLines(report),
+    ...dockerCoverageLines(report.docker),
+    ...coverageLines(report.coverage),
   ];
   lines.push(...swapLines(host.swap, report.host?.platform));
   lines.push(...conditionsWarningLines(report.totals?.blocked));
@@ -757,7 +802,7 @@ function filesystemLines(filesystems = []) {
 export function incompleteScanLines(incomplete) {
   return (incomplete ?? []).map(
     (env) =>
-      `WARNING: the scan of ${env.label} behind this plan stopped early (${env.status}), so items it did not reach were not considered; rerun with a larger --scan-budget (for example --scan-budget 30m).`
+      `WARNING: the scan of ${env.label} behind this plan stopped early (${env.status}), so items it did not reach were not considered. ${env.status === 'budget-exceeded' ? 'Rerun with a larger --scan-budget (for example --scan-budget 30m).' : 'Check scan errors before retrying.'}`
   );
 }
 
@@ -803,7 +848,10 @@ export function formatAudit(audit, options = {}) {
       : `Freed ${formatBytes(audit.freedBytes)}${audit.freedEstimated || audit.entries.some((entry) => entry.freedEstimated) ? ' (estimated)' : ''}`
   );
   lines.push(...filesystemLines(audit.filesystems));
-  lines.push(...incompleteScanLines(audit.incomplete));
+  lines.push(
+    ...coverageLines(audit.coverage),
+    ...incompleteScanLines(audit.incomplete)
+  );
   const conditions = conditionsWarning(audit.blocked);
   if (conditions) {
     lines.push(

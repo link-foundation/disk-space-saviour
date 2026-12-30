@@ -182,18 +182,26 @@ export class DockerCli {
    * @returns {Promise<object|null>}
    */
   async info() {
+    return (await this.probeInfo()).info ?? null;
+  }
+
+  // Never copy daemon stderr (socket URLs may include credentials).
+  async probeInfo() {
     const result = await this.run(['info', '--format', '{{json .}}'], {
       timeoutMs: 30000,
     });
     if (result.code !== 0) {
-      return null;
+      return { status: probeFailure(result) };
     }
     try {
       const info = JSON.parse(result.stdout);
-      return info.ID || info.ServerVersion ? info : null;
+      if (typeof info?.ID === 'string' && info.ID.trim()) {
+        return { status: 'distinct', info };
+      }
     } catch {
-      return null;
+      // Invalid JSON and incomplete responses have the same coverage.
     }
+    return { status: 'malformed' };
   }
 
   async systemDf() {
@@ -318,4 +326,23 @@ export class DockerCli {
       { signal: this.executor.signal }
     );
   }
+}
+
+export function probeFailure({ code, stderr = '' }) {
+  if (code === 124 || /timed out|deadline exceeded/i.test(stderr)) {
+    return 'timeout';
+  }
+  if (/denied|not permitted|unauthorized/i.test(stderr)) {
+    return 'denied';
+  }
+  if (/no such container|not running|is stopped/i.test(stderr)) {
+    return 'stopped-or-gone';
+  }
+  if (
+    /(?:docker\.sock|unix:\/\/)/i.test(stderr) &&
+    /no such file|not found/i.test(stderr)
+  ) {
+    return 'absent-socket';
+  }
+  return 'unreachable';
 }

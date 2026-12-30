@@ -30,13 +30,13 @@ itUnless(sandboxed)(
   async () => {
     const { root, home, tmp, run } = fixture();
     const safe = [
-      join(home, '.cache/formal-ai'),
-      join(home, 'Library/Caches/formal-ai'),
       join(home, 'Library/Caches/LocalSR'),
       join(tmp, '../C/com.browser.helper/com.apple.metal'),
       join(tmp, '../C/com.apple.wallpaper.caches'),
     ];
     const moderate = [
+      join(home, '.cache/formal-ai/dataset'),
+      join(home, 'Library/Caches/formal-ai/dataset'),
       join(home, '.cache/archive-public-sessions'),
       join(home, '.cache/x-ai-router/src'),
       join(home, '.cache/codex-runtimes/codex-primary-runtime'),
@@ -143,12 +143,13 @@ itUnless(sandboxed)(
     }
     writeBlob(join(store, 'data.lino'));
     age(store, 5 * DAY_MS);
-    expect((await run()).items).toEqual([]);
+    expect((await run()).items.map((i) => i.action.type)).toEqual(['none']);
     age(newest, 2 * DAY_MS);
     env.readLink = async (path) =>
       path === join(store, 'runtime/current') ? current : null;
     const { items } = await run();
-    expect(items.map((i) => i.path)).toEqual([old]);
-    expect(items[0].recheck.type).toBe('version');
+    const releasesFound = items.filter((i) => i.action.type !== 'none');
+    expect(releasesFound.map((i) => i.path)).toEqual([old]);
+    expect(releasesFound[0].recheck.type).toBe('version');
   }
 );

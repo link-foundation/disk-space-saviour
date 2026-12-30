@@ -68,7 +68,12 @@ export const ECOSYSTEMS = [
       {
         id: 'bun-cache',
         description: 'Bun install cache',
-        paths: ['~/.bun/install/cache'],
+        paths: [
+          '~/.bun/install/cache',
+          '~/.hive-native/install/cache',
+          '~/.bun/hive-mind-cli-versions/*/install/cache',
+          '{BUN_INSTALL}/install/cache',
+        ],
         native: { tool: 'bun', argv: ['bun', 'pm', 'cache', 'rm'] },
         // Only package commands and auto-installing scripts read the cache
         // (see LivenessProbe.refresh).

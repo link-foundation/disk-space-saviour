@@ -3,6 +3,7 @@ import {
   restrictedProfile,
   verifiedProfile,
 } from './profile-caches.js';
+import { unknownAge } from '../activity.js';
 import { checkSignal, scanItems } from '../env/scope.js';
 /**
  * Global per-user caches (ecosystem download and compilation caches, IDE and
@@ -12,7 +13,7 @@ import { checkSignal, scanItems } from '../env/scope.js';
  */
 
 import { itemSize } from '../env/hardlinks.js';
-import { AGENT_STORAGE_RULES } from '../rules/agent-storage.js';
+import { AGENT_STORAGE_RULES, storageRule } from '../rules/agent-storage.js';
 import { CACHE_RULES } from '../rules/ecosystems.js';
 import { OTHER_RULES, TEMP_CLONE_RULES } from '../rules/other.js';
 import { APP_RULES, expandChromiumCaches } from '../rules/apps.js';
@@ -20,7 +21,12 @@ import { INSTALLED_RULES } from '../rules/installed.js';
 import { MANAGER_RULES } from '../rules/managers.js';
 import { VERSION_RULES, compareVersions } from '../rules/versions.js';
 import { block, makeItem } from '../items.js';
-import { expandGlobPaths, expandRulePath, isWithin } from '../paths.js';
+import {
+  expandGlobPaths,
+  expandRulePath,
+  isWithin,
+  matchesGlob,
+} from '../paths.js';
 import { olderThan, scanTimeBusy, resolvePaths } from './common.js';
 import { configuredPattern } from '../env/cache-roots.js';
 import { TOOLCHAIN_CACHE_RULES } from '../rules/toolchains.js';
@@ -101,7 +107,11 @@ async function nativeAction(context, rule, base, paths) {
   }
   const native = rule.native;
   const removal = { type: 'remove', paths };
-  if (!native || options.noNative) {
+  if (
+    !native ||
+    options.noNative ||
+    (options.explicitAge && options.staleAgeMs > 0 && !native.required)
+  ) {
     return { action: removal, blocker: null };
   }
   const init = native.init
@@ -317,6 +327,7 @@ function olderVersions(env, rule, paths, stats) {
   const old = new Set();
   for (const entries of groups.values()) {
     entries.sort((a, b) => compareVersions(b.version, a.version));
+    env.scanScope?.recognized?.push({ path: entries[0].target, rule: rule.id });
     for (const entry of entries.slice(1)) {
       old.add(entry.target);
     }
@@ -352,6 +363,7 @@ function activityChecks(env, rule, paths) {
 async function buildItem(context, rule, base, group, homes) {
   const { env } = context;
   const paths = group.map((entry) => entry.path);
+  rule = storageRule(env, rule, base, paths[0]);
   const { action, blocker } = await nativeAction(context, rule, base, paths);
   const scope = rule.scope ?? 'home';
   const item = makeItem(env, {
@@ -381,6 +393,9 @@ async function buildItem(context, rule, base, group, homes) {
     checks: activityChecks(env, rule, paths),
   });
   block(item, blocker);
+  for (const entry of group) {
+    block(item, unknownAge(entry.usage, context.options));
+  }
   if (rule.appClone) {
     await describeAppClone(context, rule, item, homes);
   }
@@ -476,6 +491,58 @@ export function targetedRules(only = [], rules = GLOBAL_RULES) {
     : null;
 }
 
+// Attribute failures in a shared glob expansion to every applicable rule,
+// including denied ancestors of an otherwise matching leaf.
+async function expandPlanned(context, planned) {
+  const { env } = context;
+  env.matchingRules = (target) => {
+    const depth = target.split(env.path.sep).length;
+    return planned
+      .filter((entry) =>
+        entry.patterns.some((pattern) =>
+          matchesGlob(
+            target,
+            pattern.split(env.path.sep).slice(0, depth).join(env.path.sep)
+          )
+        )
+      )
+      .map((entry) => entry.rule.id);
+  };
+  try {
+    const matches = await timed(context.timings, 'global:expand', () =>
+      expandGlobPaths(
+        env,
+        planned.flatMap((entry) => entry.patterns)
+      )
+    );
+    const typedPaths = planned
+      .filter(
+        ({ rule }) => rule.directoryOnly || rule.fileOnly || rule.versionPattern
+      )
+      .flatMap(({ patterns, discovered }) => [
+        ...patterns.flatMap((pattern) => matches.get(pattern) ?? []),
+        ...discovered,
+      ]);
+    const stats = await timed(context.timings, 'global:stat', () =>
+      env.statMany([...new Set(typedPaths)])
+    );
+
+    return { matches, stats };
+  } finally {
+    delete env.matchingRules;
+  }
+}
+
+function selectedRules(options, rules) {
+  if (options.safeOnly) {
+    rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
+  }
+  if (options.explicitAge && options.staleAgeMs > 0) {
+    rules = rules.map((rule) => ({ ...rule, mtime: true }));
+  }
+  return rules;
+}
+
 /**
  * Scans global cache and leftover locations.
  * @returns {Promise<object[]>} report items
@@ -487,26 +554,38 @@ export async function scanGlobal(
   const { env, options } = context;
   const homes = options.homes ?? (await env.homeDirs());
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
-  const planned = await planRules(context, rules, homes, tmpDirs);
-  const matches = await timed(context.timings, 'global:expand', () =>
-    expandGlobPaths(
-      env,
-      planned.flatMap((entry) => entry.patterns)
-    )
-  );
-  const typedPaths = planned
-    .filter(
-      ({ rule }) => rule.directoryOnly || rule.fileOnly || rule.versionPattern
-    )
-    .flatMap(({ patterns, discovered }) => [
-      ...patterns.flatMap((pattern) => matches.get(pattern) ?? []),
-      ...discovered,
-    ]);
-  const stats = await timed(context.timings, 'global:stat', () =>
-    env.statMany([...new Set(typedPaths)])
-  );
-  const found = [];
+  rules = selectedRules(options, rules);
   const seen = new Set();
+  // The catch-all clone rule comes last and must respect earlier claims.
+  // Delay even its two-level glob and Git reads until ordinary work finishes.
+  const clones = context.deferGlobal
+    ? rules.filter((r) => r.git === 'clone')
+    : [];
+  if (clones.length) {
+    rules = rules.filter((r) => r.git !== 'clone');
+  }
+  const found = await discover(context, rules, homes, tmpDirs, seen);
+  const small = found.filter((entry) => entry.paths.length <= BATCH);
+  const large = found.filter((entry) => entry.paths.length > BATCH);
+  const measure = (entries) => buildFoundItems(context, entries, homes);
+  if (large.length && context.deferGlobal) {
+    context.deferGlobal(() => measure(large));
+  }
+  if (clones.length) {
+    context.deferGlobal(async () => {
+      env.ruleProgress = { rule: clones[0].id, phase: 'expand' };
+      context.progress?.();
+      return measure(await discover(context, clones, homes, tmpDirs, seen));
+    });
+  }
+  return measure(context.deferGlobal ? small : [...small, ...large]);
+}
+
+async function discover(context, rules, homes, tmpDirs, seen) {
+  const { env } = context;
+  const planned = await planRules(context, rules, homes, tmpDirs);
+  const { matches, stats } = await expandPlanned(context, planned);
+  const found = [];
   for (const { rule, base, patterns, discovered } of planned) {
     const candidates = [
       ...new Set([
@@ -515,10 +594,16 @@ export async function scanGlobal(
       ]),
     ].filter((target) => !seen.has(target));
 
+    let remaining = candidates.length;
+    env.ruleProgress = { rule: rule.id, phase: 'accept', remaining };
     const accepted = [];
     for (const target of candidates) {
       // Acceptance can read Git metadata of thousands of temporary entries
       // without passing through the environment, so honour the budget here.
+      env.ruleProgress.remaining = remaining--;
+      if (candidates.length > BATCH && remaining % BATCH === 0) {
+        context.progress?.();
+      }
       checkSignal(env.signal);
       if (
         !(await timed(context.timings, 'global:accept', () =>
@@ -546,51 +631,82 @@ export async function scanGlobal(
       }
     }
   }
-  await timed(context.timings, 'global:resolve', () =>
-    resolvePaths(
-      context,
-      found.flatMap((entry) => entry.paths)
-    )
-  );
-  return buildFoundItems(context, found, homes, options);
+  return found;
 }
 
-/** Measures and builds the items of the discovered rules in `found`. */
-async function buildFoundItems(context, found, homes, options) {
-  const { env } = context;
-  const items = scanItems(context);
-  // Deliver cheap native measurements before rules needing recursive activity
-  // timestamps, so an emergency goal can avoid the expensive work entirely.
-  found.sort(
-    (a, b) => Number(requiresMtime(a.rule)) - Number(requiresMtime(b.rule))
+const BATCH = 32;
+
+async function measureBatch(context, entry) {
+  const { env, options } = context;
+  const { rule, paths } = entry;
+  const batch = paths.slice(entry.offset, entry.offset + BATCH);
+  env.ruleProgress = {
+    rule: rule.id,
+    phase: 'measure',
+    remaining: paths.length - entry.offset,
+  };
+  if (paths.length > BATCH) {
+    context.progress?.();
+  }
+  checkSignal(env.signal);
+  await timed(context.timings, 'global:resolve', () =>
+    resolvePaths(context, batch)
   );
-  // The report drops items below `minSize`; skipping them here saves their
-  // liveness checks (Telegram media alone can hold 100k small files). In a
-  // container the writable layer re-measures sizes later, so all are kept.
-  const large = (entry) =>
-    Boolean(env.writableLayer) ||
-    entry.usage.bytes >= (options.minSizeBytes ?? 0);
-  for (const { rule, base, paths } of found) {
-    const usages = await timed(context.timings, 'global:measure', () =>
-      env.usageMany(paths, { mtime: requiresMtime(rule), cache: true })
+  const usages = await timed(context.timings, 'global:measure', () =>
+    env.usageMany(batch, {
+      mtime: requiresMtime(rule),
+      cache: !options.explicitAge,
+    })
+  );
+  for (const path of batch) {
+    if (storageRule(env, rule, entry.base, path).reportOnly) {
+      env.scanScope?.recognized?.push({ path, rule: rule.id });
+    }
+  }
+  const accept = ageFilter(context, rule);
+  const measured = batch
+    .map((target) => ({ path: target, usage: usages.get(target) }))
+    .filter(({ usage }) => usage && accept(usage));
+  entry.offset += batch.length;
+  if (rule.aggregate) {
+    // Never issue a native action for a partially measured aggregate.
+    entry.measured.push(...measured);
+    return entry.offset === paths.length && entry.measured.length
+      ? [entry.measured]
+      : [];
+  }
+  return measured
+    .filter(
+      ({ usage }) =>
+        env.writableLayer || usage.bytes >= (options.minSizeBytes ?? 0)
+    )
+    .map((value) => [value]);
+}
+
+async function buildFoundItems(context, found, homes) {
+  const items = scanItems(context);
+  const queue = found
+    .map((entry) => ({ ...entry, offset: 0, measured: [] }))
+    .sort(
+      (a, b) => Number(requiresMtime(a.rule)) - Number(requiresMtime(b.rule))
     );
-    const accept = ageFilter(context, rule);
-    const measured = paths
-      .map((target) => ({ path: target, usage: usages.get(target) }))
-      .filter((entry) => entry.usage && accept(entry.usage));
-    const groups = rule.aggregate
-      ? [measured]
-      : measured.filter(large).map((entry) => [entry]);
-    for (const group of groups.filter((g) => g.length > 0)) {
+  while (queue.length) {
+    const entry = queue.shift();
+    const groups = await measureBatch(context, entry);
+    for (const group of groups) {
       const item = await timed(context.timings, 'global:item', () =>
-        buildItem(context, rule, base, group, homes)
+        buildItem(context, entry.rule, entry.base, group, homes)
       );
       items.push(item);
       if ((await context.ready?.([item])) === false) {
         return items;
       }
     }
+    if (entry.offset < entry.paths.length) {
+      queue.push(entry);
+    }
   }
+  context.env.ruleProgress = null;
   return items;
 }
 

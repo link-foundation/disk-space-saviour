@@ -113,7 +113,7 @@ export class FakeDockerWorld {
       return ok();
     }
     if (script.startsWith('command -v')) {
-      return target.container?.daemon ? ok('/usr/bin/docker\n') : fail('');
+      return target.container?.daemon ? ok('/usr/bin/docker\n') : fail('', 42);
     }
     return fail('unsupported script in the fake world');
   }

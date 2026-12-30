@@ -1,3 +1,4 @@
+import { describeBaseline } from './baseline.js';
 /**
  * Where disk space goes on every path of a volume, beyond the locations
  * rules know.
@@ -291,7 +292,7 @@ export function scanItems(
         sharingUncertain: item.sharingUncertain,
       }))
     );
-  return items.filter(
+  const outer = items.filter(
     (item) =>
       !items.some(
         (other) =>
@@ -303,6 +304,37 @@ export function scanItems(
           isWithin(item.path, other.path, path.posix)
       )
   );
+  return withRecognized(outer, items, report, drives, platform, removed);
+}
+
+function withRecognized(outer, items, report, drives, platform, removed) {
+  const seen = new Set(items.map((item) => item.path));
+  const remember = (target, rule) => {
+    const normalized = canonicalItemPath(target, platform);
+    if (seen.has(normalized) || removed.has(target)) {
+      return;
+    }
+    seen.add(normalized);
+    outer.push({
+      rule,
+      path: normalized,
+      drive: driveFor(drives, target, platform),
+      bytes: 0,
+      blockers: ['recognized outside the cleanup plan'],
+    });
+  };
+  const scope = report?.environments?.find((env) => env.id === 'host')?.scope;
+  for (const entry of scope?.recognized ?? []) {
+    remember(entry.path, entry.rule);
+  }
+  for (const item of report?.items ?? []) {
+    if (item.env === 'host' && item.paths?.length > 1) {
+      for (const target of item.paths) {
+        remember(target, item.rule);
+      }
+    }
+  }
+  return outer;
 }
 
 /**
@@ -361,6 +393,15 @@ export function volumeRole(volume) {
 }
 
 async function newestSavedReport(options) {
+  if (options.baseline) {
+    const file = path.resolve(options.baseline);
+    const saved = JSON.parse(await fsp.readFile(file, 'utf8'));
+    const report = saved?.report ?? saved;
+    if (!Array.isArray(report?.items)) {
+      throw new Error(`Invalid scan baseline ${file}`);
+    }
+    return { file, report, removed: removedPaths(saved) };
+  }
   const dir = auditDirectory(options);
   const names = await fsp.readdir(dir).catch(() => []);
   // Stamps are ISO times with `:` and `.` replaced, so they sort as text.
@@ -525,9 +566,7 @@ export async function usage(options = {}) {
     platform,
     jobs,
     minSize: options.minSize ?? null,
-    scan: saved
-      ? { file: saved.file, createdAt: saved.report.createdAt ?? null }
-      : null,
+    scan: describeBaseline(saved, started),
     roots: walks.filter(Boolean),
     drives,
     driveWarnings: usageWarnings(drives, options, saved),
@@ -558,6 +597,7 @@ function rootReport(result, items, options) {
     root: result.root,
     path: rootPath,
     bytes: result.bytes,
+    partial: Boolean(result.partial),
     entries: result.entries,
     durationMs: result.durationMs,
     denied: {
@@ -751,7 +791,7 @@ export function formatUsage(report) {
 
 function usageRoots(options, drives, platform) {
   return options.allDrives && drives.length
-    ? drives.map((drive) => drive.path)
+    ? drives.filter((drive) => !drive.auxiliary).map((drive) => drive.path)
     : (options.roots?.length ? options.roots : defaultRoots(platform)).map(
         (root) => canonicalItemPath(path.resolve(root), platform)
       );
@@ -759,7 +799,7 @@ function usageRoots(options, drives, platform) {
 
 function usageWarnings(drives, options, saved) {
   for (const drive of drives) {
-    drive.status ??= 'not searched';
+    drive.status ??= drive.auxiliary ? 'auxiliary' : 'not searched';
   }
   const warnings = driveWarnings(drives, options, 'usage');
   if (options.allDrives && !saved?.report.options?.allDrives) {

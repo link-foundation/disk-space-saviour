@@ -1,3 +1,5 @@
+import { scanCoverageSummary } from './coverage.js';
+import { protectedStorage } from './rules/agent-storage.js';
 /**
  * `scan(options) → Report`: finds reclaimable space on the host and, through
  * Docker, inside running containers and nested daemons. Never deletes.
@@ -10,6 +12,7 @@ import {
   scanDrives,
   driveWarnings,
 } from './drives.js';
+import { ageRestriction, inheritWindow } from './activity.js';
 import { formatBytes } from './units.js';
 import {
   configureContainerHost,
@@ -70,6 +73,7 @@ const RESCAN_OPTIONS = new Set([
   'allDrives',
   'containerRoots',
   'scanners',
+  'safeOnly',
   'containers',
   'host',
   'docker',
@@ -157,6 +161,7 @@ function reportRescanScope(saved, input, inspectionChanged) {
       'allDrives',
       'containerRoots',
       'scanners',
+      'safeOnly',
       'containers',
       'host',
       'docker',
@@ -165,12 +170,15 @@ function reportRescanScope(saved, input, inspectionChanged) {
       'ignoreUnreadable',
     ].map((name) => [name, saved.options?.[name]])
   );
+  const window = inheritWindow(resolveOptions(), saved);
+  if (window.explicitAge) {
+    scope.staleAge = window.staleAgeMs;
+  }
   if (inspectionChanged) {
     for (const name of [
       'only',
       'exclude',
       'minSize',
-      'staleAge',
       'inactive',
       'noNative',
       'journalKeep',
@@ -214,6 +222,14 @@ export async function revalidateReport(saved, input = {}) {
   );
   const selected = new Set((saved.items ?? []).map((item) => item.id));
   current.items = current.items.filter((item) => selected.has(item.id));
+  // A broad re-scan intersected with saved IDs cannot prove a rule was
+  // absent. Keep that restriction visible to usage and gap comparisons.
+  for (const env of current.environments) {
+    if (env.scope) {
+      env.scope.savedSelection = true;
+    }
+  }
+  current.coverage = scanCoverageSummary(current);
   current.totals = tierTotals(current.items);
   if (current.drives) {
     scanDrives(scannedEnvironment(current), current.drives, current.items);
@@ -252,6 +268,7 @@ export async function environmentContext(env, options, overrides = {}) {
     tmpDirs
   );
   env.scanScope = scanScope(env, options, entries);
+  env.scanScope.systemAccess = (await env.isRoot?.()) ? 'root' : 'non-root';
   return {
     env,
     git: new GitInspector(env),
@@ -303,10 +320,12 @@ export async function scanEnvironment(env, options, extra = {}) {
   const found = new Map();
   const completed = new Set();
   let scanner = 'context';
+  env.ruleProgress = null;
   const progress = () =>
     options.onScanProgress?.({
       env: env.id,
       scanner,
+      ...env.ruleProgress,
       elapsedMs: Date.now() - started,
       items: found.size,
       candidates: found.size,
@@ -331,7 +350,7 @@ export async function scanEnvironment(env, options, extra = {}) {
         return scanEnvironmentScoped(
           env,
           options,
-          { ...extra, errors },
+          { ...extra, errors, progress },
           found,
           completed,
           (name) => {
@@ -349,7 +368,12 @@ export async function scanEnvironment(env, options, extra = {}) {
       : controller.signal.aborted
         ? 'budget-exceeded'
         : 'error';
-    errors.push({ env: env.id, scanner, message: error.message });
+    errors.push({
+      env: env.id,
+      scanner,
+      ...env.ruleProgress,
+      message: error.message,
+    });
     const items = [...found.values()];
     for (const item of items) {
       if (options.signal?.aborted || !completed.has(item.id)) {
@@ -394,6 +418,9 @@ async function scanEnvironmentScoped(
       for (const target of item.paths) {
         block(item, env.scanPolicy.removalReason(target));
       }
+      block(item, ageRestriction(item, options));
+      block(item, protectedStorage(item));
+      item.scanner = context.scanner;
       completed.add(item.id);
     }
     if (
@@ -421,11 +448,21 @@ async function scanEnvironmentScoped(
   };
   context.ready = ready;
   let incomplete = false;
-  for (const name of selectedScanners(options)) {
+  const stages = selectedScanners(options).map((name) => ({
+    name,
+    scanner: SCANNERS[name],
+  }));
+  context.progress = extra.progress;
+  for (const { name, scanner } of stages) {
+    env.ruleProgress = null;
+    context.deferGlobal =
+      name === 'global'
+        ? (resume) => stages.push({ name: 'global', scanner: resume })
+        : null;
     checkSignal(env.signal);
     context.scanner = name;
     stage(name);
-    const scanner = SCANNERS[name];
+
     if (!scanner) {
       throw new Error(
         `Unknown scanner: ${name} (expected ${Object.keys(SCANNERS).join(', ')})`
@@ -487,8 +524,21 @@ function accessErrorReport(env) {
 
 async function recordAccessReport(env, errors, ignoreUnreadable) {
   const access = await accessErrorReport(env);
+  const ignored = [];
+  if (env.scanScope) {
+    env.scanScope.access = {
+      skippedPrivate: env.skippedPrivate ?? 0,
+      ignored,
+      rules: [
+        ...new Set(
+          [...(env.accessErrors?.values() ?? [])].flatMap((e) => e.rules ?? [])
+        ),
+      ],
+    };
+  }
   for (const error of access.errors) {
     if (ignoreUnreadable && ['EACCES', 'EPERM'].includes(error.code)) {
+      ignored.push({ code: error.code, category: error.category });
       env.scanNotes.push(error.message);
       continue;
     }
@@ -503,7 +553,7 @@ async function recordAccessReport(env, errors, ignoreUnreadable) {
   }
 }
 
-async function attributeStorage(env, items) {
+export async function attributeStorage(env, items) {
   if (env.writableLayer) {
     const usages = await env.usageMany([
       ...new Set(items.flatMap((item) => item.paths)),
@@ -525,7 +575,20 @@ async function attributeStorage(env, items) {
       );
       item.imageRef =
         measured.find((usage) => usage.imageRef)?.imageRef ?? null;
-      item.sizeUnknown = measured.some((usage) => usage.sizeUnknown);
+      item.totalSizeUnknown =
+        measured.length !== item.paths.length ||
+        measured.some(
+          (usage) =>
+            usage.errors || !Number.isFinite(usage.totalBytes ?? usage.bytes)
+        );
+      item.sizeUnknown =
+        item.totalSizeUnknown || measured.some((usage) => usage.sizeUnknown);
+      if (item.sizeUnknown) {
+        item.bytes = 0;
+        item.layerReason =
+          env.writableLayer.reason ?? 'incomplete writable-layer measurement';
+        block(item, `writable-layer size unknown: ${item.layerReason}`);
+      }
       if (!item.sizeUnknown && item.bytes === 0 && item.imageBytes > 0) {
         block(
           item,
@@ -628,9 +691,13 @@ export function filterItems(items, options, daemons = [], pathApi) {
   return items.filter(
     (item) =>
       (item.bytes >= options.minSizeBytes ||
-        item.sizeUnknown ||
+        (item.sizeUnknown &&
+          (item.totalSizeUnknown ||
+            !Number.isFinite(item.totalBytes) ||
+            item.totalBytes >= options.minSizeBytes)) ||
         item.imageBytes >= options.minSizeBytes ||
         item.container?.pinnedImage?.bytes >= options.minSizeBytes) &&
+      (!options.safeOnly || item.tier === 'safe') &&
       matchesOnly(item, options.only, pathApi) &&
       !excluded(item, options.exclude, pathApi) &&
       !underDaemonRoot(item, daemons, pathApi)
@@ -667,6 +734,7 @@ function envDescriptor(env, options) {
     scanStatus: env.scanStatus ?? null,
     scope: env.scanScope ?? null,
     layerSource: env.writableLayer?.source ?? null,
+    layerReason: env.writableLayer?.reason ?? null,
     jobs: env.jobs ?? null,
     timings: env.timings?.toJSON() ?? [],
   };
@@ -876,6 +944,7 @@ async function scanScoped(input) {
     docker?.daemons ?? [],
     env.path
   );
+  items.forEach((item) => block(item, ageRestriction(item, options)));
   items = profileAccounting(items, env.path);
   const shared = sharedItems(hostItems, options, env.path);
   const environments = [envDescriptor(env, options)];
@@ -936,6 +1005,7 @@ export function buildReport({
     tool: 'disk-space-saviour',
     createdAt: new Date(options.now()).toISOString(),
     durationMs: options.now() - startedAt,
+    coverage: scanCoverageSummary({ environments, errors, docker, items }),
     aborted: Boolean(options.signal?.aborted),
     host: { env: env.id, label: env.label, platform: env.platform },
     options: reportOptions(options),
@@ -951,6 +1021,7 @@ export function buildReport({
       ? {
           daemons: docker.daemons,
           containers: docker.containers,
+          skipped: docker.skipped,
           hints: docker.hints,
           volumes: docker.volumes,
         }

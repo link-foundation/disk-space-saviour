@@ -237,6 +237,9 @@ export const DOWNLOAD_RULES = [
     description:
       'GitHub CLI cached workflow run logs: gh downloads them again while GitHub keeps them',
     tier: 'safe',
+    requiresConfirmation: 'removeRunLogs',
+    reason:
+      'remote copy unverified: logs may be expired, deleted or inaccessible. Removal may destroy the only copy',
     aggregate: true,
     fileOnly: true,
     paths: [
