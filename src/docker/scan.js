@@ -689,14 +689,16 @@ class DockerScan {
 
   async probeNested(entry, env, executor, chain, depth) {
     try {
-      const cli = await env.sh('command -v docker', [], { timeoutMs: 30000 });
+      const cli = await env.sh('command -v docker || exit 42', [], {
+        timeoutMs: 30000,
+      });
       if (cli.code === 0 && cli.stdout.trim()) {
         entry.daemonProbe = await this.daemon(
           { env, executor, chain },
           depth,
           true
         );
-      } else if (cli.code <= 1 && !cli.stderr?.trim()) {
+      } else if (cli.code === 42 || (cli.code === 1 && !cli.stderr?.trim())) {
         entry.daemonProbe = { status: 'missing-cli' };
       } else {
         const status = probeFailure(cli);
