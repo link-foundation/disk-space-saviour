@@ -16,6 +16,8 @@ itUnless(sandboxed)(
   async () => {
     const root = tempRoot();
     const env = fixtureEnv(root);
+    env.tmpDirs = async () => [join(root, 'tmp')];
+    writeBlob(join(root, 'tmp/scratch/data'));
     env.which = async () => false;
     env.processes = async () => [];
     env.openPaths = async () => new Set();
@@ -25,8 +27,11 @@ itUnless(sandboxed)(
     writeBlob(join(root, 'home/.codex/sessions/held'));
     age(root, 2 * DAY_MS);
     const order = [];
-    const onScanProgress = ({ rule, remaining }) => {
-      if (rule === 'gh-run-log-cache') {
+    const onScanProgress = ({ rule, phase, remaining }) => {
+      if (rule === 'temp-git-clones' && phase === 'expand') {
+        order.push('clones');
+      }
+      if (rule === 'gh-run-log-cache' && phase === 'measure') {
         order.push(remaining);
       }
     };
@@ -43,7 +48,7 @@ itUnless(sandboxed)(
         })
       );
       expect(report.errors).toEqual([]);
-      expect(order).toEqual(['projects', 73, 41, 9]);
+      expect(order).toEqual(['projects', 73, 41, 9, 'clones']);
       expect(report.items.length).toBe(1);
       expect(report.items[0].paths.length).toBe(73);
       expect(report.totals.safe.items).toBe(0);

@@ -555,10 +555,37 @@ export async function scanGlobal(
   const homes = options.homes ?? (await env.homeDirs());
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
   rules = selectedRules(options, rules);
+  const seen = new Set();
+  // The catch-all clone rule comes last and must respect earlier claims.
+  // Delay even its two-level glob and Git reads until ordinary work finishes.
+  const clones = context.deferGlobal
+    ? rules.filter((r) => r.git === 'clone')
+    : [];
+  if (clones.length) {
+    rules = rules.filter((r) => r.git !== 'clone');
+  }
+  const found = await discover(context, rules, homes, tmpDirs, seen);
+  const small = found.filter((entry) => entry.paths.length <= BATCH);
+  const large = found.filter((entry) => entry.paths.length > BATCH);
+  const measure = (entries) => buildFoundItems(context, entries, homes);
+  if (large.length && context.deferGlobal) {
+    context.deferGlobal(() => measure(large));
+  }
+  if (clones.length) {
+    context.deferGlobal(async () => {
+      env.ruleProgress = { rule: clones[0].id, phase: 'expand' };
+      context.progress?.();
+      return measure(await discover(context, clones, homes, tmpDirs, seen));
+    });
+  }
+  return measure(context.deferGlobal ? small : [...small, ...large]);
+}
+
+async function discover(context, rules, homes, tmpDirs, seen) {
+  const { env } = context;
   const planned = await planRules(context, rules, homes, tmpDirs);
   const { matches, stats } = await expandPlanned(context, planned);
   const found = [];
-  const seen = new Set();
   for (const { rule, base, patterns, discovered } of planned) {
     const candidates = [
       ...new Set([
@@ -574,6 +601,9 @@ export async function scanGlobal(
       // Acceptance can read Git metadata of thousands of temporary entries
       // without passing through the environment, so honour the budget here.
       env.ruleProgress.remaining = remaining--;
+      if (candidates.length > BATCH && remaining % BATCH === 0) {
+        context.progress?.();
+      }
       checkSignal(env.signal);
       if (
         !(await timed(context.timings, 'global:accept', () =>
@@ -601,16 +631,7 @@ export async function scanGlobal(
       }
     }
   }
-  // Keep cheap findings available for streaming cleanup. Yield larger
-  // queues to the remaining scanners before starting recursive batches.
-  const small = found.filter((entry) => entry.paths.length <= BATCH);
-  const large = found.filter((entry) => entry.paths.length > BATCH);
-  const measure = (entries) => buildFoundItems(context, entries, homes);
-  if (large.length && context.deferGlobal) {
-    context.deferGlobal(() => measure(large));
-    return measure(small);
-  }
-  return measure([...small, ...large]);
+  return found;
 }
 
 const BATCH = 32;
@@ -637,8 +658,8 @@ async function measureBatch(context, entry) {
       cache: !options.explicitAge,
     })
   );
-  if (rule.reportOnly) {
-    for (const path of batch) {
+  for (const path of batch) {
+    if (storageRule(env, rule, entry.base, path).reportOnly) {
       env.scanScope?.recognized?.push({ path, rule: rule.id });
     }
   }

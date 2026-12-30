@@ -448,7 +448,7 @@ async function scanEnvironmentScoped(
   for (const { name, scanner } of stages) {
     env.ruleProgress = null;
     context.deferGlobal =
-      stages.length > 1
+      name === 'global'
         ? (resume) => stages.push({ name: 'global', scanner: resume })
         : null;
     checkSignal(env.signal);

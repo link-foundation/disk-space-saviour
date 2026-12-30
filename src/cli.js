@@ -953,7 +953,7 @@ export async function runCli(argv, deps = {}) {
     }
     options.onScanProgress = (progress) =>
       io.stderr(
-        `[scan] ${progress.env}: ${progress.scanner}${progress.rule ? ` ${progress.phase} ${progress.rule} (${progress.remaining} paths remaining)` : ''}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`
+        `[scan] ${progress.env}: ${progress.scanner}${ruleProgress(progress)}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`
       );
     return await dispatch(
       new Cli(io, deps.api ?? API),
@@ -969,4 +969,13 @@ export async function runCli(argv, deps = {}) {
     }
     return 1;
   }
+}
+
+function ruleProgress({ rule, phase, remaining }) {
+  if (!rule) {
+    return '';
+  }
+  const count =
+    remaining === undefined ? '' : ` (${remaining} paths remaining)`;
+  return ` ${phase} ${rule}${count}`;
 }
