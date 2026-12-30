@@ -32,5 +32,13 @@ export function resolveEnvironment(descriptor, options = {}) {
     label: descriptor.label ?? executor.label,
     kind: 'container',
   });
+  env.writableLayer.desktop = Boolean(
+    chain[0].desktop ||
+    ['darwin', 'win32'].includes(options.env?.platform ?? process.platform)
+  );
+  env.verifyChain = async () => {
+    const { chainBlocker } = await import('../docker/desktop.js');
+    return chainBlocker(base, chain);
+  };
   return { env, executor };
 }

@@ -5,7 +5,7 @@ function attribution(id, description, path, busy, reason) {
   return {
     id,
     description,
-    paths: ['~/Library/' + path],
+    paths: [`~/Library/${path}`],
     busy,
     ecosystem: 'apps',
     kind: 'app-state',
@@ -13,7 +13,7 @@ function attribution(id, description, path, busy, reason) {
     reportOnly: true,
     recognizeSafe: true,
     mtime: true,
-    reason: 'Report only. ' + reason,
+    reason: `Report only. ${reason}`,
   };
 }
 
@@ -80,19 +80,24 @@ async function sdkStatus(env, target) {
   const versions = siblings.filter(
     (e) => e.type === 'dir' && numeric.test(e.name)
   );
-  if (!numeric.test(version)) return 'unknown version';
-  if (versions.some((e) => compareVersions(e.name, version) > 0))
+  if (!numeric.test(version)) {
+    return 'unknown version';
+  }
+  if (versions.some((e) => compareVersions(e.name, version) > 0)) {
     return 'older, pins unverified';
+  }
   return versions.length === 1 ? 'sole version' : 'latest observed';
 }
 
 export async function macDescription(env, rule, target) {
   if (rule.id === 'vscode-agent-sdk') {
-    return rule.description + ' (' + (await sdkStatus(env, target)) + ')';
+    return `${rule.description} (${await sdkStatus(env, target)})`;
   }
   if (rule.id === 'tree-sitter-language-pack') {
     const name = env.path.basename(target);
-    if (/lock/i.test(name)) return 'Tree-sitter parser lock';
+    if (/lock/i.test(name)) {
+      return 'Tree-sitter parser lock';
+    }
     return /bundle|archive|\.tar|\.zip/i.test(name)
       ? 'Tree-sitter parser bundle'
       : /lib|parser|\.so|\.dylib/i.test(name)

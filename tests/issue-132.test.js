@@ -22,16 +22,16 @@ itUnless(sandboxed)(
     const pack = 'Caches/tree-sitter-language-pack/1';
     const music = 'Caches/com.apple.Music';
     const paths = [
-      sdk + '/1.0',
-      sdk + '/2.0',
-      sdk + '/3.0',
-      pack + '/bundles',
-      pack + '/lib',
-      pack + '/lock',
-      music + '/MusicUIArtworkCache',
+      `${sdk}/1.0`,
+      `${sdk}/2.0`,
+      `${sdk}/3.0`,
+      `${pack}/bundles`,
+      `${pack}/lib`,
+      `${pack}/lock`,
+      `${music}/MusicUIArtworkCache`,
       'Application Support/Caches/notion-updater/pending',
     ];
-    for (const path of [...paths, music + '/SubscriptionPlayCache']) {
+    for (const path of [...paths, `${music}/SubscriptionPlayCache`]) {
       writeBlob(join(library, path, 'data'));
       expect(
         protectedStorage({ paths: [join(library, path, 'node_modules')] })
@@ -61,8 +61,9 @@ itUnless(sandboxed)(
       'lock',
       'pending',
       'artwork',
-    ])
+    ]) {
       expect(descriptions).toContain(label);
+    }
     const safe = await scan({ ...options, safeOnly: true });
     expect(safe.items.length).toBe(0);
     expect(

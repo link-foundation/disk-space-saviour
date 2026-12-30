@@ -458,6 +458,10 @@ export class Cleaner {
     if (type === 'none' || item.paths.length === 0) {
       return { item };
     }
+    const changed = await ctx.env.verifyChain?.();
+    if (changed) {
+      return { reason: changed };
+    }
     await configureStorage(ctx.env, this.options);
     for (const target of item.paths) {
       const boundary = ctx.env.scanPolicy.removalReason(target);
@@ -637,7 +641,6 @@ export class Cleaner {
 
   async #bindMountBlocker(ctx, item, type) {
     if (
-      ctx.env.kind === 'host' &&
       type === 'remove' &&
       (this.report.docker?.daemons?.some(
         (daemon) => daemon.env === ctx.env.id
@@ -835,6 +838,13 @@ export class Cleaner {
       selected,
       ctx.env.path
     );
+    const changed = await ctx.env.verifyChain?.();
+    if (changed) {
+      throw new Error(changed);
+    }
+    if (ctx.env.writableLayer?.desktop && !before) {
+      throw new Error('Docker Desktop VM writable blocks unavailable');
+    }
     await ctx.env.remove(selected);
     const after = await ctx.env.writableLayer?.allocatedBytes?.(
       selected,

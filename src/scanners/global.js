@@ -619,8 +619,12 @@ async function discover(context, rules, homes, tmpDirs, seen) {
       ) {
         continue;
       }
-      if (rule.recognizeSafe && !(await withinLibrary(env, base.home, target)))
+      if (
+        rule.recognizeSafe &&
+        !(await withinLibrary(env, base.home, target))
+      ) {
         continue;
+      }
       accepted.push(target);
       seen.add(target);
     }

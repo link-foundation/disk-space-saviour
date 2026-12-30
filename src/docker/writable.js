@@ -1,7 +1,8 @@
 /** Reclaimable file blocks in a container, excluding immutable image data. */
 import { DockerCli } from './cli.js';
 import { isWithin } from '../paths.js';
-import { trace } from '../exec.js';
+import { desktopUsage } from './desktop.js';
+import { containerExecutor, trace } from '../exec.js';
 import { resetDiffSnapshots } from './snapshots.js';
 import { rootUpperdir, upperdirBytes, upperdirUsage } from './upperdir.js';
 import { accountLinks } from '../env/hardlinks.js';
@@ -79,7 +80,19 @@ export class WritableLayer {
           this.reason = 'container inspection unavailable';
           return { diff: null, container };
         }
-        const { upperdir, source } = await this.upperdir(container);
+        if (
+          this.desktop &&
+          (container.Id !== this.id ||
+            container.State?.Status !== 'running' ||
+            !Array.isArray(container.Mounts))
+        ) {
+          this.reason =
+            'Docker Desktop VM requires matching running container inspection and mount inventory';
+          return { diff: null, container };
+        }
+        const { upperdir, source } = this.desktop
+          ? {}
+          : await this.upperdir(container);
         if (upperdir?.startsWith('/')) {
           const result = await this.docker.executor
             .run(['stat', '-c', '%F', '--', upperdir])
@@ -98,10 +111,24 @@ export class WritableLayer {
           );
           return { diff: null, container };
         }
-        const diff = await this.docker.diff(this.id);
+        const executor = this.docker.executor;
+        const diff = await this.docker.diff(
+          this.id,
+          this.desktop
+            ? {
+                desktop: true,
+                fresh: true,
+                failure: this,
+                probe: executor.containerId
+                  ? executor
+                  : containerExecutor(executor, this.id),
+              }
+            : {}
+        );
         if (diff === null) {
-          this.reason =
-            'upperdir unavailable and bounded Docker diff unavailable (requires verified memory headroom of at least 512 MiB)';
+          this.reason ??= this.desktop
+            ? 'Docker Desktop VM requires verified memory headroom of at least 512 MiB'
+            : 'upperdir unavailable and bounded Docker diff unavailable (requires verified memory headroom of at least 512 MiB)';
         }
         if (diff?.split('\n').length > 100000) {
           this.reason = 'Docker diff exceeds the 100000 entry safety limit';
@@ -153,6 +180,14 @@ export class WritableLayer {
   /** Allocated upper blocks before/after deletion, independent of merged data. */
   async allocatedBytes(paths, pathApi) {
     const { container, upperdir } = await this.snapshot();
+    if (this.desktop && this.added && paths.every((p) => this.added.has(p))) {
+      const measured = await upperdirUsage(
+        containerExecutor(this.docker.executor, this.id),
+        paths
+      );
+      const values = [...measured];
+      return paths.every((p) => measured.get(p)) ? accountLinks(values) : null;
+    }
     if (
       !upperdir ||
       (container.Mounts ?? []).some((mount) =>
@@ -279,6 +314,16 @@ export class WritableLayer {
     const mounts = (container.Mounts ?? [])
       .map((mount) => mount.Destination)
       .filter(Boolean);
+    if (this.desktop) {
+      const measured = desktopUsage(env, usages, container, diff);
+      this.added ??= new Set();
+      for (const [target, usage] of measured) {
+        if (!usage.sizeUnknown && !usage.imageBytes && usage.bytes > 0) {
+          this.added.add(target);
+        }
+      }
+      return measured;
+    }
     const inside = (target, root) => isWithin(target, root, env.path);
     const changed = [
       ...new Set(

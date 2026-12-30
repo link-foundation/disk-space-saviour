@@ -182,6 +182,7 @@ describe('Homebrew', () => {
     try {
       const home = join(root, 'home');
       writeBlob(join(home, '.linuxbrew', 'bin', 'brew'), 0);
+      age(root, DAY_MS);
       const env = fixtureEnv(root);
       env.processes = async () => [
         { pid: 4343, name: 'brew', command: 'brew install wget' },
@@ -204,6 +205,7 @@ describe('Homebrew', () => {
     try {
       const home = join(root, 'home');
       writeBlob(join(home, '.linuxbrew', 'bin', 'brew'), 0);
+      age(root, DAY_MS);
       const env = fixtureEnv(root);
       env.parentWritable = () => Promise.resolve(false);
       const report = await scan(

@@ -16,6 +16,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { scan } from '../../src/scan.js';
+import { clean } from '../../src/clean.js';
+import { LocalEnv } from '../../src/env/local.js';
 import { pullPinned } from './pull-pinned.mjs';
 
 const DIND_IMAGE =
@@ -89,7 +92,7 @@ function buildChain() {
     });
     sh(`docker tag ${pulled} ${tag}`);
   }
-  const daemon = `--privileged --memory=2g --memory-swap=2g --pids-limit=768 -e DOCKER_TLS_CERTDIR= ${DIND_TAG}`;
+  const daemon = `--privileged -v /root/.cache/pip --memory=2g --memory-swap=2g --pids-limit=768 -e DOCKER_TLS_CERTDIR= ${DIND_TAG}`;
   sh(`docker run -d --name ${L1} ${daemon}`);
   waitForDaemon(`docker exec ${L1} `, 'l1');
   sh(
@@ -101,7 +104,7 @@ function buildChain() {
 
   const busybox = (args) => sh(inL2(`docker ${args}`));
   busybox(
-    `run -d --name app ${BUSYBOX_TAG} sh -c "mkdir -p /root/.npm/_cacache && head -c ${CACHE_BYTES} /dev/urandom > /root/.npm/_cacache/blob && sleep 86400"`
+    `run -d --name app -v /root/.cache/pip ${BUSYBOX_TAG} sh -c "mkdir -p /root/.npm/_cacache && head -c ${CACHE_BYTES} /dev/urandom > /root/.npm/_cacache/blob && sleep 86400"`
   );
   busybox(`run --name stopped-work ${BUSYBOX_TAG} echo finished job output`);
   // A stopped container whose only copy of a commit and an edit lives in
@@ -242,7 +245,80 @@ function checkContainerClean(audit, planned) {
   assert.deepEqual(running(), ['true', 'true', 'true']);
 }
 
-function main() {
+// Drive the actual Desktop transport against the disposable Linux daemons
+// even on Linux CI. No access to the client host's upperdirs or meminfo.
+async function desktopCleanup() {
+  const levels = [
+    inL1,
+    inL2,
+    (cmd) => inL2(`docker exec app sh -c ${quote(cmd)}`),
+  ];
+  const ids = [`host/${L1}`, `host/${L1}/${L2}`, APP_ENV];
+  for (const [index, wrap] of levels.entries()) {
+    sh(
+      wrap(
+        `mkdir -p /root/.npm/_cacache /root/.cache/yarn /root/.cache/pip && ` +
+          `echo keep > /root/source && echo fresh > /root/.cache/yarn/data && echo shared > /root/.cache/pip/data && ` +
+          `head -c ${
+            CACHE_BYTES + index * 65536
+          } /dev/urandom > /root/.npm/_cacache/blob && ` +
+          `touch -t 202001010000 /root/.npm/_cacache/blob /root/.npm/_cacache /root/.cache/pip/data /root/.cache/pip`
+      )
+    );
+  }
+  sh(
+    inL2(
+      "docker exec app sh -c 'mkdir -p /root/.cache/uv && echo busy > /root/.cache/uv/data && touch -t 202001010000 /root/.cache/uv/data /root/.cache/uv'"
+    )
+  );
+  sh(inL2("docker exec -d app sh -c 'exec sleep 3600 < /root/.cache/uv/data'"));
+  const env = new LocalEnv({ platform: 'darwin' });
+  const options = {
+    env,
+    host: false,
+    docker: true,
+    dockerDepth: 5,
+    containers: [L1],
+    scanners: ['global'],
+    only: ['npm-cache', 'yarn-cache', 'pip-cache', 'uv-cache'],
+    safeOnly: true,
+    minSize: 0,
+    audit: false,
+    tier: 'safe',
+  };
+  const report = await scan(options);
+  const preview = await clean(report, { ...options, dryRun: true });
+  const removed = await clean(report, { ...options, yes: true });
+  for (const [index, id] of ids.entries()) {
+    const bytes = CACHE_BYTES + index * 65536;
+    const diagnostic = JSON.stringify({
+      id,
+      items: report.items.filter((i) => i.env === id),
+      entries: removed.entries.filter((i) => i.env === id),
+      errors: report.errors,
+    });
+    assert.ok(preview.environments[id]?.plannedBytes >= bytes, diagnostic);
+    assert.ok(removed.environments[id]?.freedBytes >= bytes, diagnostic);
+    assert.equal(removed.environments[id].removed, 1);
+    assert.ok(!removed.environments[id].freedEstimated, diagnostic);
+    sh(
+      levels[index](
+        'test ! -e /root/.npm/_cacache && test -s /root/source && test -s /root/.cache/yarn/data && test -s /root/.cache/pip/data && test -x /bin/sh'
+      )
+    );
+  }
+  assert.deepEqual(running(), ['true', 'true', 'true']);
+  sh(inL2('docker exec app test -s /root/.cache/uv/data'));
+  const repeat = await scan(options);
+  assert.equal(byRule(repeat.items, 'npm-cache').length, 0);
+  assert.equal(
+    (await clean(repeat, { ...options, dryRun: true })).plannedBytes,
+    0
+  );
+  log('Desktop transport measured and removed old caches at all three levels');
+}
+
+async function main() {
   try {
     buildChain();
     checkScan(dss(['scan']));
@@ -251,6 +327,7 @@ function main() {
     checkCacheClean(dss(['clean', '--yes', '--only', 'npm-cache']));
     log('cache removed inside a running container, nothing stopped');
 
+    await desktopCleanup();
     const containers = [
       '--tier',
       'moderate',
@@ -294,4 +371,4 @@ function main() {
   }
 }
 
-main();
+await main();

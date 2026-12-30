@@ -222,6 +222,22 @@ export async function revalidateReport(saved, input = {}) {
   const current = await scan(
     reportRescanScope(saved, input, inspectionChanged)
   );
+  for (const env of current.environments.filter((e) => e.chain?.length)) {
+    const previous = saved.environments?.find((e) => e.id === env.id);
+    if (
+      env.chain.some(
+        (link, i) =>
+          link.containerId !== previous?.chain?.[i]?.containerId ||
+          link.daemonId !==
+            saved.docker?.containers?.find((c) => c.id === link.containerId)
+              ?.daemon
+      )
+    ) {
+      for (const item of current.items.filter((i) => i.env === env.id)) {
+        block(item, 'Docker container or daemon ID changed since scan');
+      }
+    }
+  }
   const selected = new Set((saved.items ?? []).map((item) => item.id));
   current.items = current.items.filter((item) => selected.has(item.id));
   // A broad re-scan intersected with saved IDs cannot prove a rule was
@@ -255,7 +271,7 @@ export async function environmentContext(env, options, overrides = {}) {
         ...options.exclude,
         ...options.exclude
           .filter((p) => /^\/tmp(?:\/|$)/.test(p))
-          .map((p) => '/private' + p),
+          .map((p) => `/private${p}`),
       ],
     };
   }
@@ -599,7 +615,9 @@ export async function attributeStorage(env, items) {
       if (item.sizeUnknown) {
         item.bytes = 0;
         item.layerReason =
-          env.writableLayer.reason ?? 'incomplete writable-layer measurement';
+          measured.find((u) => u.layerReason)?.layerReason ??
+          env.writableLayer.reason ??
+          'incomplete writable-layer measurement';
         block(item, `writable-layer size unknown: ${item.layerReason}`);
       }
       if (!item.sizeUnknown && item.bytes === 0 && item.imageBytes > 0) {
