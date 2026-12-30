@@ -350,6 +350,7 @@ function noteKeptVersions(context, rule, installs, usages, versionOf, sets) {
 async function ruleItems(context, rule, home, pins) {
   const { env } = context;
   const installs = await installDirs(env, rule, home);
+  rememberInstalls(env, installs, rule);
   if (installs.length < 2) {
     return [];
   }
@@ -433,4 +434,10 @@ export async function scanVersions(
     }
   }
   return items;
+}
+
+function rememberInstalls(env, installs, rule) {
+  for (const path of installs) {
+    env.scanScope?.recognized?.push({ path, rule: rule.id });
+  }
 }

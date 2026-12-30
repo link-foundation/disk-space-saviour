@@ -327,6 +327,7 @@ function olderVersions(env, rule, paths, stats) {
   const old = new Set();
   for (const entries of groups.values()) {
     entries.sort((a, b) => compareVersions(b.version, a.version));
+    env.scanScope?.recognized?.push({ path: entries[0].target, rule: rule.id });
     for (const entry of entries.slice(1)) {
       old.add(entry.target);
     }
@@ -636,6 +637,11 @@ async function measureBatch(context, entry) {
       cache: !options.explicitAge,
     })
   );
+  if (rule.reportOnly) {
+    for (const path of batch) {
+      env.scanScope?.recognized?.push({ path, rule: rule.id });
+    }
+  }
   const accept = ageFilter(context, rule);
   const measured = batch
     .map((target) => ({ path: target, usage: usages.get(target) }))

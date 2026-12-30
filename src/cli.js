@@ -134,6 +134,7 @@ Configuration:
   stay CLI-only; \`dss options\` lists every configurable option.
 
 Gaps:
+  --baseline FILE            gaps/usage: compare with a specific scan or audit JSON
   --gap-min-size SIZE        report unrecognised usage at least SIZE
                              (default 100M)
   --create-issue             file a redacted issue for the gaps in the dss
@@ -176,6 +177,7 @@ const OPTIONS = {
   scanner: { type: 'string', multiple: true },
   'min-size': { type: 'string' },
   'gap-min-size': { type: 'string' },
+  baseline: { type: 'string' },
   repair: { type: 'boolean' },
   'restore-from': { type: 'string' },
   mirror: { type: 'string' },
@@ -477,6 +479,7 @@ class Cli {
 
   async usage(options, values) {
     const report = await this.api.usage({
+      baseline: values.baseline ?? values.from,
       roots: options.roots,
       allDrives: options.allDrives,
       // Without --min-size the tree shows directories of 1% of a root.
@@ -536,8 +539,12 @@ class Cli {
       }
     }
     const report = await this.api.usage({
+      baseline: values.baseline ?? values.from,
       roots: options.roots,
-      minSize: values['min-size'] ? parseSize(values['min-size']) : undefined,
+      minSize: Math.min(
+        threshold,
+        values['min-size'] ? parseSize(values['min-size']) : threshold
+      ),
       verbose: values.verbose,
       signal: options.signal,
       auditDir: options.auditDir,
@@ -549,7 +556,12 @@ class Cli {
     });
     const gapReport = buildGapReport(report, { threshold });
     this.print(values, gapReport);
-    if (values['create-issue']) {
+    if (gapReport.unverified.length) {
+      this.io.stderr(
+        `${gapReport.unverified.length} unverified paths excluded from gaps and issue reporting. Use --baseline FILE with a complete scan.`
+      );
+    }
+    if (values['create-issue'] && gapReport.gaps.length) {
       await this.reportGaps(gapReport, values, options);
     }
     return 0;

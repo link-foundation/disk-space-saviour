@@ -36,7 +36,12 @@ function usageFixture() {
     schema: 1,
     createdAt: '2026-01-01T00:00:00.000Z',
     platform: 'linux',
-    scan: null,
+    scan: {
+      ageMs: 0,
+      limitations: [],
+      filters: { minSizeBytes: 0 },
+      scope: { roots: [{ status: 'searched', path: '/' }], maxDepth: 6 },
+    },
     roots: [
       {
         root: '/',

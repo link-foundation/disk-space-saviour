@@ -1,3 +1,4 @@
+import { evidenceLimit } from './baseline.js';
 /**
  * Unrecognised disk usage (#74): the directories and files a volume holds
  * that no scan rule recognises, so `dss scan` never mentions them.
@@ -197,6 +198,9 @@ function isUncovered(node) {
  * top.
  */
 function collectDirectories(node, threshold, gaps) {
+  if (node.dss?.rule) {
+    return;
+  }
   if (isUncovered(node) && node.bytes >= threshold) {
     gaps.push({ path: node.path, bytes: node.bytes, source: 'directory' });
     return;
@@ -263,7 +267,21 @@ function totalsByKind(gaps) {
  */
 export function buildGapReport(usageReport, options = {}) {
   const threshold = options.threshold ?? DEFAULT_GAP_THRESHOLD;
-  const gaps = collectGaps(usageReport, { threshold });
+  const gaps = [];
+  const unverified = [];
+  for (const gap of collectGaps(usageReport, { threshold })) {
+    const reason = evidenceLimit(
+      usageReport.scan,
+      gap.path,
+      threshold,
+      usageReport.roots
+    );
+    if (reason) {
+      unverified.push({ ...gap, kind: 'unverified', reason });
+    } else {
+      gaps.push(gap);
+    }
+  }
   return {
     schema: 'disk-space-saviour/gaps/1',
     createdAt: usageReport.createdAt ?? new Date().toISOString(),
@@ -276,6 +294,8 @@ export function buildGapReport(usageReport, options = {}) {
       bytes: root.bytes,
     })),
     gaps,
+    unverified,
+    unverifiedBytes: unverified.reduce((sum, gap) => sum + gap.bytes, 0),
     totals: {
       count: gaps.length,
       bytes: gaps.reduce((sum, gap) => sum + gap.bytes, 0),
@@ -393,7 +413,8 @@ export function issueBody(gapReport, meta = {}) {
   const version = meta.version ?? 'unknown';
   const platform = meta.platform ?? gapReport.platform ?? 'unknown';
   const lines = [
-    '`dss gaps` found disk usage that no scan rule recognises.',
+    '`dss gaps` found disk usage outside the recorded rules in the observed scope.',
+    `- Baseline age in seconds: ${Math.round(gapReport.scan.ageMs / 1000)}`,
     '',
     `- dss version: ${version}`,
     `- platform: ${platform}`,

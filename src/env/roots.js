@@ -105,6 +105,7 @@ async function classify(env, options, entries) {
 /** Scope descriptor stored on the environment and copied into reports. */
 export function scanScope(env, options, entries) {
   return {
+    recognized: [],
     roots: entries.map((entry) => ({ ...entry })),
     maxDepth: options.maxDepth,
     exclude: [...(options.exclude ?? [])],
