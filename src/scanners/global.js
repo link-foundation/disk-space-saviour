@@ -13,7 +13,7 @@ import { checkSignal, scanItems } from '../env/scope.js';
  */
 
 import { itemSize } from '../env/hardlinks.js';
-import { AGENT_STORAGE_RULES } from '../rules/agent-storage.js';
+import { AGENT_STORAGE_RULES, storageRule } from '../rules/agent-storage.js';
 import { CACHE_RULES } from '../rules/ecosystems.js';
 import { OTHER_RULES, TEMP_CLONE_RULES } from '../rules/other.js';
 import { APP_RULES, expandChromiumCaches } from '../rules/apps.js';
@@ -357,6 +357,7 @@ function activityChecks(env, rule, paths) {
 async function buildItem(context, rule, base, group, homes) {
   const { env } = context;
   const paths = group.map((entry) => entry.path);
+  rule = storageRule(env, rule, base, paths[0]);
   const { action, blocker } = await nativeAction(context, rule, base, paths);
   const scope = rule.scope ?? 'home';
   const item = makeItem(env, {
@@ -484,6 +485,16 @@ export function targetedRules(only = [], rules = GLOBAL_RULES) {
     : null;
 }
 
+function selectedRules(options, rules) {
+  if (options.safeOnly) {
+    rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
+  }
+  if (options.explicitAge && options.staleAgeMs > 0) {
+    rules = rules.map((rule) => ({ ...rule, mtime: true }));
+  }
+  return rules;
+}
+
 /**
  * Scans global cache and leftover locations.
  * @returns {Promise<object[]>} report items
@@ -495,12 +506,7 @@ export async function scanGlobal(
   const { env, options } = context;
   const homes = options.homes ?? (await env.homeDirs());
   const tmpDirs = options.tmpDirs ?? (await env.tmpDirs());
-  if (options.safeOnly) {
-    rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
-  }
-  if (options.explicitAge && options.staleAgeMs > 0) {
-    rules = rules.map((rule) => ({ ...rule, mtime: true }));
-  }
+  rules = selectedRules(options, rules);
   const planned = await planRules(context, rules, homes, tmpDirs);
   const matches = await timed(context.timings, 'global:expand', () =>
     expandGlobPaths(
@@ -586,7 +592,9 @@ async function measureBatch(context, entry) {
     phase: 'measure',
     remaining: paths.length - entry.offset,
   };
-  context.progress?.();
+  if (paths.length > BATCH) {
+    context.progress?.();
+  }
   checkSignal(env.signal);
   await timed(context.timings, 'global:resolve', () =>
     resolvePaths(context, batch)

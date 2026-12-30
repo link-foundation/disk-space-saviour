@@ -1,3 +1,4 @@
+import { protectedStorage } from './rules/agent-storage.js';
 import { ageRestriction, inheritWindow, unknownAge } from './activity.js';
 /**
  * `clean(report, options) → AuditLog`: acts on the items of a report.
@@ -435,7 +436,8 @@ export class Cleaner {
     if (item.sizeUnknown && item.paths.length) {
       return { reason: 'writable-layer size unknown' };
     }
-    const restriction = ageRestriction(item, this.options);
+    const restriction =
+      protectedStorage(item) ?? ageRestriction(item, this.options);
     if (restriction) {
       return { reason: restriction };
     }

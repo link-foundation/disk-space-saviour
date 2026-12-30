@@ -1,3 +1,4 @@
+import { protectedStorage } from './rules/agent-storage.js';
 /**
  * `scan(options) → Report`: finds reclaimable space on the host and, through
  * Docker, inside running containers and nested daemons. Never deletes.
@@ -409,6 +410,7 @@ async function scanEnvironmentScoped(
         block(item, env.scanPolicy.removalReason(target));
       }
       block(item, ageRestriction(item, options));
+      block(item, protectedStorage(item));
       completed.add(item.id);
     }
     if (
