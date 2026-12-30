@@ -1,4 +1,9 @@
 import {
+  MAC_STORAGE_RULES,
+  macDescription,
+  withinLibrary,
+} from '../rules/mac-storage.js';
+import {
   profileChecks,
   restrictedProfile,
   verifiedProfile,
@@ -47,6 +52,7 @@ export const GLOBAL_RULES = [
   ...MANAGER_RULES,
   ...TOOLCHAIN_CACHE_RULES,
   ...DOWNLOAD_RULES,
+  ...MAC_STORAGE_RULES,
   ...AGENT_STORAGE_RULES,
   ...TEMP_CLONE_RULES,
 ];
@@ -360,6 +366,9 @@ async function buildItem(context, rule, base, group, homes) {
   const { env } = context;
   const paths = group.map((entry) => entry.path);
   rule = storageRule(env, rule, base, paths[0]);
+  if (rule.recognizeSafe) {
+    rule = { ...rule, description: await macDescription(env, rule, paths[0]) };
+  }
   const { action, blocker } = await nativeAction(context, rule, base, paths);
   const scope = rule.scope ?? 'home';
   const item = makeItem(env, {
@@ -531,7 +540,9 @@ async function expandPlanned(context, planned) {
 
 function selectedRules(options, rules) {
   if (options.safeOnly) {
-    rules = rules.filter((rule) => (rule.tier ?? 'safe') === 'safe');
+    rules = rules.filter(
+      (rule) => rule.recognizeSafe || (rule.tier ?? 'safe') === 'safe'
+    );
   }
   if (options.enforceAge) {
     rules = rules.map((rule) => ({ ...rule, mtime: true }));
@@ -608,6 +619,8 @@ async function discover(context, rules, homes, tmpDirs, seen) {
       ) {
         continue;
       }
+      if (rule.recognizeSafe && !(await withinLibrary(env, base.home, target)))
+        continue;
       accepted.push(target);
       seen.add(target);
     }
