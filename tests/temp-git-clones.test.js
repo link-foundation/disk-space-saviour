@@ -187,6 +187,19 @@ describe('temporary Git clones', () => {
     )
   );
 
+  itUnless(sandboxed)(
+    'keeps ignored local work added after a shallow clone scan',
+    () =>
+      cloneFixture(async ({ root, env, clone, options }) => {
+        const report = await scan(options);
+        const ignored = writeBlob(join(clone, 'node_modules/private'));
+        age(root, 40 * DAY_MS);
+        const audit = await clean(report, { env, audit: false });
+        expect(audit.entries[0].reason).toMatch(/ignored local files/);
+        expect(existsSync(ignored)).toBe(true);
+      })
+  );
+
   itUnless(sandboxed)('rechecks the remote right before deleting', () =>
     cloneFixture(async ({ root, env, clone, options }) => {
       const report = await scan(options);

@@ -439,6 +439,7 @@ export interface AuditEntry {
   paths: string[];
   pathCount: number;
   deletedPaths: string[];
+  skippedPaths: { path: string; reason: string }[];
   status: 'planned' | 'removed' | 'skipped' | 'failed';
   reason: string | null;
   plannedBytes: number;

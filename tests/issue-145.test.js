@@ -46,5 +46,13 @@ itUnless(sandboxed)(
     expect(existsSync(a)).toBe(false);
     expect([b, ...kept].every((file) => existsSync(file))).toBe(true);
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    const remaining = await scan(
+      scanInput(env, [root], { scanners: ['projects'] })
+    );
+    const held = await clean(remaining, { env, dryRun: true, audit: false });
+    expect(held.plannedBytes).toBe(0);
+    expect(held.skippedSelections[0].reasons.join()).toMatch(
+      /orphaned bytecode/
+    );
   }
 );

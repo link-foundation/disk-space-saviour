@@ -40,6 +40,8 @@ itUnless(sandboxed)(
       }
     }
     git(deep, 'worktree', 'add', '-q', tree);
+    writeBlob(join(local, 'README.md'));
+    git(local, 'stash', 'push', '-q');
     writeBlob(join(deep, 'node_modules/ignored'));
     writeBlob(join(deep, 'new'));
     git(deep, 'add', 'new');
@@ -64,9 +66,12 @@ itUnless(sandboxed)(
     expect(get(deep).blockers.join()).toMatch(/uncommitted/);
     expect(get(tree).blockers.join()).toMatch(/linked worktree/);
     expect(get(local).blockers.join()).toMatch(/no network remote/);
+    expect(get(local).blockers.join()).toMatch(/stash entry/);
     expect(get(local).blockers.join()).toMatch(/active consumer/);
     expect(get(shallow).blockers.join()).toMatch(/recovery unverified/);
     expect(report.totals.safe.bytes).toBe(0);
+    const excluded = await scan({ ...options, exclude: [parent] });
+    expect(excluded.items.map((i) => i.path)).toEqual([shallow]);
     expect(
       (await scan({ ...options, maxDepth: 3 })).items.map((i) => i.path)
     ).toEqual([shallow]);
@@ -117,10 +122,8 @@ itUnless(sandboxed)(
       expect(reasons(src)).toMatch(pattern);
     }
     expect(report.items.every((i) => i.action.type === 'none')).toBe(true);
-    expect(
-      (await clean(report, { env, audit: false, dryRun: true })).entries.every(
-        (e) => e.status === 'skipped'
-      )
-    ).toBe(true);
+    const audit = await clean(report, { env, audit: false, dryRun: true });
+    expect(audit.plannedBytes).toBe(0);
+    expect(audit.skippedSelections.length).toBe(2);
   }
 );
