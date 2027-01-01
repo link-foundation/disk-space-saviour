@@ -13,7 +13,7 @@ Build machines and AI agent hosts fill their disks with data that can be
 rebuilt: `node_modules`, `target/`, `~/.cache`, Docker layers and caches left
 inside long-lived containers. Deleting this data by hand is risky, because
 the same folder may belong to a build that is running right now or to a
-container holding unpushed work. `dss` only touches regenerable data. It
+container holding unpushed work. Ordinary cleanup targets regenerable data. It
 checks liveness and Git state again right before each deletion, and it never
 deletes anything unless you ask it to.
 
@@ -215,11 +215,17 @@ Package Registry Manager profiles and caches, and GitKraken CLI data as
 individual orphaned OpenCode snapshots still apply.
 
 DSS measures formal-ai datasets, isolated agent homes and unknown artifacts
-separately. All remain protected because the directories can mix downloads
+separately. Ordinary cleanup protects them because the directories can mix downloads
 with generated data, credentials, history, investigation logs and daemon state.
 DSS also keeps Codex thread databases and their SQLite sidecars, Meta Sovereign
 snapshots and primary data, Qoder shared indexes and cache, and Zoom CEF's
 `component_crx_cache`. A PID or a cache directory name cannot prove recovery.
+
+For one-time selection, start with
+`dss clean --force --no-docker --only formal-ai-cache --dry-run --json`.
+[Reviewed cleanup](docs/review.md) explains what force can override,
+how to preserve individual files, and how to approve a saved plan.
+Unverified legacy data can be permanently lost.
 
 Additional Bun install caches under `~/.hive-native`, versioned
 `~/.bun/hive-mind-cli-versions/*` and custom roots, plus Corepack's `v1`
@@ -522,7 +528,10 @@ exposes VM MemAvailable and its cgroup v2 memory.max and memory.current.
 Nested daemons use their own environment. Each needs 512 MiB headroom,
 readable mountinfo and a successful Docker diff (8 MiB, 100,000 entries
 and a 100,000-file candidate budget). Only an added root qualifies. Mixed
-trees, mounts and nested daemon storage are protected. DSS measures allocated
+trees, mounts and nested daemon storage are protected. For mixed trees,
+`writableDescendants` lists individually added single-link files and
+`provenBytes` reports their subtotal outside reclaimable totals.
+DSS measures allocated
 blocks before and after removal, which does not imply that the VM disk
 image immediately shrinks. Unverifiable paths have `sizeUnknown`, a
 `layerReason` and a blocker. A measured zero is distinct from unavailable attribution. When
