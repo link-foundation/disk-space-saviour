@@ -1,3 +1,5 @@
+import { performance } from 'node:perf_hooks';
+import { setInterval, clearInterval } from 'node:timers';
 import { scanCoverageSummary } from './coverage.js';
 import { decisions } from './decisions.js';
 import { protectedStorage } from './rules/agent-storage.js';
@@ -619,7 +621,7 @@ export class Cleaner {
   }
 
   async #safetyBlocker(ctx, item, type) {
-    await ctx.liveness.refresh(true);
+    await ctx.liveness.refresh(!this.options.dryRun, this.timings);
     await ctx.liveness.resolve([
       ...item.paths,
       ...(item.checks?.profilePaths ?? []),
@@ -1249,16 +1251,32 @@ export async function clean(report, input = {}) {
   if (options.audit !== false) {
     await recordAudit(audit, { ...options, inProgress: true });
   }
+  let heartbeat;
   try {
     await observeHostBefore(diskObservations, cleaner, audit, report);
     const done = new Set(audit.entries.map((entry) => entry.id));
-    for (const item of planItems(report, options).filter(
+    const pending = planItems(report, options).filter(
       (item) => !done.has(item.id)
-    )) {
+    );
+    let checked = 0;
+    if (options.dryRun && options.onRecheckProgress) {
+      const start = performance.now();
+      heartbeat = setInterval(
+        () =>
+          options.onRecheckProgress({
+            checked,
+            total: pending.length,
+            elapsedMs: performance.now() - start,
+          }),
+        options.recheckProgressMs ?? 5000
+      );
+    }
+    for (const item of pending) {
       if (options.signal?.aborted) {
         throw new Error('cleanup aborted');
       }
       const entry = await cleaner.process(item);
+      checked++;
       if (!audit.entries.includes(entry)) {
         audit.entries.push(entry);
       }
@@ -1272,6 +1290,8 @@ export async function clean(report, input = {}) {
   } catch (error) {
     audit.aborted = true;
     audit.error = error.message;
+  } finally {
+    clearInterval(heartbeat);
   }
   if (!audit.dryRun) {
     await finishDiskObservations(diskObservations, cleaner, audit, report);

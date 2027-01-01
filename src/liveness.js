@@ -1,3 +1,4 @@
+import { timed } from './timings.js';
 /**
  * Liveness checks: is anything using a path right now?
  *
@@ -320,12 +321,16 @@ export class LivenessProbe {
     this.bundleIds = new Map();
   }
 
-  async refresh(force = false) {
+  async refresh(force = false, timings) {
     if (!force && this.now() - this.refreshedAt < this.refreshMs) {
       return;
     }
-    this.openPaths = await this.env.openPaths().catch(() => null);
-    const processes = await this.env.processes().catch(() => null);
+    this.openPaths = await timed(timings, 'probe:open-handles', () =>
+      this.env.openPaths().catch(() => null)
+    );
+    const processes = await timed(timings, 'probe:processes', () =>
+      this.env.processes().catch(() => null)
+    );
     this.listed = processes !== null;
     this.processes = processes ?? [];
     this.bunCacheUsers = await this.#bunCacheUsers();

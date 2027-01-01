@@ -986,6 +986,12 @@ export async function runCli(argv, deps = {}) {
     if (deps.identity) {
       options.identity = deps.identity;
     }
+    if (values.json) {
+      options.onRecheckProgress = ({ checked, total, elapsedMs }) =>
+        io.stderr(
+          `[recheck] ${checked}/${total} checked, ${Math.round(elapsedMs / 1000)}s elapsed`
+        );
+    }
     options.onScanProgress = (progress) =>
       io.stderr(
         `[scan] ${progress.env}: ${progress.scanner}${ruleProgress(progress)}, ${Math.round(progress.elapsedMs / 1000)}s, ${progress.candidates ?? progress.items} candidates, ${progress.filesSized ?? 0} files sized, ${progress.directoriesSized ?? 0} directories sized (${progress.status})`

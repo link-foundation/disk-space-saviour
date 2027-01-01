@@ -32,6 +32,12 @@ export interface ScanOptions {
   jobs?: number | null;
   signal?: AbortSignal;
   safeOnly?: boolean;
+  recheckProgressMs?: number;
+  onRecheckProgress?: (progress: {
+    checked: number;
+    total: number;
+    elapsedMs: number;
+  }) => void;
   onScanProgress?: (progress: {
     env: string;
     scanner: string;
