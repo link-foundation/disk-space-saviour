@@ -13,6 +13,7 @@ import {
   statSync,
   linkSync,
   readFileSync,
+  readdirSync,
   realpathSync,
 } from 'node:fs';
 import { tempRoot, writeBlob } from './helpers/fixtures.js';
@@ -387,5 +388,62 @@ itUnless(sandboxed, notLinux)(
     );
     expect(applied.rows.find((r) => r.path === path).status).toBe('removed');
     expect(existsSync(mirror)).toBe(true);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'reports stale discovery and records interrupted approval without deleting',
+  async () => {
+    const { root, dir, report } = fixture();
+    const path = writeBlob(join(dir, 'stays'));
+    const saved = join(root, 'plan');
+    const out = [];
+    const cli = {
+      api: { scan: async () => ({ ...report }) },
+      loadReport: async () => ({
+        items: [...report.items, { id: 'gone' }],
+        coverage: { partial: true },
+      }),
+      io: { interactive: false, stderr: (s) => out.push(s) },
+      print: () => {},
+    };
+    const opts = { auditDir: join(root, 'audit') };
+    await reviewCommand(cli, opts, {
+      include: [path],
+      from: 'old',
+      'save-plan': saved,
+    });
+    const plan = JSON.parse(readFileSync(saved));
+    expect(plan.stale[0].id).toBe('gone');
+    expect(plan.sourceCoverage.partial).toBe(true);
+    const result = await reviewCommand(
+      cli,
+      { ...opts, signal: AbortSignal.abort() },
+      { yes: true, 'apply-plan': saved, approve: out[0].split(' ').at(-1) }
+    );
+    expect(result).toBe(1);
+    expect(existsSync(path)).toBe(true);
+    const records = readdirSync(opts.auditDir).map((file) =>
+      JSON.parse(readFileSync(join(opts.auditDir, file)))
+    );
+    expect(
+      records.some(
+        (r) => r.incomplete && r.plan.groups[0].error.includes('Interrupted')
+      )
+    ).toBe(true);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'never redirects an unavailable container to a matching host file',
+  async () => {
+    const { dir, report, item, run } = fixture();
+    const target = writeBlob(join(dir, 'host'));
+    report.environments = [{ id: 'nested', kind: 'container', chain: [] }];
+    item.env = 'nested';
+    const plan = await run();
+    expect(plan.groups[0].error).toContain('identity');
+    expect((await run(plan)).totals.removed).toBe(0);
+    expect(existsSync(target)).toBe(true);
   }
 );

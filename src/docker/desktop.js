@@ -126,7 +126,27 @@ export async function addedFiles(env, measured, diff, container) {
   if (!candidates.size) {
     return;
   }
-  const stats = await env.statMany([...candidates]).catch(() => new Map());
+  // stat does not follow the final link, but it can cross a linked ancestor.
+  const inventory = new Set(candidates);
+  for (const file of candidates) {
+    let parent = env.path.dirname(file);
+    while (parent !== '/' && !inventory.has(parent)) {
+      inventory.add(parent);
+      if (inventory.size > 100000) {
+        return;
+      }
+      parent = env.path.dirname(parent);
+    }
+  }
+  const stats = await env.statMany([...inventory]).catch(() => new Map());
+  const canonical = (file) => {
+    for (let p = env.path.dirname(file); p !== '/'; p = env.path.dirname(p)) {
+      if (stats.get(p)?.type !== 'dir') {
+        return false;
+      }
+    }
+    return true;
+  };
   for (const [root, usage] of roots) {
     const seen = new Set();
     usage.writableDescendants = [];
@@ -136,6 +156,7 @@ export async function addedFiles(env, measured, diff, container) {
       if (
         !inside(file, root) ||
         stat?.type !== 'file' ||
+        !canonical(file) ||
         stat.nlink !== 1 ||
         !stat.inode ||
         seen.has(stat.inode) ||

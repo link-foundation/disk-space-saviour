@@ -182,10 +182,10 @@ export interface Item {
   totalBytes?: number;
   /** Immutable image bytes excluded from reclaimable totals. */
   imageBytes?: number;
-  /** The object was discovered but its reclaimable size could not be measured. */
   activity?: { evidence: string | null; visibility: string };
   provenBytes?: number;
   writableDescendants?: Array<{ path: string; bytes: number }>;
+  /** The object was discovered but its reclaimable size could not be measured. */
   sizeUnknown?: boolean;
   totalSizeUnknown?: boolean;
   layerReason?: string;

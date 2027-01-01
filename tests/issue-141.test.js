@@ -65,7 +65,11 @@ it('keeps six mixed roots unknown and counts only proven single-link additions',
         files.map((file) => [
           file,
           {
-            type: 'file',
+            type: roots.includes(file)
+              ? 'dir'
+              : file.endsWith('alias')
+                ? 'symlink'
+                : 'file',
             inode: file,
             nlink: file.endsWith('link') ? 2 : 1,
             bytes: 512,
@@ -75,7 +79,7 @@ it('keeps six mixed roots unknown and counts only proven single-link additions',
   };
   for (let i = 0; i < 2; i++) {
     const diff = `${roots
-      .map((r) => `C ${r}\nA ${r}/file\nA ${r}/link`)
+      .map((r) => `C ${r}\nA ${r}/file\nA ${r}/link\nA ${r}/alias/data`)
       .join('\n')}\nA /npm-cache/mount/private`;
     const container = { Mounts: [] };
     const measured = desktopUsage(
