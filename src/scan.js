@@ -1,4 +1,5 @@
 import { scanCoverageSummary } from './coverage.js';
+import { decisions } from './decisions.js';
 import { protectedStorage } from './rules/agent-storage.js';
 /**
  * `scan(options) → Report`: finds reclaimable space on the host and, through
@@ -455,6 +456,17 @@ async function scanEnvironmentScoped(
       }
       block(item, ageRestriction(item, options));
       block(item, protectedStorage(item));
+      const configured = env.vars?.FORMAL_AI_CACHE_DIR;
+      if (
+        configured &&
+        env.path.isAbsolute(configured) &&
+        item.paths.some(
+          (p) =>
+            isWithin(p, configured, env.path) ||
+            isWithin(configured, p, env.path)
+        )
+      )
+        block(item, 'protected configured formal-ai storage');
       item.scanner = context.scanner;
       completed.add(item.id);
     }
@@ -619,6 +631,13 @@ export async function attributeStorage(env, items) {
       item.sizeUnknown =
         item.totalSizeUnknown || measured.some((usage) => usage.sizeUnknown);
       if (item.sizeUnknown) {
+        item.writableDescendants = measured.flatMap(
+          (u) => u.writableDescendants ?? []
+        );
+        item.provenBytes = measured.reduce(
+          (n, u) => n + (u.provenBytes ?? 0),
+          0
+        );
         item.bytes = 0;
         item.layerReason =
           measured.find((u) => u.layerReason)?.layerReason ??
@@ -1054,6 +1073,7 @@ export function buildReport({
     tool: 'disk-space-saviour',
     createdAt: new Date(options.now()).toISOString(),
     durationMs: options.now() - startedAt,
+    ruleSummary: decisions({ items, environments, notes: env.scanNotes }).rules,
     coverage: scanCoverageSummary({ environments, errors, docker, items }),
     aborted: Boolean(options.signal?.aborted),
     host: { env: env.id, label: env.label, platform: env.platform },

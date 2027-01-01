@@ -88,3 +88,57 @@ export async function chainBlocker(base, chain) {
   }
   return null;
 }
+
+// A lower bound for mixed roots. Never feed this into the removal estimate.
+export async function addedFiles(env, measured, diff, container) {
+  const roots = [...measured].filter(([, u]) =>
+    u.layerReason?.startsWith('Docker diff cannot')
+  );
+  if (
+    !roots.length ||
+    !env.statMany ||
+    !env.scanPolicy?.mounts?.some((m) => m.path === '/')
+  )
+    return;
+  const mounts = [
+    ...container.Mounts.map((m) => m.Destination),
+    ...env.scanPolicy.mounts.map((m) => m.path).filter((p) => p !== '/'),
+  ];
+  const inside = (file, root) => isWithin(file, root, env.path);
+  const candidates = new Set();
+  for (const line of diff.split('\n')) {
+    if (!line.startsWith('A /')) continue;
+    const file = line.slice(2);
+    if (
+      env.path.normalize(file) !== file ||
+      /[\r\t]/.test(file) ||
+      mounts.some((m) => inside(file, m))
+    )
+      continue;
+    if (roots.some(([root]) => inside(file, root) && file !== root))
+      candidates.add(file);
+  }
+  if (!candidates.size) return;
+  const stats = await env.statMany([...candidates]).catch(() => new Map());
+  for (const [root, usage] of roots) {
+    const seen = new Set();
+    usage.writableDescendants = [];
+    usage.provenBytes = 0;
+    for (const file of candidates) {
+      const stat = stats.get(file);
+      if (
+        !inside(file, root) ||
+        stat?.type !== 'file' ||
+        stat.nlink !== 1 ||
+        !stat.inode ||
+        seen.has(stat.inode) ||
+        !Number.isSafeInteger(stat.bytes) ||
+        stat.bytes < 0
+      )
+        continue;
+      seen.add(stat.inode);
+      usage.writableDescendants.push({ path: file, bytes: stat.bytes });
+      usage.provenBytes += stat.bytes;
+    }
+  }
+}

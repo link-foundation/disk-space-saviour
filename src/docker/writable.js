@@ -1,7 +1,7 @@
 /** Reclaimable file blocks in a container, excluding immutable image data. */
 import { DockerCli } from './cli.js';
 import { isWithin } from '../paths.js';
-import { desktopUsage } from './desktop.js';
+import { addedFiles, desktopUsage } from './desktop.js';
 import { containerExecutor, trace } from '../exec.js';
 import { resetDiffSnapshots } from './snapshots.js';
 import { rootUpperdir, upperdirBytes, upperdirUsage } from './upperdir.js';
@@ -312,6 +312,7 @@ export class WritableLayer {
       .filter(Boolean);
     if (this.desktop) {
       const measured = desktopUsage(env, usages, container, diff);
+      await addedFiles(env, measured, diff, container);
       this.added ??= new Set();
       for (const [target, usage] of measured) {
         if (!usage.sizeUnknown && !usage.imageBytes && usage.bytes > 0) {
