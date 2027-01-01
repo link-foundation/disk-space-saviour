@@ -163,13 +163,21 @@ itUnless(sandboxed, notLinux)(
     const base = join(dir, 'formal-ai/ephemeral');
     const home = join(base, 'one/.codex');
     const pkg = join(home, 'packages/app-server-daemon');
-    const target = join(pkg, 'releases/old');
-    const shared = join(root, '.codex/packages/app-server-daemon/releases/old');
+    const target = join(pkg, 'releases/0.1.0-x86_64-unknown-linux-gnu');
+    const shared = join(
+      root,
+      '.codex/packages/app-server-daemon/releases/0.1.0-x86_64-unknown-linux-gnu'
+    );
     for (const p of [target, shared]) {
       writeBlob(join(p, 'bin/codex'));
+      symlinkSync('bin/codex', join(p, 'codex'));
       writeFileSync(
         join(p, 'codex-package.json'),
-        JSON.stringify({ entrypoint: 'bin/codex' })
+        JSON.stringify({
+          version: '0.1.0',
+          target: 'x86_64-unknown-linux-gnu',
+          entrypoint: 'bin/codex',
+        })
       );
     }
     writeBlob(join(pkg, 'releases/live/codex'));
@@ -188,7 +196,7 @@ itUnless(sandboxed, notLinux)(
     const run = runtimeWorker(root, base, target);
     const plan = await run();
     const rows = plan.rows.filter((r) => r.status === 'planned');
-    expect(rows.length).toBe(4);
+    expect(rows.length).toBe(5);
     expect(plan.rows.find((r) => r.path.endsWith('/previous')).category).toBe(
       'rollback release'
     );
@@ -383,6 +391,8 @@ itUnless(sandboxed, notLinux)(
     const run = runtimeWorker(root, base, path);
     const reason = async () =>
       (await run()).rows.find((r) => r.path === path).hold;
+    expect(await reason()).toContain('plugins.sync.lock');
+    writeBlob(`${path}.sync.lock`, 0);
     expect(await reason()).toContain('missing origin');
     await git(
       path,

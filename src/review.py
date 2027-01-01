@@ -135,6 +135,16 @@ def checksum(path):
     return h.hexdigest()
 
 
+def installer_alias(path, component):
+    return (
+        component
+        and path == component / "codex"
+        and component.parent.name == "releases"
+        and path.is_symlink()
+        and os.readlink(path) == "bin/codex"
+    )
+
+
 def release(path):
     root = path.parent.parent
     require(path.is_dir(), "not a release directory")
@@ -151,7 +161,12 @@ def release(path):
     s = current.lstat()
     stamp = f"{s.st_dev} {s.st_ino} {s.st_ctime_ns // 10**9}.{s.st_ctime_ns % 10**9:09d}"
     require(
-        len(lines) == 3 and lines[0] == current.resolve().name and lines[2] == stamp,
+        len(lines) == 3
+        and lines[0] == current.resolve().name
+        and lines[2] == stamp
+        and lines[1] not in (".", "..")
+        and "/" not in lines[1]
+        and current.resolve().is_dir(),
         "missing or stale rollback history",
     )
     if path.name == lines[1]:
@@ -168,14 +183,27 @@ def release(path):
     )
     manifest = path / "codex-package.json"
     regular(manifest)
-    entry = json.loads(manifest.read_text())["entrypoint"]
+    package = json.loads(manifest.read_text())
+    version, target, entry = package["version"], package["target"], package["entrypoint"]
     require(
-        isinstance(entry, str) and ".." not in Path(entry).parts and not os.path.isabs(entry),
-        "invalid entrypoint",
+        re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", version)
+        and re.fullmatch(r"[\w.-]+", target)
+        and (
+            path.name == f"{version}-{target}"
+            or re.fullmatch(r"local-[0-9a-f]{64}-" + re.escape(target), path.name)
+        )
+        and entry in ("bin/codex", "bin/codex.exe"),
+        "unknown package name or entrypoint",
     )
     regular(path / entry)
-    require(not any(p.is_symlink() for p in mirror.rglob("*")), "linked shared recovery data")
+    require(
+        not any(p.is_symlink() and not installer_alias(p, mirror) for p in mirror.rglob("*")),
+        "linked shared recovery data",
+    )
     for p in path.rglob("*"):
+        if installer_alias(p, path):
+            require(installer_alias(mirror / "codex", mirror), "offline alias differs")
+            continue
         require(not p.is_symlink(), "symlink in release")
         if not p.is_dir():
             require(
@@ -264,7 +292,7 @@ def plugin(path):
 def verify_component(path, home, stack):
     plugin_tree = path == home / ".tmp/plugins"
     locks = (
-        [home / ".tmp/plugins.lock"]
+        [home / ".tmp/plugins.sync.lock"]
         if plugin_tree
         else [
             home / "packages/app-server-daemon/install.lock",
@@ -311,6 +339,8 @@ def remove(row):
     path = Path(row["path"])
     with parent_fd(path, row["parents"]) as fd:
         current = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+        if row["kind"] == "installer-alias":
+            require(os.readlink(path.name, dir_fd=fd) == "bin/codex", "installer alias changed")
         directory = row["kind"] == "directory"
         end = 4 if directory else 8
         require(identity(current)[:end] == row["identity"][:end], "identity or writer changed")
@@ -523,14 +553,17 @@ class Review:
         )
         row.update(requested=selected, excluded=excluded)
         try:
+            alias = installer_alias(path, component)
             require(
-                path.is_absolute() and path != Path("/") and path.resolve() == path,
+                path.is_absolute() and path != Path("/") and (alias or path.resolve() == path),
                 "symlink or noncanonical path",
             )
             s = path.lstat()
             row["identity"] = identity(s)
             row["kind"] = "directory" if stat.S_ISDIR(s.st_mode) else "file"
-            require(stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode), "special file")
+            if alias:
+                row["kind"] = "installer-alias"
+            require(alias or stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode), "special file")
             require(
                 key not in self.mounts
                 and not any(under(path, Path(m)) for m in self.req["mounts"]),
@@ -540,7 +573,7 @@ class Review:
                 not any(str(p) in self.mounts and str(p) != "/" for p in path.parents),
                 "mounted storage",
             )
-            if s.st_uid != UID or (stat.S_ISREG(s.st_mode) and s.st_nlink != 1):
+            if s.st_uid != UID or (not stat.S_ISDIR(s.st_mode) and s.st_nlink != 1):
                 inherited = "foreign owner or hard link"
             if stat.S_ISDIR(s.st_mode) and s.st_mode & 0o022:
                 inherited = "directory writable by others"

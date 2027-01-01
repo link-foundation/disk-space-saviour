@@ -93,7 +93,7 @@ Current and rollback releases stay protected. An obsolete release needs
 valid selection history, install and daemon locks and matching shared
 release files. A plugin checkout needs its lock, revision marker, clean
 Git state, origin and matching offline shared checkout. DSS expects
-`.tmp/plugins.lock` and `.tmp/plugins.sha` beside the checkout. It leaves
+`.tmp/plugins.sync.lock` and `.tmp/plugins.sha` beside the checkout. It leaves
 markers, settings, sessions, logs, other home state and shared installations
 alone. A missing lock or source means no supported deletion. Review checks
 home activity and service generations, then reports protected file metadata
