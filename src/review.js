@@ -27,8 +27,7 @@ function selection(values) {
   };
 }
 
-async function connect(env) {
-  let executor = hostExecutor();
+async function connect(env, executor = hostExecutor()) {
   const chain = env.chain ?? [];
   if (!chain.length) {
     if (env.kind !== 'host' || env.id !== 'host') {
@@ -80,8 +79,8 @@ function unavailable(items, reason) {
   }));
 }
 
-async function inspect(env, items, request, signal) {
-  const executor = await connect(env);
+async function inspect(env, items, request, { signal, env: host }) {
+  const executor = await connect(env, host?.executor);
   const source = await fs.readFile(
     new URL('./review.py', import.meta.url),
     'utf8'
@@ -174,7 +173,6 @@ async function nativeRow(item, group, request, previous, cleaner, env) {
 
 async function groupFor(env, originals, request, saved, options, cleaner) {
   const items = originals.map((i) => describe(i, options));
-  const { signal } = options;
   const chain = env.chain ?? [];
   const group = { env: env.id, chain, items, rows: [], matches: [] };
   const previous = saved?.groups.find((g) => g.env === env.id);
@@ -191,7 +189,7 @@ async function groupFor(env, originals, request, saved, options, cleaner) {
             env,
             files,
             { ...request, approved: previous ? approvedRows(previous) : null },
-            signal
+            options
           )
         );
       } catch (error) {

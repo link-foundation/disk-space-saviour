@@ -32,6 +32,34 @@ function privateTree(root) {
   }
 }
 
+// Limit the process inventory to the fixture owner. Its real descriptors
+// exercise writer checks without depending on unrelated CI service permissions.
+function processFixture(limited = false) {
+  return {
+    executor: {
+      run(argv, options) {
+        const prelude = `
+import os
+from pathlib import Path
+original_iterdir = Path.iterdir
+def fixture_iterdir(path):
+    owner = Path("/proc") / str(os.getppid())
+    if path == Path("/proc"):
+        return iter([owner])
+    if path == owner / "fd" and ${limited ? 'True' : 'False'}:
+        raise PermissionError("restricted handle visibility")
+    return original_iterdir(path)
+Path.iterdir = fixture_iterdir
+`;
+        return runProcess(
+          [...argv.slice(0, -1), prelude + argv.at(-1)],
+          options
+        );
+      },
+    },
+  };
+}
+
 function fixture() {
   const root = realpathSync(tempRoot());
   const dir = join(root, 'cache');
@@ -68,7 +96,7 @@ function fixture() {
       if (!plan) {
         privateTree(root);
       }
-      return review(report, {}, scope, plan);
+      return review(report, { env: processFixture() }, scope, plan);
     },
   };
 }
@@ -136,7 +164,7 @@ itUnless(sandboxed, notLinux)(
       ask: async () => '',
     };
     const cli = { io, api: { scan: async () => report }, print: () => {} };
-    const opts = { auditDir: join(root, 'audit') };
+    const opts = { env: processFixture(), auditDir: join(root, 'audit') };
     privateTree(root);
     await reviewCommand(cli, opts, {});
     expect(existsSync(path)).toBe(true);
@@ -315,7 +343,11 @@ itUnless(sandboxed, notLinux)(
       print: () => {},
     };
     expect(
-      await reviewCommand(cli, { auditDir: join(root, 'audit') }, {})
+      await reviewCommand(
+        cli,
+        { env: processFixture(), auditDir: join(root, 'audit') },
+        {}
+      )
     ).toBe(0);
     expect(existsSync(selected)).toBe(false);
     expect(existsSync(other)).toBe(true);
@@ -350,10 +382,13 @@ function runtimeWorker(root, base, target) {
       mounts: [],
       approved,
     };
-    const result = await runProcess(['python3', '-I', '-B', '-c', worker], {
-      env: { HOME: root },
-      input: JSON.stringify(input),
-    });
+    const result = await processFixture().executor.run(
+      ['python3', '-I', '-B', '-c', worker],
+      {
+        env: { HOME: root },
+        input: JSON.stringify(input),
+      }
+    );
     expect(result.stderr).toBe('');
     return JSON.parse(result.stdout);
   };
@@ -442,7 +477,7 @@ itUnless(sandboxed, notLinux)(
       io: { interactive: false, stderr: (s) => out.push(s) },
       print: () => {},
     };
-    const opts = { auditDir: join(root, 'audit') };
+    const opts = { env: processFixture(), auditDir: join(root, 'audit') };
     privateTree(root);
     await reviewCommand(cli, opts, {
       include: [path],
@@ -481,5 +516,27 @@ itUnless(sandboxed, notLinux)(
     expect(plan.groups[0].error).toContain('identity');
     expect((await run(plan)).totals.removed).toBe(0);
     expect(existsSync(target)).toBe(true);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'holds reviewed targets when same-user handles become unreadable',
+  async () => {
+    const { dir, report, scope, run } = fixture();
+    const file = writeBlob(join(dir, 'held'));
+    const plan = await run();
+    expect(plan.totals.eligible).toBe(2);
+    const result = await review(
+      report,
+      { env: processFixture(true) },
+      scope,
+      plan
+    );
+    expect(result.groups[0].limited).toBe(true);
+    expect(result.groups[0].rows.find((r) => r.path === file).hold).toContain(
+      'incomplete same-user'
+    );
+    expect(result.totals.removed).toBe(0);
+    expect(existsSync(file)).toBe(true);
   }
 );
