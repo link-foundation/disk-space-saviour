@@ -47,6 +47,11 @@ export function decisions(report, selected = report.items, entries = []) {
       r.unknownBytes += item.totalBytes ?? 0;
     }
     const blockers = [...(item.blockers ?? [])];
+    if (!entry && item.kept && item.blockers.length) {
+      for (const kept of item.kept) {
+        blockers.push(`${kept.path} (${kept.reason})`);
+      }
+    }
     if (item.action?.type === 'none' && !blockers.length) {
       blockers.push(item.reason || 'report only');
     }

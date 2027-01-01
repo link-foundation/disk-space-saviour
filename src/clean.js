@@ -1,5 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { setInterval, clearInterval } from 'node:timers';
+import { bytecodeCache, bytecodePaths } from './scanners/bytecode.js';
+import { updateBlocker } from './scanners/update-safety.js';
 import { scanCoverageSummary } from './coverage.js';
 import { decisions } from './decisions.js';
 import { protectedStorage } from './rules/agent-storage.js';
@@ -105,6 +107,9 @@ async function stillObsolete(env, paths) {
 
 /** Re-derives which saved paths still qualify for their rule's recheck. */
 async function recheckPaths(env, item, paths, options) {
+  if (bytecodeCache(env, item)) {
+    return bytecodePaths(env, item.path, paths);
+  }
   if (item.recheck?.type === 'rust') {
     const current = await analyzeRustProfile(env, item.recheck.profile, {
       staleAgeMs: options.staleAgeMs,
@@ -160,7 +165,7 @@ function entryFor(item) {
     paths: [...item.paths],
     pathCount: item.paths.length,
     deletedPaths: [],
-    skippedPaths: [],
+    skippedPaths: [...(item.kept ?? [])],
     action: item.action?.type ?? 'none',
     plannedBytes: item.bytes,
     status: 'skipped',
@@ -308,11 +313,12 @@ export class Cleaner {
     const fresh = await this.timings.measure('recheck', () =>
       this.#recheck(ctx, item)
     );
+    entry.skippedPaths.push(...(fresh.skipped ?? []));
     if (fresh.reason) {
       entry.reason = fresh.reason;
       return;
     }
-    entry.skippedPaths = fresh.skipped ?? [];
+
     entry.plannedBytes = fresh.item.bytes;
     entry.paths = [...fresh.item.paths];
     entry.pathCount = fresh.item.paths.length;
@@ -483,7 +489,7 @@ export class Cleaner {
       this.options
     );
     if (rechecked.reason) {
-      return { reason: rechecked.reason };
+      return rechecked;
     }
     let paths = rechecked.paths;
     const usages = await ctx.env.usageMany(paths);
@@ -535,9 +541,14 @@ export class Cleaner {
       // apparent bytes, including in emergency dry-run projections.
       return { reason: 'APFS clone exclusive allocation is unverified' };
     }
-    return safety
+    const result = safety
       ? { reason: safety }
-      : { ...this.#withoutOpenPaths(ctx, fresh, usages), usages };
+      : this.#withoutOpenPaths(ctx, fresh, usages);
+    return {
+      ...result,
+      usages,
+      skipped: [...(rechecked.skipped ?? []), ...(result.skipped ?? [])],
+    };
   }
 
   /**
@@ -569,6 +580,10 @@ export class Cleaner {
   }
 
   async #staticBlocker(ctx, item) {
+    const update = await updateBlocker(ctx.env, item);
+    if (update) {
+      return update;
+    }
     if (item.recheck?.type === 'version') {
       if (!ctx.cacheRootsConfigured) {
         await configureCacheRoots(ctx.env, await ctx.env.homeDirs());
@@ -747,6 +762,16 @@ export class Cleaner {
         entry.reason = boundary;
         return;
       }
+      if (bytecodeCache(ctx.env, item)) {
+        const check = await bytecodePaths(ctx.env, item.path, [target]);
+        if (check.reason) {
+          entry.skippedPaths.push({
+            path: target,
+            reason: check.skipped[0]?.reason ?? check.reason,
+          });
+          continue;
+        }
+      }
       await this.#deletePaths(
         ctx,
         entry,
@@ -755,7 +780,8 @@ export class Cleaner {
       );
     }
     if (entry.deletedPaths.length === 0 && entry.skippedPaths.length > 0) {
-      entry.reason = 'every path was in use or recently written';
+      entry.reason =
+        'every path was in use, recently written or no longer verified';
     }
   }
 
@@ -916,6 +942,10 @@ export class Cleaner {
     const boundary = ctx.env.scanPolicy.removalReason(target);
     if (boundary) {
       return boundary;
+    }
+    const update = await updateBlocker(ctx.env, item);
+    if (update) {
+      return update;
     }
     await ctx.liveness.refresh(true);
     const stopped = this.health.verify(item, ctx.liveness.processList());

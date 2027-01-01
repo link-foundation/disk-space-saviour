@@ -759,7 +759,11 @@ export class LivenessProbe {
       this.probeBlocker() ??
       (checks.mtime === false ? null : this.recentWrite(item.newestMtimeMs)) ??
       this.agentSessionUsage(all) ??
-      this.runningTool(checks.busy, checks.cwd, item) ??
+      this.runningTool(
+        checks.busy,
+        item.rule === 'docker-desktop-update-images' ? null : checks.cwd,
+        item
+      ) ??
       this.appUsage(all) ??
       (checks.profilePaths ? this.openInside(checks.profilePaths) : null) ??
       this.processUsage(checks.perPath ? [] : all, checks) ??
