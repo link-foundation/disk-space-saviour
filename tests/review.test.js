@@ -1,7 +1,13 @@
+import { runProcess } from '../src/exec.js';
+import { createHash } from 'node:crypto';
 import { expect } from 'test-anywhere';
 import { join } from 'node:path';
 import {
   existsSync,
+  lstatSync,
+  openSync,
+  closeSync,
+  unlinkSync,
   writeFileSync,
   symlinkSync,
   statSync,
@@ -125,5 +131,261 @@ itUnless(sandboxed, notLinux)(
     expect(code).toBe(1);
     expect(statSync(path).size).toBe(7);
     symlinkSync(path, join(dir, 'alias'));
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'keeps current and rollback releases and retires only an exact offline duplicate',
+  async () => {
+    const { root, dir } = fixture();
+    const base = join(dir, 'formal-ai/ephemeral');
+    const home = join(base, 'one/.codex');
+    const pkg = join(home, 'packages/app-server-daemon');
+    const target = join(pkg, 'releases/old');
+    const shared = join(root, '.codex/packages/app-server-daemon/releases/old');
+    for (const p of [target, shared]) {
+      writeBlob(join(p, 'bin/codex'));
+      writeFileSync(
+        join(p, 'codex-package.json'),
+        JSON.stringify({ entrypoint: 'bin/codex' })
+      );
+    }
+    writeBlob(join(pkg, 'releases/live/codex'));
+    writeBlob(join(pkg, 'releases/previous/codex'));
+    writeBlob(join(pkg, 'install.lock'), 0);
+    writeBlob(join(home, 'app-server-daemon/daemon.lock'), 0);
+    const history = writeBlob(join(home, 'sessions/record'));
+    const current = join(pkg, 'current');
+    symlinkSync('releases/live', current);
+    const s = lstatSync(current, { bigint: true });
+    const timestamp = s.ctimeNs.toString();
+    writeFileSync(
+      join(pkg, 'selection-history'),
+      `live\nprevious\n${s.dev} ${s.ino} ${timestamp.slice(0, -9)}.${timestamp.slice(-9)}\n`
+    );
+    const run = runtimeWorker(root, base, target);
+    const plan = await run();
+    const rows = plan.rows.filter((r) => r.status === 'planned');
+    expect(rows.length).toBe(4);
+    expect(plan.rows.find((r) => r.path.endsWith('/previous')).category).toBe(
+      'rollback release'
+    );
+    expect(plan.rows.find((r) => r.path.endsWith('/live')).category).toBe(
+      'current release'
+    );
+    const applied = await run(
+      Object.fromEntries(rows.map((r) => [r.path, r.proof]))
+    );
+    expect(applied.checks.protectedChanged.length).toBe(0);
+    expect(existsSync(target)).toBe(false);
+    expect(
+      existsSync(history) && existsSync(shared) && existsSync(current)
+    ).toBe(true);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'uses provider last-use records, and refuses a lost offline copy',
+  async () => {
+    const { dir, root, scope, item, run } = fixture();
+    const source = join(dir, 'formal-ai/http');
+    item.rule = 'formal-ai-cache';
+    item.path = source;
+    item.paths = [source];
+    const file = writeBlob(join(source, 'object'));
+    const copy = writeBlob(join(root, 'copy'));
+    const record = {
+      exclusive: true,
+      pinned: false,
+      lastUseMs: 100,
+      offlineCopy: copy,
+      sha256: createHash('sha256').update(readFileSync(file)).digest('hex'),
+    };
+    writeFileSync(
+      join(dir, 'formal-ai/inventory.json'),
+      JSON.stringify({
+        schema: 'formal-ai/cache/v1',
+        entries: { 'http/object': record },
+      })
+    );
+    scope.unused = 99;
+    expect((await run()).totals.eligible).toBe(0);
+    scope.unused = 101;
+    const plan = await run();
+    expect(plan.totals.eligible).toBe(1);
+    writeFileSync(copy, 'changed');
+    expect((await run(plan)).totals.failed).toBe(1);
+    expect(existsSync(file)).toBe(true);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'bounds legacy plan overhead and honors exclusions even in grouped listings',
+  async () => {
+    const { dir, scope, item, run } = fixture();
+    const source = join(dir, 'formal-ai/tatoeba');
+    item.rule = 'formal-ai-cache';
+    item.paths = [source];
+    item.path = source;
+    const name = (n) =>
+      join(source, `${n.toString(16).padStart(40, '0')}.json`);
+    for (let i = 0; i < 1025; i++) {
+      writeBlob(name(i), 1);
+    }
+    scope.exclude = [name(1)];
+    scope.legacy = true;
+    scope.trim = 4096;
+    const plan = await run();
+    expect(plan.groups[0].rows.length).toBeLessThan(10);
+    expect(plan.totals.eligible).toBe(1);
+    const applied = await run(plan);
+    expect(applied.totals.removed).toBe(1);
+    expect(existsSync(name(1))).toBe(true);
+    expect(existsSync(name(0))).toBe(false);
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'rejects a newly opened file and a symlink substitution after review',
+  async () => {
+    const { dir, root, run } = fixture();
+    const target = writeBlob(join(dir, 'target'));
+    const switched = writeBlob(join(dir, 'switched'));
+    const outside = writeBlob(join(root, 'outside'));
+    const plan = await run();
+    unlinkSync(switched);
+    symlinkSync(outside, switched);
+    const fd = openSync(target, 'a');
+    try {
+      const audit = await run(plan);
+      expect(audit.totals.removed).toBe(0);
+      expect(audit.totals.failed).toBeGreaterThan(0);
+      expect(existsSync(outside) && existsSync(target)).toBe(true);
+    } finally {
+      closeSync(fd);
+    }
+  }
+);
+
+itUnless(sandboxed, notLinux)(
+  'checks only explicitly selected interactive rows and leaves others alone',
+  async () => {
+    const { dir, root, report } = fixture();
+    const selected = writeBlob(join(dir, 'a'));
+    const other = writeBlob(join(dir, 'b'));
+    const answers = ['2', 'y'];
+    const cli = {
+      api: { scan: async () => report },
+      io: {
+        interactive: true,
+        ask: async () => answers.shift(),
+        stderr: () => {},
+      },
+      print: () => {},
+    };
+    expect(
+      await reviewCommand(cli, { auditDir: join(root, 'audit') }, {})
+    ).toBe(0);
+    expect(existsSync(selected)).toBe(false);
+    expect(existsSync(other)).toBe(true);
+  }
+);
+
+function runtimeWorker(root, base, target) {
+  const worker = readFileSync('src/review.py', 'utf8');
+  return async (approved = null) => {
+    const input = {
+      container: false,
+      items: [
+        {
+          id: 'home',
+          paths: [base],
+          kind: 'state',
+          rule: 'formal-ai-cache',
+          consent: null,
+        },
+      ],
+      env: 'host',
+      include: [target],
+      exclude: [],
+      runtime: true,
+      legacy: false,
+      trim: null,
+      unused: null,
+      providerRoots: [base],
+      mounts: [],
+      approved,
+    };
+    const result = await runProcess(['python3', '-I', '-B', '-c', worker], {
+      env: { HOME: root },
+      input: JSON.stringify(input),
+    });
+    expect(result.stderr).toBe('');
+    return JSON.parse(result.stdout);
+  };
+}
+
+itUnless(sandboxed, notLinux)(
+  'distinguishes missing origins, edited checkouts and verified offline plugins',
+  async () => {
+    const { root, dir } = fixture();
+    const base = join(dir, 'formal-ai/ephemeral');
+    const path = join(base, 'two/.codex/.tmp/plugins');
+    const mirror = join(root, '.codex/.tmp/plugins');
+    const git = async (cwd, ...args) => {
+      const result = await runProcess(['git', '-C', cwd, ...args]);
+      expect(result.code).toBe(0);
+      return result.stdout.trim();
+    };
+    writeBlob(join(path, 'plugin'));
+    writeBlob(`${path}.lock`, 0);
+    await git(path, 'init', '-q');
+    await git(path, 'add', 'plugin');
+    await git(
+      path,
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=test@example.org',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'fixture'
+    );
+    writeFileSync(`${path}.sha`, await git(path, 'rev-parse', 'HEAD'));
+    const run = runtimeWorker(root, base, path);
+    const reason = async () =>
+      (await run()).rows.find((r) => r.path === path).hold;
+    expect(await reason()).toContain('missing origin');
+    await git(
+      path,
+      'remote',
+      'add',
+      'origin',
+      'https://example.org/plugins.git'
+    );
+    await git(root, 'clone', '--no-local', '-q', path, mirror);
+    await git(
+      mirror,
+      'remote',
+      'set-url',
+      'origin',
+      'https://example.org/plugins.git'
+    );
+    const local = writeBlob(join(path, 'local'));
+    expect(await reason()).toContain('local edits');
+    unlinkSync(local);
+    const plan = await run();
+    expect(plan.rows.find((r) => r.path === path).hold).toBe(null);
+    const applied = await run(
+      Object.fromEntries(
+        plan.rows
+          .filter((r) => r.status === 'planned')
+          .map((r) => [r.path, r.proof])
+      )
+    );
+    expect(applied.rows.find((r) => r.path === path).status).toBe('removed');
+    expect(existsSync(mirror)).toBe(true);
   }
 );

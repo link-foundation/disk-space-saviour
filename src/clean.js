@@ -1212,6 +1212,7 @@ export function cleanOptions(report, input) {
  */
 export async function clean(report, input = {}) {
   const timings = new PhaseTimer();
+  const source = report.report ?? report;
   report = await timings.measure('revalidate', () =>
     revalidateReport(report, input)
   );
@@ -1220,6 +1221,8 @@ export async function clean(report, input = {}) {
   const audit = startAudit(input.command ?? 'clean', {
     dryRun: Boolean(options.dryRun),
     tier: options.tier,
+    sourceCoverage: source.coverage,
+    notes: source.notes,
     activityWindowMs: inheritWindow(options, report).staleAgeMs,
     report,
     entries: [...(input.priorEntries ?? [])],
@@ -1312,9 +1315,9 @@ export async function finishAudit(audit, report, options) {
   // What the run had to leave, grouped by the condition that frees it.
   audit.blocked = report.totals?.blocked ?? null;
   audit.coverage = scanCoverageSummary(report);
-  audit.notes = report.notes ?? [];
+  audit.notes = [...new Set([...(audit.notes ?? []), ...(report.notes ?? [])])];
   const details = decisions(
-    { ...report, auditMode: true },
+    { ...report, notes: audit.notes, auditMode: true },
     wantedItems(report, options),
     audit.entries
   );

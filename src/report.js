@@ -872,6 +872,10 @@ export function formatAudit(audit, options = {}) {
   );
   lines.push(...filesystemLines(audit.filesystems));
   lines.push(
+    ...(audit.sourceCoverage?.partial &&
+    JSON.stringify(audit.coverage) !== JSON.stringify(audit.sourceCoverage)
+      ? ['Original scan', ...coverageLines(audit.sourceCoverage)]
+      : []),
     ...coverageLines(audit.coverage),
     ...(audit.notes ?? []),
     ...ruleLines(audit),

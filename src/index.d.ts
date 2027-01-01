@@ -183,6 +183,9 @@ export interface Item {
   /** Immutable image bytes excluded from reclaimable totals. */
   imageBytes?: number;
   /** The object was discovered but its reclaimable size could not be measured. */
+  activity?: { evidence: string | null; visibility: string };
+  provenBytes?: number;
+  writableDescendants?: Array<{ path: string; bytes: number }>;
   sizeUnknown?: boolean;
   totalSizeUnknown?: boolean;
   layerReason?: string;
@@ -227,6 +230,7 @@ export interface EnvironmentDescriptor {
     containerId: string;
     name: string;
     daemonId?: string;
+    startedAt?: string;
     desktop?: boolean;
   }>;
   hint?: string | null;
@@ -280,6 +284,7 @@ export interface EnvironmentDescriptor {
 }
 
 export interface ScanScope {
+  belowThreshold?: Record<string, { count: number; bytes: number }>;
   savedSelection?: boolean;
   systemAccess?: 'root' | 'non-root';
   recognized?: Array<{ path: string; rule: string }>;
@@ -341,7 +346,23 @@ export interface Drive {
   error?: string;
 }
 
+export interface RuleSummary {
+  rule: string;
+  selected: number;
+  selectedBytes: number;
+  filtered: number;
+  filteredBytes: number;
+  blocked: number;
+  blockedBytes: number;
+  unknown: number;
+  unknownBytes: number;
+  consentBytes: number;
+  verifiedBytes: number;
+  next: string;
+}
+
 export interface Report {
+  ruleSummary?: RuleSummary[];
   coverage?: Coverage;
   drives?: Array<Drive & { totals: Report['totals'] }>;
   driveWarnings?: string[];
@@ -447,6 +468,16 @@ export interface EnvironmentTotal {
 }
 
 export interface AuditLog {
+  sourceCoverage?: Coverage;
+  notes?: string[];
+  ruleSummary?: RuleSummary[];
+  skippedSelections?: Array<{
+    id: string;
+    rule: string;
+    reasons: string[];
+    bytes: number;
+    next: string;
+  }>;
   activityWindowMs?: number;
   coverage?: Coverage;
   schema: number;

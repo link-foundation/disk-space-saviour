@@ -1,4 +1,4 @@
-import { URL } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { hostExecutor, containerExecutor, trace } from './exec.js';
@@ -8,7 +8,7 @@ import { consentFlag } from './items.js';
 import { parseSize, parseDuration } from './units.js';
 import { startAudit, writeAudit } from './audit.js';
 import { resolveOptions } from './options.js';
-import { wantedItems } from './clean.js';
+import { Cleaner, wantedItems } from './clean.js';
 
 const digest = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -52,7 +52,7 @@ async function connect(env) {
 
 function describe(item, options) {
   const consent =
-    item.requiresConfirmation && !options[item.requiresConfirmation]
+    item.requiresConfirmation && options[item.requiresConfirmation] !== true
       ? consentFlag(item)
       : null;
   return {
@@ -117,12 +117,64 @@ async function inspect(env, items, request, signal) {
 function approvedRows(group) {
   return Object.fromEntries(
     group.rows
-      .filter((r) => r.status === 'planned')
-      .map((r) => [r.path, r.proof])
+      .filter((r) => r.status === 'planned' && r.kind !== 'native')
+      .map((r) => [r.members ? r.id : r.path, r.proof])
   );
 }
 
-async function groupFor(env, items, request, saved, signal) {
+// Broad prunes have no immutable membership. Only an exact Docker ID can be replayed.
+async function nativeRow(item, group, request, previous, cleaner, env) {
+  const tokens = [item.id, `rule:${item.rule}`, 'all'];
+  const requested = tokens.some((t) => request.include.includes(t));
+  const excluded = tokens.some((t) => request.exclude.includes(t));
+  group.matches.push(...tokens.filter((t) => request.include.includes(t)));
+  const row = {
+    id: item.id,
+    category: item.kind,
+    kind: 'native',
+    requested,
+    excluded,
+    allocated: item.bytes,
+    proof: digest([group.chain, item.id, item.action]),
+    action: item.action.type,
+    status: excluded ? 'excluded' : requested ? 'skipped' : 'unselected',
+  };
+  if (
+    !['docker-unused-image', 'docker-stopped-container'].includes(item.rule)
+  ) {
+    row.hold =
+      'No immutable target list for this native operation. Review the ordinary clean action separately.';
+  } else if (request.trim !== null || request.unused !== null) {
+    row.hold = 'No individual file or last-use evidence';
+  } else if (requested && !excluded) {
+    if (
+      previous &&
+      !previous.rows.some(
+        (r) =>
+          r.id === row.id && r.status === 'planned' && r.proof === row.proof
+      )
+    ) {
+      row.hold = 'Native identity or generation changed since preview';
+      row.status = 'failed';
+      return row;
+    }
+    const executor = await connect(env);
+    const info = await new DockerCli(executor).info();
+    if (!info?.ID || !item.id.includes(`daemon:${info.ID}:`)) {
+      throw new Error('Docker daemon changed');
+    }
+    const entry = await cleaner.process(item);
+    row.status = entry.status;
+    row.hold = entry.reason;
+    row.estimated = entry.freedEstimated;
+    row.removedBytes = entry.freedBytes;
+  }
+  return row;
+}
+
+async function groupFor(env, originals, request, saved, options, cleaner) {
+  const items = originals.map((i) => describe(i, options));
+  const { signal } = options;
   const chain = env.chain ?? [];
   const group = { env: env.id, chain, items, rows: [], matches: [] };
   const previous = saved?.groups.find((g) => g.env === env.id);
@@ -132,24 +184,37 @@ async function groupFor(env, items, request, saved, signal) {
     }
     const files = items.filter((i) => i.paths.length);
     if (files.length) {
-      Object.assign(
-        group,
-        await inspect(
-          env,
-          files,
-          { ...request, approved: previous ? approvedRows(previous) : null },
-          signal
-        )
-      );
+      try {
+        Object.assign(
+          group,
+          await inspect(
+            env,
+            files,
+            { ...request, approved: previous ? approvedRows(previous) : null },
+            signal
+          )
+        );
+      } catch (error) {
+        group.error = error.message;
+        group.rows = unavailable(files, error.message);
+      }
     }
-    group.rows.push(
-      ...unavailable(
-        items.filter((i) => !i.paths.length),
-        'No filesystem target. Use the native action with its own safety checks and consent.'
-      )
-    );
+    for (const item of originals.filter((i) => !i.paths.length)) {
+      try {
+        group.rows.push(
+          await nativeRow(item, group, request, previous, cleaner, env)
+        );
+      } catch (error) {
+        group.error = error.message;
+        group.rows.push(
+          ...unavailable([describe(item, options)], error.message)
+        );
+      }
+    }
   } catch (error) {
-    group.rows = unavailable(items, error.message);
+    if (!group.rows.length) {
+      group.rows = unavailable(items, error.message);
+    }
     group.error = error.message;
   }
   return group;
@@ -170,13 +235,14 @@ function totals(groups) {
   };
   for (const group of groups) {
     for (const row of group.rows) {
+      const count = row.count ?? 1;
       if (row.requested) {
-        result.requested++;
+        result.requested += count;
       }
       if (['planned', 'removed', 'failed'].includes(row.status)) {
-        result.eligible++;
-        result.forced++;
-        if (row.kind === 'file') {
+        result.eligible += count;
+        result.forced += count;
+        if (row.kind === 'file' || row.members) {
           result.logicalBytes += row.logical;
           result.allocatedBytes += row.allocated;
           if (row.status === 'removed') {
@@ -184,8 +250,17 @@ function totals(groups) {
           }
         }
       }
+      if (row.kind === 'native' && row.status === 'removed') {
+        result.removedBytes += row.removedBytes;
+      }
       if (['excluded', 'skipped', 'failed', 'removed'].includes(row.status)) {
-        result[row.status]++;
+        if (row.members && row.status === 'failed') {
+          result.removed += row.removedCount ?? 0;
+          result.removedBytes += row.removedBytes ?? 0;
+          result.failed += count - (row.removedCount ?? 0);
+        } else {
+          result[row.status] += count;
+        }
       }
     }
   }
@@ -193,16 +268,19 @@ function totals(groups) {
 }
 
 export async function review(report, options, scope, saved) {
-  const items = wantedItems(report, resolveOptions(options));
+  const resolved = resolveOptions({ ...options, dryRun: !saved });
+  const cleaner = new Cleaner(report, resolved);
+  const items = wantedItems(report, resolved);
   const groups = [];
   const providerRoots = report.items.filter(
     (i) => i.rule === 'formal-ai-cache'
   );
-  const request = { ...scope };
+  const request = {
+    ...scope,
+    exclude: [...scope.exclude, ...resolved.exclude],
+  };
   for (const env of report.environments) {
-    const local = items
-      .filter((i) => i.env === env.id)
-      .map((i) => describe(i, options));
+    const local = items.filter((i) => i.env === env.id);
     if (!local.length) {
       continue;
     }
@@ -214,10 +292,14 @@ export async function review(report, options, scope, saved) {
       .flatMap((i) => i.paths);
     if (env.kind === 'host') {
       request.mounts.push(
-        new URL('../', import.meta.url).pathname.replace(/\/$/, '')
+        fileURLToPath(new URL('../', import.meta.url)).replace(/\/$/, '')
       );
     }
-    const group = await groupFor(env, local, request, saved, options.signal);
+    // An absolute path alone never designates a container namespace.
+    request.include = scope.include.filter(
+      (i) => env.kind === 'host' || !i.startsWith('/')
+    );
+    const group = await groupFor(env, local, request, saved, options, cleaner);
     groups.push(group);
     if (request.trim !== null) {
       request.trim = Math.max(0, request.trim - totals([group]).allocatedBytes);
@@ -238,7 +320,9 @@ export async function review(report, options, scope, saved) {
   const matched = new Set(groups.flatMap((g) => g.matches));
   return {
     schema,
+    dryRun: !saved,
     scope,
+    memberColumns: ['name', 'id', 'logicalBytes', 'allocatedBytes', 'proof'],
     coverage: report.coverage,
     sourceCoverage: report.sourceCoverage ?? saved?.coverage,
     ruleSummary: report.ruleSummary,
@@ -268,7 +352,7 @@ async function choose(plan, io) {
       io.stderr(
         `[ ] ${choices.length} ${group.env} ${JSON.stringify(
           row.path ?? row.id
-        )} ${row.allocated} B ${row.hold ?? row.action}`
+        )} ${row.prefix ?? ''} ${row.allocated} B ${row.hold ?? row.action}`
       );
     }
   }
@@ -333,6 +417,9 @@ export async function reviewCommand(cli, options, values) {
     );
   }
   const scope = saved?.scope ?? selection(values);
+  if (!saved && scope.include.length === 0 && values['save-plan']) {
+    throw new Error('Use --include to save an explicit selection');
+  }
   const original =
     values.from || values.report ? await cli.loadReport(options, values) : null;
   const report = await cli.api.scan({
@@ -342,6 +429,10 @@ export async function reviewCommand(cli, options, values) {
   });
   if (report.aborted) {
     return cli.printScan(report, options, values);
+  }
+  if (saved) {
+    const ids = new Set(saved.groups.flatMap((g) => g.items.map((i) => i.id)));
+    report.items = report.items.filter((i) => ids.has(i.id));
   }
   if (original) {
     const ids = new Set(original.items.map((i) => i.id));
@@ -355,7 +446,15 @@ export async function reviewCommand(cli, options, values) {
         reason: 'no longer discovered during fresh scan',
       }));
   }
-  let plan = await review(report, options, scope, saved);
+  const audit = startAudit('review');
+  async function apply(approved) {
+    audit.reviewDigest = digest(approved);
+    audit.scope = scope;
+    audit.incomplete = true;
+    await writeAudit(audit, { ...options, inProgress: true });
+    return review(report, options, scope, approved);
+  }
+  let plan = saved ? await apply(saved) : await review(report, options, scope);
   if (
     !saved &&
     cli.io.interactive &&
@@ -377,7 +476,7 @@ export async function reviewCommand(cli, options, values) {
     ) {
       return 0;
     }
-    plan = await review(report, options, scope, plan);
+    plan = await apply(plan);
   } else if (!saved) {
     if (values['save-plan']) {
       await fs.writeFile(values['save-plan'], JSON.stringify(plan), {
@@ -389,10 +488,12 @@ export async function reviewCommand(cli, options, values) {
   }
   cli.print(values, plan);
   await writeAudit(
-    startAudit('review', {
-      dryRun: !plan.groups.some((g) => g.checks?.freeDelta),
+    {
+      ...audit,
+      dryRun: plan.dryRun,
+      incomplete: plan.groups.some((g) => Boolean(g.error)),
       plan,
-    }),
+    },
     options
   );
   return plan.totals.failed || plan.groups.some(failed) || plan.unmatched.length

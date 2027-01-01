@@ -92,3 +92,40 @@ it('keeps six mixed roots unknown and counts only proven single-link additions',
     }
   }
 });
+
+itUnless(sandboxed)(
+  'retains configured and legacy roots and reports threshold omissions and uncertain activity',
+  async () => {
+    const root = tempRoot();
+    const env = fixtureEnv(root);
+    env.currentHome = join(root, 'home');
+    env.vars = {
+      XDG_CACHE_HOME: join(env.currentHome, 'xdg'),
+      FORMAL_AI_CACHE_DIR: join(env.currentHome, 'custom'),
+    };
+    env.processes = async () => [];
+    env.openPaths = async () => null;
+    for (const path of [
+      '.cache/formal-ai/wiktionary-pivot',
+      'xdg/formal-ai/http',
+      'custom/tatoeba',
+    ]) {
+      writeBlob(join(env.currentHome, path, 'file'));
+    }
+    const small = await scan(
+      scanInput(env, [], { only: ['formal-ai-cache'], minSize: '1M' })
+    );
+    expect(small.items.length).toBe(0);
+    expect(small.ruleSummary[0].filtered).toBe(3);
+    const full = await scan(scanInput(env, [], { only: ['formal-ai-cache'] }));
+    expect(full.items.length).toBe(3);
+    expect(full.items.every((i) => i.description.includes('dataset'))).toBe(
+      true
+    );
+    if (['linux', 'darwin'].includes(env.platform)) {
+      expect(full.items.every((i) => i.activity.visibility === 'limited')).toBe(
+        true
+      );
+    }
+  }
+);
