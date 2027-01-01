@@ -137,7 +137,10 @@ export function dropNested(items) {
   const ids = new Set(items.map((item) => item.id));
   const paths = new Set(
     items
-      .filter((item) => item.action?.type === 'remove')
+      .filter(
+        (item) =>
+          item.action?.type === 'remove' || item.discoveryDepth !== undefined
+      )
       .flatMap((item) => item.paths.map((p) => `${item.env}\0${p}`))
   );
   const inside = (item, target) => {

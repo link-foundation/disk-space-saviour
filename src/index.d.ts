@@ -173,6 +173,9 @@ export interface Item {
   description: string;
   path: string | null;
   paths: string[];
+  discoveryDepth?: number;
+  kept?: {path:string;reason:string}[];
+  cacheBytes?: number;
   /**
    * Physically reclaimable bytes: blocks of hard-linked files with a link
    * outside the item are not counted.

@@ -577,6 +577,14 @@ class Review:
                 inherited = "foreign owner or hard link"
             if stat.S_ISDIR(s.st_mode) and s.st_mode & 0o022:
                 inherited = "directory writable by others"
+            # A generic traversal cannot prove recovery or recheck Python sources.
+            if any(
+                i["rule"] in ("cached-tool-sources", "temp-node-runtimes", "temp-git-clones")
+                or i["rule"].startswith("docker-desktop-update-")
+                or (i["rule"] == "python-bytecode" and "__pycache__" in path.parts)
+                for i in items
+            ):
+                inherited = "requires ordinary cleanup with rule-specific safety checks"
             if any(i["consent"] for i in items):
                 inherited = "separate consent required: " + ", ".join(
                     i["consent"] for i in items if i["consent"]

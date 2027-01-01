@@ -78,7 +78,11 @@ export function driveLines(report) {
 function itemLocation(item) {
   if (item.path) {
     const more = item.paths.length > 1 ? ` (+${item.paths.length - 1})` : '';
-    return `${item.path}${more}`;
+    const depth =
+      item.discoveryDepth === undefined
+        ? ''
+        : ` (depth ${item.discoveryDepth}, occupied space)`;
+    return `${item.path}${more}${depth}`;
   }
   return item.description;
 }

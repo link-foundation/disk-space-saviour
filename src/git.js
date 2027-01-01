@@ -256,7 +256,7 @@ export class GitInspector {
     this.remoteRefs.clear();
   }
 
-  async #loadState(root) {
+  async #loadState(root, checkout = false) {
     const state = {
       root,
       error: null,
@@ -272,7 +272,7 @@ export class GitInspector {
     try {
       return this.env.kind === 'host'
         ? await safeGitDirectory(root, (safeDir) =>
-            this.#inspectState(root, state, safeDir)
+            this.#inspectState(root, state, safeDir, checkout)
           )
         : await this.#inspectState(root, state);
     } catch (error) {
@@ -281,18 +281,34 @@ export class GitInspector {
     }
   }
 
-  async #inspectState(root, state, safeDir = null) {
+  async #inspectState(root, state, safeDir = null, checkout = false) {
     const git = (args) => this.#git(root, args, safeDir);
     const status = await git([
       'status',
       '--porcelain',
       '--untracked-files=normal',
+      ...(checkout ? ['--ignored'] : []),
     ]);
     if (status.code !== 0) {
       state.error = `git status failed: ${status.stderr.trim() || `exit ${status.code}`}`;
       return state;
     }
     state.dirty = countLines(status.stdout);
+    if (checkout) {
+      state.ignored = status.stdout
+        .split('\n')
+        .some((line) => line.startsWith('!!'));
+      const refs = await git([
+        'for-each-ref',
+        '--format=%(refname)',
+        'refs/heads',
+        'refs/tags',
+      ]);
+      if (refs.code !== 0) {
+        throw new Error('cannot enumerate local refs');
+      }
+      state.localRefs = countLines(refs.stdout);
+    }
     if (this.options.recognizePreserved && state.dirty > 0) {
       Object.assign(state, await preservedWork(root, git));
     }
@@ -300,6 +316,7 @@ export class GitInspector {
       'log',
       'HEAD',
       '--branches',
+      ...(checkout ? ['--tags'] : []),
       '--not',
       '--remotes',
       '--oneline',
@@ -328,6 +345,38 @@ export class GitInspector {
    */
   async repoBlockers(root) {
     return stateBlockers(root, await this.repoState(root));
+  }
+
+  // Discovery is local only. Tracking refs cannot establish remote recovery.
+  async checkoutBlockers(root, inventory = true) {
+    const state = await this.#loadState(root, true);
+    const reasons = stateBlockers(root, state);
+    if (state.ignored) {
+      reasons.push('ignored local files');
+    }
+    if (inventory && state.localRefs) {
+      reasons.push(
+        `${plural(state.localRefs, 'local ref')}; recovery unverified`
+      );
+    }
+    try {
+      const { gitDir, commonDir } = await gitDirectories(root);
+      if (gitDir !== commonDir) {
+        reasons.push('linked worktree depends on shared Git metadata');
+      }
+      if (inventory) {
+        const { trees } = await attachedWorktrees(commonDir);
+        if (trees.length > 1) {
+          reasons.push('shared repository with linked worktrees');
+        }
+        if (!(await networkRemotes(commonDir)).length) {
+          reasons.push('no network remote for recovery');
+        }
+      }
+    } catch (error) {
+      reasons.push(`cannot verify worktree: ${error.message}`);
+    }
+    return reasons;
   }
 
   /** Repositories at or below `target`. */
@@ -419,7 +468,7 @@ export class GitInspector {
       if (!inside(tree)) {
         blockers.push(`linked worktree ${tree} uses the repository in ${root}`);
       } else if (await this.env.exists(path.join(tree, '.git'))) {
-        blockers.push(...(await this.repoBlockers(tree)));
+        blockers.push(...(await this.checkoutBlockers(tree, false)));
       }
     }
     if (blockers.length > 0) {
@@ -485,7 +534,7 @@ export class GitInspector {
       .split('\n')
       .map((line) => /^([0-9a-f]+) commit$/.exec(line)?.[1])
       .filter(Boolean);
-    const tips = ['HEAD', '--branches', ...detached];
+    const tips = ['HEAD', '--branches', '--tags', ...detached];
     const count = await this.#git(
       root,
       ['rev-list', '--count', '--stdin', ...tips],
