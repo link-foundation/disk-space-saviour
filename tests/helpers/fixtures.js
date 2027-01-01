@@ -129,7 +129,11 @@ export function projectFixture(root, rule, bytes = 64 * 1024) {
     writeFileSync(join(project, rule.lockfiles[0]), '');
   }
   const parent = rule.parentName ? join(project, rule.parentName) : project;
-  const dir = join(parent, concrete(rule.names[0]));
+  // The generic payload belongs in a tool cache. PEP 488 files need source fixtures.
+  const dir = join(
+    parent,
+    rule.id === 'python-bytecode' ? '.pytest_cache' : concrete(rule.names[0])
+  );
   mkdirSync(dir, { recursive: true });
   const selfMarker = rule.selfMarkers?.[0];
   if (selfMarker) {

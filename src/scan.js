@@ -35,6 +35,7 @@ import {
   scanScope,
 } from './env/roots.js';
 import { checkSignal, environmentScope } from './env/scope.js';
+import { inventoryAccounting } from './scanners/inventory.js';
 import { block, tierTotals } from './items.js';
 import { hostExecutor, trace } from './exec.js';
 import { GitInspector } from './git.js';
@@ -323,7 +324,7 @@ export async function environmentContext(env, options, overrides = {}) {
  */
 /** A run limited to global or version rules skips the other scanners. */
 function selectedScanners(options) {
-  if (!targetedRules(options.only)) {
+  if (options.tempProjects || !targetedRules(options.only)) {
     return options.scanners;
   }
   const rules = { global: GLOBAL_RULES, versions: VERSION_RULES };
@@ -752,6 +753,7 @@ export function filterItems(items, options, daemons = [], pathApi) {
   return items.filter(
     (item) =>
       (item.bytes >= options.minSizeBytes ||
+        item.cacheBytes >= options.minSizeBytes ||
         (item.sizeUnknown &&
           (item.totalSizeUnknown ||
             !Number.isFinite(item.totalBytes) ||
@@ -1015,6 +1017,7 @@ async function scanScoped(input) {
   );
   items.forEach((item) => block(item, ageRestriction(item, options)));
   items = profileAccounting(items, env.path);
+  inventoryAccounting(items, env.path);
   const shared = sharedItems(hostItems, options, env.path);
   const environments = [envDescriptor(env, options)];
   for (const inner of docker?.environments ?? []) {

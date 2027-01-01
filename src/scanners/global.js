@@ -1,4 +1,10 @@
 import {
+  INVENTORY_RULES,
+  inventoryMatch,
+  inventoryBlockers,
+} from './inventory.js';
+import { updateBlocker } from './update-safety.js';
+import {
   MAC_STORAGE_RULES,
   macDescription,
   withinLibrary,
@@ -54,6 +60,7 @@ export const GLOBAL_RULES = [
   ...DOWNLOAD_RULES,
   ...MAC_STORAGE_RULES,
   ...AGENT_STORAGE_RULES,
+  ...INVENTORY_RULES,
   ...TEMP_CLONE_RULES,
 ];
 
@@ -354,7 +361,7 @@ const GIT_RECHECKS = {
   clone: { type: 'clone' },
 };
 
-function activityChecks(env, rule, paths) {
+async function activityChecks(env, rule, paths) {
   const profile = profileChecks(env.path, paths[0]);
   const appRoot = rule.markers
     ? env.path.dirname(paths[0].replace(/[/\\]Service Worker[/\\].*$/, ''))
@@ -364,7 +371,12 @@ function activityChecks(env, rule, paths) {
       ...(rule.busy ?? []),
       ...(appRoot ? [env.path.basename(appRoot)] : []),
     ],
-    cwd: rule.scope === 'tmp' ? paths[0] : null,
+    cwd:
+      rule.scope === 'tmp' &&
+      rule.id !== 'docker-desktop-update-images' &&
+      (rule.directoryOnly || (await env.stat(paths[0]))?.type === 'dir')
+        ? paths[0]
+        : null,
     mtime: requiresMtime(rule),
     // A PATH entry inside the path only counts as use unless the rule
     // opts out (a manager keeps its own bin directory on PATH).
@@ -406,7 +418,7 @@ async function buildItem(context, rule, base, group, homes) {
           ? { type: 'vscode-leftover' }
           : GIT_RECHECKS[rule.git],
     action: action ?? { type: 'none' },
-    checks: activityChecks(env, rule, paths),
+    checks: await activityChecks(env, rule, paths),
   });
   block(item, blocker);
   for (const entry of group) {
@@ -463,6 +475,10 @@ async function checkPermissions(env, rule, item) {
 async function addBlockers(context, rule, item) {
   const { env, git } = context;
   await checkPermissions(env, rule, item);
+  block(item, await updateBlocker(env, item));
+  if (INVENTORY_RULES.some((r) => r.id === rule.id)) {
+    await inventoryBlockers(context, item);
+  }
   if (rule.git) {
     for (const target of item.paths) {
       for (const reason of rule.git === 'clone'
@@ -649,7 +665,7 @@ async function discover(context, rules, homes, tmpDirs, seen) {
       checkSignal(env.signal);
       if (
         !(await timed(context.timings, 'global:accept', () =>
-          acceptedPath(env, rule, target, stats, seen)
+          acceptedPath(env, rule, target, stats, seen, base.tmp)
         ))
       ) {
         continue;
@@ -803,7 +819,7 @@ async function tempClone(env, target, seen) {
   }
 }
 
-async function acceptedPath(env, rule, target, stats, seen = new Set()) {
+async function acceptedPath(env, rule, target, stats, seen, tmp) {
   const name = env.path.basename(target);
   if (rule.excludeNames?.includes(name)) {
     return false;
@@ -823,7 +839,10 @@ async function acceptedPath(env, rule, target, stats, seen = new Set()) {
   ) {
     return false;
   }
-  return acceptedProfile(env, rule, target);
+  return (
+    (await inventoryMatch(env, rule, target, tmp)) &&
+    acceptedProfile(env, rule, target)
+  );
 }
 
 async function acceptedProfile(env, rule, target) {

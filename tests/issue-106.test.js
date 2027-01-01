@@ -167,6 +167,15 @@ itUnless(sandboxed || noPosixShell)(
       jobs: 1,
     });
     expect(disk.roots[0].known.freeable).toBe(report.totals.safe.bytes);
+    const checkout = report.items.find((i) => i.path === src);
+    expect(checkout.rule).toBe('cached-tool-sources');
+    expect(checkout.bytes + report.totals.safe.bytes).toBe(
+      checkout.occupiedBytes
+    );
+    expect(disk.roots[0].known.blocked).toBe(checkout.bytes);
+    expect(
+      scanCoverage(canonicalItemPath(binary), scanItems(report)).item.path
+    ).toBe(canonicalItemPath(target));
     expect(
       collectGaps(disk, { threshold: 1 }).some((g) =>
         canonicalItemPath(binary).startsWith(g.path)

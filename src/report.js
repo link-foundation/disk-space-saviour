@@ -78,7 +78,11 @@ export function driveLines(report) {
 function itemLocation(item) {
   if (item.path) {
     const more = item.paths.length > 1 ? ` (+${item.paths.length - 1})` : '';
-    return `${item.path}${more}`;
+    const depth =
+      item.discoveryDepth === undefined
+        ? ''
+        : ` (depth ${item.discoveryDepth}, occupied space)`;
+    return `${item.path}${more}${depth}`;
   }
   return item.description;
 }
@@ -99,7 +103,7 @@ function itemLine(item, showEnv) {
     : item.imageBytes
       ? `  (${formatBytes(item.imageBytes)} in image${item.imageRef ? ` ${item.imageRef}` : ''}; 0 B of that data freeable now; remove the stopped container and unused image after the task completes)`
       : '';
-  return `  ${pad(formatBytes(item.bytes), 10)}${item.sizeEstimated ? ' (estimated)' : ''}  ${env}${item.rule}  ${itemLocation(item)}${confirm}${storage}`;
+  return `  ${pad(formatBytes(item.occupiedBytes ?? item.bytes), 10)}${item.sizeEstimated ? ' (estimated)' : ''}  ${env}${item.rule}  ${itemLocation(item)}${confirm}${storage}`;
 }
 
 function limited(lines, limit) {

@@ -1,3 +1,5 @@
+import { temporaryInventory } from './inventory.js';
+import { bytecodeCache, selectBytecode } from './bytecode.js';
 import { cachedCargo, cachedSource, validCachedCargo } from './cached-cargo.js';
 import { profileChecks } from './profile-caches.js';
 import { MARKED_RULES } from './project-markers.js';
@@ -312,6 +314,9 @@ async function projectItem(context, { candidate, rule, orphaned }, usage) {
       ...profile,
     },
   });
+  if (bytecodeCache(env, item)) {
+    await selectBytecode(env, item);
+  }
   if (orphaned) {
     block(item, orphaned);
   }
@@ -431,6 +436,7 @@ export async function scanProjects(context, { rules = DEFAULT_RULES } = {}) {
   // record.
   let streamedMs = 0;
   try {
+    await temporaryInventory(context, items);
     await findProjectDirs(env, options.roots, {
       rules,
       homes: options.homes,

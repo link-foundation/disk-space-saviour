@@ -98,7 +98,7 @@ import { CACHE_VARIABLES } from './cache-roots.js';
 
 import { hostExecutor } from '../exec.js';
 import { parseBundleIdentifier } from '../app-owners.js';
-import { matchesGlob } from '../paths.js';
+import { isWithin, matchesGlob } from '../paths.js';
 import { realCoreCount } from '../cores.js';
 import { mapLimit } from './parallel.js';
 import { withLinkAccounting } from './hardlinks.js';
@@ -592,6 +592,34 @@ export class LocalEnv {
       return matched;
     });
     return results;
+  }
+
+  // Stop at each checkout or distribution. Its size already includes children.
+  async findCheckouts(roots, maxDepth) {
+    const found = [];
+    await this.#walk(roots, maxDepth + 1, undefined, (dir, entries) => {
+      const marker = entries.some(
+        (e) => e.name === '.git' && ['file', 'dir'].includes(e.type)
+      );
+      const runtime =
+        !marker &&
+        /^node-v[0-9]/.test(path.basename(dir)) &&
+        entries.some((e) => e.name === 'bin' && e.type === 'dir');
+      if (!marker && !runtime) {
+        return;
+      }
+      const depth = Math.min(
+        ...roots
+          .filter((root) => isWithin(dir, root, path))
+          .map(
+            (root) =>
+              path.relative(root, dir).split(path.sep).filter(Boolean).length
+          )
+      );
+      found.push({ path: dir, depth, runtime });
+      return new Set(entries.map((e) => e.name));
+    });
+    return found;
   }
 
   indexedDirs(roots, globs, maxDepth) {

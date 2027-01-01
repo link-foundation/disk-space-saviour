@@ -32,6 +32,12 @@ export interface ScanOptions {
   jobs?: number | null;
   signal?: AbortSignal;
   safeOnly?: boolean;
+  recheckProgressMs?: number;
+  onRecheckProgress?: (progress: {
+    checked: number;
+    total: number;
+    elapsedMs: number;
+  }) => void;
   onScanProgress?: (progress: {
     env: string;
     scanner: string;
@@ -167,6 +173,10 @@ export interface Item {
   description: string;
   path: string | null;
   paths: string[];
+  discoveryDepth?: number;
+  occupiedBytes?: number;
+  kept?: { path: string; reason: string }[];
+  cacheBytes?: number;
   /**
    * Physically reclaimable bytes: blocks of hard-linked files with a link
    * outside the item are not counted.
@@ -430,6 +440,7 @@ export interface AuditEntry {
   paths: string[];
   pathCount: number;
   deletedPaths: string[];
+  skippedPaths: { path: string; reason: string }[];
   status: 'planned' | 'removed' | 'skipped' | 'failed';
   reason: string | null;
   plannedBytes: number;

@@ -137,7 +137,8 @@ describe('multi-drive reports', () => {
         used: target === secondary ? 80 : 90,
       });
       for (const dir of [primary, secondary]) {
-        writeBlob(join(dir, '__pycache__', 'code.pyc'));
+        writeBlob(join(dir, 'code.py'));
+        writeBlob(join(dir, '__pycache__', 'code.cpython-312.pyc'));
       }
       age(base, 40 * DAY_MS);
       const input = scanInput(env, null, {

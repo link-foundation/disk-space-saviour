@@ -673,6 +673,29 @@ and exclusions and mount boundaries still apply. Review the reported roots
 and access failures. Only recognized outputs are candidates. The preset
 doesn't remove the workspace, its source, logs or reports.
 
+On the host, `--temp-projects` also reports occupied space and discovery
+depth for temporary Git checkouts and extracted Node distributions. Use
+`--only temp-git-clones` to inspect just the checkouts. Discovery stops at
+the checkout and does not authorize removal. The ordinary shallow clone
+rule still requires remote verification. Global scans also inventory
+`temp-node-runtimes` and `cached-tool-sources` under tool cache roots.
+Inspect the blockers for ignored files, local refs, worktrees, global
+commands, external links and active consumers.
+
+### Preview safeguards
+
+DSS keeps Docker Desktop delta patches and staged application bundles for
+possible installation or rollback. For Python `__pycache__`, the plan
+lists individual bytecode files with regular source files beside the cache.
+The directory, links and unverified files stay in place. Review
+`skippedPaths` and `skippedSelections` in JSON for exceptions.
+
+During `clean --from REPORT --dry-run --json`, stderr reports checked
+items, total items and elapsed time every five seconds. stdout remains a
+single JSON document. Preview checks share process and open-handle snapshots
+for up to two seconds per environment. Apply refreshes them before removal.
+See the [safety analysis and test map](docs/case-studies/issue-148/README.md).
+
 ### Scan coverage and age limits
 
 `--safe-only` skips higher-tier global rules and filters the final result
