@@ -4,6 +4,7 @@ import { expect } from 'test-anywhere';
 import { join } from 'node:path';
 import {
   existsSync,
+  chmodSync,
   lstatSync,
   openSync,
   closeSync,
@@ -19,6 +20,17 @@ import {
 import { tempRoot, writeBlob } from './helpers/fixtures.js';
 import { sandboxed, itUnless, notLinux } from './helpers/skip.js';
 import { review, reviewCommand } from '../src/review.js';
+
+// Ubuntu runners can create group-writable directories. Model a private
+// owner-only cache without changing the runner's process-wide umask.
+function privateTree(root) {
+  chmodSync(root, 0o700);
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      privateTree(join(root, entry.name));
+    }
+  }
+}
 
 function fixture() {
   const root = realpathSync(tempRoot());
@@ -52,7 +64,12 @@ function fixture() {
     report,
     scope,
     item,
-    run: (plan) => review(report, {}, scope, plan),
+    run: (plan) => {
+      if (!plan) {
+        privateTree(root);
+      }
+      return review(report, {}, scope, plan);
+    },
   };
 }
 
@@ -69,6 +86,9 @@ itUnless(sandboxed, notLinux)(
     scope.exclude = [keep];
     const plan = await run();
     expect(plan.groups[0].error).toBeUndefined();
+    expect(plan.groups[0].rows.find((r) => r.path === disposable).hold).toBe(
+      null
+    );
     expect(plan.totals.eligible).toBe(2);
     expect(existsSync(disposable)).toBe(true);
     writeFileSync(stale, 'changed');
@@ -117,6 +137,7 @@ itUnless(sandboxed, notLinux)(
     };
     const cli = { io, api: { scan: async () => report }, print: () => {} };
     const opts = { auditDir: join(root, 'audit') };
+    privateTree(root);
     await reviewCommand(cli, opts, {});
     expect(existsSync(path)).toBe(true);
     const file = join(root, 'plan');
@@ -274,6 +295,7 @@ itUnless(sandboxed, notLinux)(
     const { dir, root, report } = fixture();
     const selected = writeBlob(join(dir, 'a'));
     const other = writeBlob(join(dir, 'b'));
+    privateTree(root);
     const answers = ['2', 'y'];
     const cli = {
       api: { scan: async () => report },
@@ -295,6 +317,9 @@ itUnless(sandboxed, notLinux)(
 function runtimeWorker(root, base, target) {
   const worker = readFileSync('src/review.py', 'utf8');
   return async (approved = null) => {
+    if (!approved) {
+      privateTree(root);
+    }
     const input = {
       container: false,
       items: [
@@ -408,6 +433,7 @@ itUnless(sandboxed, notLinux)(
       print: () => {},
     };
     const opts = { auditDir: join(root, 'audit') };
+    privateTree(root);
     await reviewCommand(cli, opts, {
       include: [path],
       from: 'old',
