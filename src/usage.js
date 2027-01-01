@@ -235,7 +235,10 @@ export function scanCoverage(target, items) {
     hasItems: false,
   };
   for (const item of items) {
-    if (isWithin(target, item.path, path.posix)) {
+    if (
+      (!coverage.item || item.path.length > coverage.item.path.length) &&
+      isWithin(target, item.path, path.posix)
+    ) {
       coverage.item = item;
     }
     if (isWithin(item.path, target, path.posix)) {
@@ -276,6 +279,7 @@ export function scanItems(
       path: canonicalItemPath(item.path, platform),
       drive: itemDrive(drives, item, platform),
       bytes: item.bytes ?? 0,
+      occupiedBytes: item.occupiedBytes,
       rule: item.rule,
       tier: item.tier,
       blockers: item.blockers ?? [],
@@ -299,7 +303,8 @@ export function scanItems(
           other !== item &&
           other.drive === item.drive &&
           other.path !== item.path &&
-          // This state already excludes individually measured browser leaves.
+          // Inventory and profile state already exclude measured children.
+          other.occupiedBytes === undefined &&
           other.rule !== 'package-registry-manager-state' &&
           isWithin(item.path, other.path, path.posix)
       )

@@ -174,6 +174,7 @@ export interface Item {
   path: string | null;
   paths: string[];
   discoveryDepth?: number;
+  occupiedBytes?: number;
   kept?: { path: string; reason: string }[];
   cacheBytes?: number;
   /**

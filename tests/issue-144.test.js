@@ -96,6 +96,7 @@ itUnless(sandboxed)(
     const src = pushedRepo(join(root, 'home/.cache/tool/src'));
     git(src, 'update-ref', '-d', 'refs/remotes/origin/main');
     age(root, 40 * DAY_MS);
+    symlinkSync(join(tmp, 'test-run'), join(tmp, 'alias'), 'dir');
     const env = fixtureEnv(root);
     env.options.tmpDirs = [tmp];
     env.processes = async () => [

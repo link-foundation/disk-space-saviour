@@ -665,7 +665,7 @@ async function discover(context, rules, homes, tmpDirs, seen) {
       checkSignal(env.signal);
       if (
         !(await timed(context.timings, 'global:accept', () =>
-          acceptedPath(env, rule, target, stats, seen)
+          acceptedPath(env, rule, target, stats, seen, base.tmp)
         ))
       ) {
         continue;
@@ -819,7 +819,7 @@ async function tempClone(env, target, seen) {
   }
 }
 
-async function acceptedPath(env, rule, target, stats, seen = new Set()) {
+async function acceptedPath(env, rule, target, stats, seen, tmp) {
   const name = env.path.basename(target);
   if (rule.excludeNames?.includes(name)) {
     return false;
@@ -840,7 +840,7 @@ async function acceptedPath(env, rule, target, stats, seen = new Set()) {
     return false;
   }
   return (
-    (await inventoryMatch(env, rule, target)) &&
+    (await inventoryMatch(env, rule, target, tmp)) &&
     acceptedProfile(env, rule, target)
   );
 }

@@ -35,6 +35,7 @@ import {
   scanScope,
 } from './env/roots.js';
 import { checkSignal, environmentScope } from './env/scope.js';
+import { inventoryAccounting } from './scanners/inventory.js';
 import { block, tierTotals } from './items.js';
 import { hostExecutor, trace } from './exec.js';
 import { GitInspector } from './git.js';
@@ -1016,6 +1017,7 @@ async function scanScoped(input) {
   );
   items.forEach((item) => block(item, ageRestriction(item, options)));
   items = profileAccounting(items, env.path);
+  inventoryAccounting(items, env.path);
   const shared = sharedItems(hostItems, options, env.path);
   const environments = [envDescriptor(env, options)];
   for (const inner of docker?.environments ?? []) {

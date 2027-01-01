@@ -1,4 +1,4 @@
-import { block, makeItem } from '../items.js';
+import { block, dropNested, makeItem } from '../items.js';
 import { isWithin } from '../paths.js';
 import { scanTimeBusy } from './common.js';
 
@@ -24,10 +24,36 @@ export const INVENTORY_RULES = [
   },
 ];
 
-export async function inventoryMatch(env, rule, target) {
+// Preserve the full occupied size for display, but account for separately
+// measured build outputs and other children only once, from the inside out.
+export function inventoryAccounting(items, path) {
+  const parents = items
+    .filter(
+      (item) =>
+        item.discoveryDepth !== undefined ||
+        INVENTORY_RULES.some((rule) => rule.id === item.rule)
+    )
+    .sort((a, b) => b.path.length - a.path.length);
+  for (const parent of parents) {
+    const children = items.filter(
+      (item) =>
+        item.env === parent.env &&
+        item.path &&
+        item.path !== parent.path &&
+        isWithin(item.path, parent.path, path)
+    );
+    parent.occupiedBytes = parent.bytes;
+    for (const child of dropNested(children)) {
+      parent.bytes = Math.max(0, parent.bytes - child.bytes);
+    }
+  }
+}
+
+export async function inventoryMatch(env, rule, target, tmp) {
   if (rule.id === 'cached-tool-sources') {
     return (
       env.kind === 'host' &&
+      (await env.stat(env.path.dirname(target)))?.type === 'dir' &&
       ['dir', 'file'].includes(
         (await env.stat(env.path.join(target, '.git')))?.type
       )
@@ -36,7 +62,11 @@ export async function inventoryMatch(env, rule, target) {
   if (rule.id !== 'temp-node-runtimes') {
     return true;
   }
-  const parent = env.path.basename(env.path.dirname(target));
+  const dir = env.path.dirname(target);
+  if (tmp && dir !== tmp && (await env.stat(dir))?.type !== 'dir') {
+    return false;
+  }
+  const parent = env.path.basename(dir);
   return (
     /^node-v\d+\.\d+\.\d+-(?:darwin|linux|freebsd|aix)-[\w-]+$/.test(
       env.path.basename(target)
