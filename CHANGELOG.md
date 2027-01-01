@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.45.0
+
+### Minor Changes
+
+- 6e831b3: Inventory temporary checkouts, extracted Node runtimes and cached tool sources. Protect Docker Desktop patches and unverified Python bytecode. Report JSON preview progress on stderr and share short-lived preview probes.
+
 ## 0.44.0
 
 ### Minor Changes
