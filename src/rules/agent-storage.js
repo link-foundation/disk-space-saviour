@@ -55,8 +55,10 @@ export const AGENT_STORAGE_RULES = [
     ...state('formal-ai-cache', 'formal-ai storage', [
       '~/.cache/formal-ai/*',
       '~/Library/Caches/formal-ai/*',
+      '{XDG_CACHE_HOME}/formal-ai/*',
+      '{FORMAL_AI_CACHE_DIR}/*',
     ]),
-    busy: ['formal-ai', 'codex'],
+
     mtime: true,
     reason:
       'Report only. Dataset provenance and exclusive ownership are unverified. Agent homes can contain credentials, transcripts, logs and daemon state.',
@@ -253,10 +255,20 @@ export function storageRule(env, rule, base, target) {
     if (name === 'ephemeral') {
       description = 'formal-ai isolated agent homes and history';
     }
-    if (/^(wikidata|wiktionary)(-[a-z]+)?$/.test(name)) {
+    if (
+      /^(wikidata|wiktionary(?:-ru|-render|-reverse|-pivot)?|rnc-frequency|ruwiki-context|ruwiki-frequency|http|tatoeba)$/.test(
+        name
+      )
+    ) {
       description = `formal-ai dataset ${name}`;
     }
-    return { ...rule, description };
+    return {
+      ...rule,
+      description,
+      reason: `${
+        rule.reason
+      } Verify the writer and schema, exclusive ownership, last use, locks and a reachable source or offline copy before regeneration. Inspect with clean --force --only formal-ai-cache --dry-run.`,
+    };
   }
   if (rule.id === 'meta-sovereign-store' && name.startsWith('.snapshot-db-')) {
     return { ...rule, description: 'Meta Sovereign database snapshot' };

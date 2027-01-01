@@ -88,13 +88,24 @@ function rulePatterns(env, rule, base) {
       continue;
     }
     const expanded = expandRulePath(
-      configuredPattern(env, base.home, pattern),
+      rule.id === 'formal-ai-cache'
+        ? pattern
+        : configuredPattern(env, base.home, pattern),
       {
         home: base.home ?? '/',
         vars: { ...env.vars, TMP: base.tmp ?? undefined },
         pathApi: env.path,
       }
     );
+    if (
+      rule.id === 'formal-ai-cache' &&
+      usesVars &&
+      (!expanded ||
+        !env.path.isAbsolute(expanded) ||
+        env.path.dirname(expanded) === env.path.parse(expanded).root)
+    ) {
+      continue;
+    }
     if (expanded) {
       patterns.push(expanded);
     }
@@ -473,6 +484,26 @@ async function addBlockers(context, rule, item) {
     }
   }
   const busy = await scanTimeBusy(context, item);
+  if (item.rule === 'formal-ai-cache') {
+    const live = context.liveness;
+    const evidence = live?.processUsage(item.paths) ?? null;
+    item.activity = {
+      evidence,
+      visibility:
+        !live || live.probeError || env.unreadableProcesses?.length
+          ? 'limited'
+          : 'observed processes and handles only',
+    };
+    if (evidence) {
+      block(item, `busy: ${evidence}`);
+    }
+    if (item.activity.visibility === 'limited') {
+      block(
+        item,
+        'activity uncertain: incomplete process or handle visibility'
+      );
+    }
+  }
   if (busy) {
     block(item, `busy: ${busy}`);
   }
@@ -684,6 +715,16 @@ async function measureBatch(context, entry) {
   const measured = batch
     .map((target) => ({ path: target, usage: usages.get(target) }))
     .filter(({ usage }) => usage && accept(usage));
+  if (!rule.aggregate && !env.writableLayer && env.scanScope) {
+    for (const { usage } of measured) {
+      if (usage.bytes < options.minSizeBytes) {
+        const below = (env.scanScope.belowThreshold ??= {});
+        const small = (below[rule.id] ??= { count: 0, bytes: 0 });
+        small.count++;
+        small.bytes += usage.bytes;
+      }
+    }
+  }
   entry.offset += batch.length;
   if (rule.aggregate) {
     // Never issue a native action for a partially measured aggregate.

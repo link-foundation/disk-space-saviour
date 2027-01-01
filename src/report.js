@@ -95,7 +95,7 @@ function itemLine(item, showEnv) {
     ? `  (needs ${consentFlag(item)})`
     : '';
   const storage = item.sizeUnknown
-    ? `  (${visibleSize(item)}; may be in an image layer; freeable bytes unknown, excluded from totals)`
+    ? `  (${visibleSize(item)}; may be in an image layer; freeable bytes unknown, excluded from totals)${item.provenBytes ? ` added files ${formatBytes(item.provenBytes)}` : ''}`
     : item.imageBytes
       ? `  (${formatBytes(item.imageBytes)} in image${item.imageRef ? ` ${item.imageRef}` : ''}; 0 B of that data freeable now; remove the stopped container and unused image after the task completes)`
       : '';
@@ -569,6 +569,20 @@ function environmentStatusLines(env) {
   return lines;
 }
 
+function ruleLines(report) {
+  return (report.ruleSummary ?? []).map(
+    (r) =>
+      `${r.rule} — selected ${r.selected} (${formatBytes(
+        r.selectedBytes
+      )}), filtered ${r.filtered} (${formatBytes(r.filteredBytes)}), blocked ${
+        r.blocked
+      } (${formatBytes(r.blockedBytes)}), unmeasured ${
+        r.unknown
+      } (observed ${formatBytes(r.unknownBytes)}), consent ${formatBytes(
+        r.consentBytes
+      )}, verified ${formatBytes(r.verifiedBytes)}. ${r.next}`
+  );
+}
 function noReclaimableSpace(report) {
   return TIERS.every((tier) => report.totals?.[tier]?.bytes === 0);
 }
@@ -584,6 +598,7 @@ export function formatScanDiagnostics(report, options = {}) {
     ...driveLines(report),
     ...dockerCoverageLines(report.docker),
     ...coverageLines(report.coverage),
+    ...ruleLines(report),
     ...swapLines(report.environments[0]?.swap, report.host?.platform),
     ...report.environments.flatMap(environmentStatusLines),
     ...(report.notes ?? []).map((note) => `  ${note}`),
@@ -618,6 +633,7 @@ export function formatReport(report, options = {}) {
     ...driveLines(report),
     ...dockerCoverageLines(report.docker),
     ...coverageLines(report.coverage),
+    ...ruleLines(report),
   ];
   lines.push(...swapLines(host.swap, report.host?.platform));
   lines.push(...conditionsWarningLines(report.totals?.blocked));
@@ -856,7 +872,16 @@ export function formatAudit(audit, options = {}) {
   );
   lines.push(...filesystemLines(audit.filesystems));
   lines.push(
+    ...(audit.sourceCoverage?.partial &&
+    JSON.stringify(audit.coverage) !== JSON.stringify(audit.sourceCoverage)
+      ? ['Original scan', ...coverageLines(audit.sourceCoverage)]
+      : []),
     ...coverageLines(audit.coverage),
+    ...(audit.notes ?? []),
+    ...ruleLines(audit),
+    ...(audit.skippedSelections ?? []).map(
+      (s) => `${s.id} — ${s.reasons.join(', ')}. ${s.next}`
+    ),
     ...incompleteScanLines(audit.incomplete)
   );
   const conditions = conditionsWarning(audit.blocked);
