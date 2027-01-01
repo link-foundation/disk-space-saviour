@@ -682,6 +682,7 @@ class DockerScan {
         containerId: ps.ID,
         name: entry.name,
         daemonId: entry.daemon,
+        startedAt: inspected?.State?.StartedAt,
         desktop: env.writableLayer.desktop,
       },
     ];

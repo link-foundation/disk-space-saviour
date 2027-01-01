@@ -7,7 +7,7 @@ export function decisions(report, selected = report.items, entries = []) {
   const rules = new Map();
   const skipped = [];
   function row(rule) {
-    if (!rules.has(rule))
+    if (!rules.has(rule)) {
       rules.set(rule, {
         rule,
         selected: 0,
@@ -22,6 +22,7 @@ export function decisions(report, selected = report.items, entries = []) {
         verifiedBytes: 0,
         next: 'Preview with clean --dry-run',
       });
+    }
     return rules.get(rule);
   }
   for (const env of report.environments ?? []) {
@@ -40,24 +41,34 @@ export function decisions(report, selected = report.items, entries = []) {
     const included = wanted.has(item.id);
     const key = included ? 'selected' : 'filtered';
     r[key]++;
-    r[key + 'Bytes'] += item.bytes;
+    r[`${key}Bytes`] += item.bytes;
     if (item.sizeUnknown) {
       r.unknown++;
       r.unknownBytes += item.totalBytes ?? 0;
     }
     const blockers = [...(item.blockers ?? [])];
-    if (item.action?.type === 'none' && !blockers.length)
+    if (item.action?.type === 'none' && !blockers.length) {
       blockers.push(item.reason || 'report only');
-    if (entry?.status === 'skipped' || entry?.status === 'failed')
+    }
+    if (entry?.status === 'skipped' || entry?.status === 'failed') {
       blockers.push(entry.reason || entry.status);
+    }
     if (blockers.length) {
       r.blocked++;
       r.blockedBytes += item.bytes;
-    } else if (item.requiresConfirmation) r.consentBytes += item.bytes;
-    if (entry?.status === 'removed' && !entry.freedEstimated)
+    } else if (item.requiresConfirmation) {
+      r.consentBytes += item.bytes;
+    }
+    if (entry?.status === 'removed' && !entry.freedEstimated) {
       r.verifiedBytes += entry.freedBytes;
-    if (!included || entry?.status === 'removed' || entry?.status === 'planned')
+    }
+    if (
+      !included ||
+      entry?.status === 'removed' ||
+      entry?.status === 'planned'
+    ) {
       continue;
+    }
     const next = item.sizeUnknown
       ? 'Retry with readable writable layer and mount inventory'
       : item.rule === 'formal-ai-cache'
@@ -65,7 +76,7 @@ export function decisions(report, selected = report.items, entries = []) {
         : blockers.length
           ? 'Review blockers and rescan with --fresh'
           : item.requiresConfirmation
-            ? 'Review ' + consentFlag(item)
+            ? `Review ${consentFlag(item)}`
             : 'Check tier and overlapping selections';
     if (blockers.length || item.requiresConfirmation || report.auditMode) {
       r.next = next;

@@ -465,8 +465,9 @@ async function scanEnvironmentScoped(
             isWithin(p, configured, env.path) ||
             isWithin(configured, p, env.path)
         )
-      )
+      ) {
         block(item, 'protected configured formal-ai storage');
+      }
       item.scanner = context.scanner;
       completed.add(item.id);
     }
@@ -1089,6 +1090,7 @@ export function buildReport({
     docker: docker
       ? {
           daemons: docker.daemons,
+          bindMounts: docker.bindMounts,
           containers: docker.containers,
           skipped: docker.skipped,
           hints: docker.hints,

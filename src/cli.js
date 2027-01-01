@@ -150,6 +150,17 @@ Registries:
   --mirror URL               official mirror for regenerated sources
   --remove-orphans           plan removal of orphan repos and their keyrings
 
+One-time reviewed cleanup:
+  clean --force              inspect including below-threshold paths
+  --include ID|PATH|rule:NAME|all  exact selection (repeatable)
+  --omit SELECTOR            exclude a subtree even under a selected parent
+  --runtime                  allow verified isolated runtime components
+  --review-legacy            accept unverified formal-ai legacy cache loss
+  --unused-for AGE           require recorded last use older than AGE
+  --trim SIZE                stop after selecting SIZE allocated file bytes
+  --save-plan FILE           write a private preview and print its digest
+  --apply-plan FILE --approve DIGEST --yes  apply only reviewed targets
+
 Output:
   Default: Links Notation (docs/links-notation.md); --json for JSON.
   --json                     print the report or audit log as JSON
@@ -162,7 +173,20 @@ Output:
   --verbose                  list everything and trace commands (DSS_DEBUG=1)
   -h, --help, --version`;
 
+const REVIEW_OPTIONS = {
+  force: { type: 'boolean' },
+  include: { type: 'string', multiple: true },
+  omit: { type: 'string', multiple: true },
+  'save-plan': { type: 'string' },
+  'apply-plan': { type: 'string' },
+  approve: { type: 'string' },
+  'review-legacy': { type: 'boolean' },
+  runtime: { type: 'boolean' },
+  trim: { type: 'string' },
+  'unused-for': { type: 'string' },
+};
 const OPTIONS = {
+  ...REVIEW_OPTIONS,
   'all-drives': { type: 'boolean' },
   json: { type: 'boolean' },
   verbose: { type: 'boolean' },
@@ -393,6 +417,12 @@ export function parseCli(argv) {
     throw new UsageError(
       '--all-drives requires scan or usage without positional paths'
     );
+  }
+  if (
+    Object.keys(REVIEW_OPTIONS).some((k) => values[k] !== undefined) &&
+    (!values.force || !['clean', 'docker-clean'].includes(command))
+  ) {
+    throw new UsageError('Review options require clean --force');
   }
   return { command, paths: rest, values };
 }
@@ -755,6 +785,10 @@ class Cli {
   }
 
   async clean(options, values) {
+    if (values.force) {
+      const { reviewCommand } = await import('./review.js');
+      return reviewCommand(this, options, values);
+    }
     if (
       this.api.cleanDuringScan &&
       !values.report &&

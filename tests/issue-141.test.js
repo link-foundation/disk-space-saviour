@@ -74,10 +74,9 @@ it('keeps six mixed roots unknown and counts only proven single-link additions',
       ),
   };
   for (let i = 0; i < 2; i++) {
-    const diff =
-      roots
-        .map((r) => 'C ' + r + '\nA ' + r + '/file\nA ' + r + '/link')
-        .join('\n') + '\nA /npm-cache/mount/private';
+    const diff = `${roots
+      .map((r) => `C ${r}\nA ${r}/file\nA ${r}/link`)
+      .join('\n')}\nA /npm-cache/mount/private`;
     const container = { Mounts: [] };
     const measured = desktopUsage(
       env,

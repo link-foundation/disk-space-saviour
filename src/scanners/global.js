@@ -88,13 +88,24 @@ function rulePatterns(env, rule, base) {
       continue;
     }
     const expanded = expandRulePath(
-      configuredPattern(env, base.home, pattern),
+      rule.id === 'formal-ai-cache'
+        ? pattern
+        : configuredPattern(env, base.home, pattern),
       {
         home: base.home ?? '/',
         vars: { ...env.vars, TMP: base.tmp ?? undefined },
         pathApi: env.path,
       }
     );
+    if (
+      rule.id === 'formal-ai-cache' &&
+      usesVars &&
+      (!expanded ||
+        !env.path.isAbsolute(expanded) ||
+        env.path.dirname(expanded) === env.path.parse(expanded).root)
+    ) {
+      continue;
+    }
     if (expanded) {
       patterns.push(expanded);
     }
@@ -483,12 +494,15 @@ async function addBlockers(context, rule, item) {
           ? 'limited'
           : 'observed processes and handles only',
     };
-    if (evidence) block(item, 'busy: ' + evidence);
-    if (item.activity.visibility === 'limited')
+    if (evidence) {
+      block(item, `busy: ${evidence}`);
+    }
+    if (item.activity.visibility === 'limited') {
       block(
         item,
         'activity uncertain: incomplete process or handle visibility'
       );
+    }
   }
   if (busy) {
     block(item, `busy: ${busy}`);

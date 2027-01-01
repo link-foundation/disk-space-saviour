@@ -265,9 +265,9 @@ export function storageRule(env, rule, base, target) {
     return {
       ...rule,
       description,
-      reason:
-        rule.reason +
-        ' Verify the writer and schema, exclusive ownership, last use, locks and a reachable source or offline copy before regeneration. Inspect with clean --force --only formal-ai-cache --dry-run.',
+      reason: `${
+        rule.reason
+      } Verify the writer and schema, exclusive ownership, last use, locks and a reachable source or offline copy before regeneration. Inspect with clean --force --only formal-ai-cache --dry-run.`,
     };
   }
   if (rule.id === 'meta-sovereign-store' && name.startsWith('.snapshot-db-')) {
