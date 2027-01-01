@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.0
+
+### Minor Changes
+
+- 60ac00b: Add explicit one-time cleanup plans with per-path approval and verification. Identify formal-ai storage activity by path and explain partial Docker measurements and skipped cleanup selections.
+
 ## 0.43.0
 
 ### Minor Changes
